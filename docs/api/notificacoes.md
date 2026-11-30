@@ -139,9 +139,12 @@ uma agendada atrasada com previsão ainda não vencida, a revisão de
 ATRASO avança e pode emitir quando a previsão vencer. Se o atraso
 continuar, a chave é preservada.
 
-Cada execução consulta lotes de até 25 ocorrências por ID crescente e
-tenta até 100 no total. O orçamento de 35 segundos impede iniciar uma nova
-tentativa após o prazo; consultas em curso têm timeout por instrução. O
+Cada execução busca lotes de até 25 ocorrências. O emissor prioriza
+preventivas na última janela civil, ordena por ID dentro de cada prioridade
+e faz até 100 tentativas na passagem principal. O orçamento de 35 segundos
+limita o início de novas operações. A espera por uma vaga no pool e a
+duração acumulada de uma transação em curso podem ultrapassar esse prazo,
+mesmo com timeout por instrução e por espera de lock. O
 agendador Node volta a consultar no ciclo seguinte, por padrão após 60
 segundos (LEMBRETE_INTERVALO_SEGUNDOS). Avisos já entregues da revisão
 corrente deixam de ocupar o lote. Cada ocorrência usa transação própria e check
@@ -182,9 +185,24 @@ registra um evento operacional equivalente, sem interferir nos lembretes
 institucionais. Uma falha geral retorna 500.
 
 Ocorrências omitidas pelo limite, bloqueadas ou revertidas seguem candidatas
-na próxima execução enquanto elegíveis. A cadência diária não garante nova
-tentativa no mesmo dia. Monitore 503 e dimensione a frequência antes de
-ativar a flag. Se for necessário escoar volume superior ao limite diário,
+na próxima execução enquanto elegíveis. Na mesma rodada, o emissor tenta
+novamente até dez ocorrências puladas por lock, uma única vez após 250 ms
+e dentro do orçamento. Itens pendentes mantêm o sinal de execução parcial.
+Sob saturação recorrente, ocorrências de menor prioridade podem ser
+adiadas em várias rodadas. A Vercel tem limite configurado de 60 segundos
+para a função e pode encerrá-la antes da resposta HTTP. O cron diário não
+oferece retentativa automática em caso de falha.
+
+A ativação em produção exige validação operacional específica da duração
+sob carga, da saturação do pool e do procedimento de acompanhamento e
+reexecução. Após 503, confira os contadores. Se a infraestrutura encerrar
+a função ou não houver resposta, confira os logs e as ocorrências que
+continuam elegíveis antes de decidir pela reexecução. Se houver ocorrências na
+última janela, o operador autorizado pode repetir a chamada autenticada ao
+cron no mesmo dia, usando o segredo já configurado no servidor. Aguarde a
+rodada em andamento antes de repetir e confira o retorno. Após expirar a
+janela civil, a consulta não recupera preventivas expiradas. Se for
+necessário escoar volume superior ao limite diário,
 use o agendador Node contínuo. Ambos usam o lock por ocorrência e a
 unicidade por destinatário, preservando a primeira leitura.
 

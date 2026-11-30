@@ -109,6 +109,29 @@ describe('HTTP publicado localmente', () => {
     expect((await consultarManutencao(record.id)).data).toMatchObject({ status: 'EM_ANDAMENTO', custo: '0' });
   });
 
+  test('rejeita NUL na busca e nas escritas sem alterar manutenção ou auditoria', async () => {
+    const path = '/api/manutencoes';
+    const record = await cadastro({ descricao: 'Revisão Café & óleo', prestador: 'Oficina São José', observacoes: 'Revisão — completa' });
+    const estado = () => db`SELECT
+      (SELECT count(*)::int FROM public.manutencao_veiculo) AS total,
+      (SELECT count(*)::int FROM public.log_atividade WHERE tipo_evento LIKE 'manutencao_%') AS auditoria`;
+    const antes = await estado();
+    for (const endpoint of [path, '/api/veiculos/' + dto.veiculoId + '/manutencoes']) {
+      expect((await http(endpoint + '?q=%00')).status).toBe(400);
+    }
+    for (const campo of ['descricao', 'prestador', 'observacoes']) {
+      const invalido = { [campo]: 'inválido\u0000valor' };
+      expect((await http(path, { method: 'POST', body: { ...dto, ...invalido } })).status).toBe(400);
+      expect((await http(path + '/' + record.id, { method: 'PATCH', version: record.versao, body: invalido })).status).toBe(400);
+      expect((await http(path + '/' + record.id + '/status', {
+        method: 'PATCH', version: record.versao, body: { acao: 'INICIAR', alteracoes: invalido },
+      })).status).toBe(400);
+    }
+    expect(await estado()).toEqual(antes);
+    expect((await consultarManutencao(record.id)).data).toEqual(record);
+    expect((await http(path + '?q=' + encodeURIComponent('Café & óleo'))).status).toBe(200);
+  });
+
   test('GET filtra período inclusivo e busca literal, preserva total e lê IDs negativos e histórico', async () => {
     const id = '-9007199254740993';
     await db`INSERT INTO public.manutencao_veiculo (id,veiculo_id,tipo,descricao,entrada_em,conclusao_prevista_em,

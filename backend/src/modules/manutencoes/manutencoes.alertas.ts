@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { setTimeout as esperar } from 'node:timers/promises';
 import type { TransactionSql } from 'postgres';
 import { sql } from '../../database/connection.js';
 import { registrarFalha } from '../../shared/logging/logger.js';
@@ -13,6 +14,8 @@ type EstadoAlerta = Pick<DadosManutencao, 'status' | 'tipo' | 'entrada' | 'concl
 const tamanhoLote = 25;
 const maximoPorExecucao = 100;
 const orcamentoMs = 35_000;
+const maximoRetentativas = 10;
+const esperaRetentativaMs = 250;
 
 function chaveAlerta(id: string, alerta: AlertaManutencao, revisao: string) {
   return `manutencao:${id}:${alerta}:${revisao}`;
@@ -41,13 +44,18 @@ export async function atualizarRevisoesManutencao(tx: TransactionSql, id: string
     DO UPDATE SET revisao = manutencao_alerta_revisao.revisao + 1`;
 }
 
-async function candidatas(apos: string | null, limite: number) {
+type Candidata = { id: string; prioridade: number };
+
+async function candidatas(apos: Candidata | null, limite: number) {
   return sql.begin('read only', async tx => {
     await tx`SET LOCAL statement_timeout = '4s'`;
     const criterios = elegibilidadeManutencao(tx, hojeManutencao(tx));
-    return tx<{id:string}[]>`
-    SELECT m.id::text FROM public.manutencao_veiculo m
-    WHERE (${apos}::bigint IS NULL OR m.id > ${apos}::bigint)
+    return tx<Candidata[]>`
+    SELECT m.id::text, p.prioridade FROM public.manutencao_veiculo m
+    CROSS JOIN LATERAL (SELECT CASE WHEN m.tipo = 'PREVENTIVA'
+      AND (m.entrada_em AT TIME ZONE 'America/Maceio')::date = ${hojeManutencao(tx)}
+      THEN 0 ELSE 1 END AS prioridade) p
+    WHERE (${apos === null} OR (p.prioridade, m.id) > (${apos?.prioridade ?? 0}::integer, ${apos?.id ?? 0}::bigint))
       AND m.status IN ('AGENDADA','EM_ANDAMENTO') AND EXISTS (
       SELECT 1
       FROM (VALUES ('ATRASO', ${criterios.ATRASO}), ('PREVENTIVA_PROXIMA', ${criterios.PREVENTIVA_PROXIMA})) a(alerta, elegivel)
@@ -60,7 +68,7 @@ async function candidatas(apos: string | null, limite: number) {
         )
       )
     )
-    ORDER BY m.id LIMIT ${limite}`;
+    ORDER BY p.prioridade, m.id LIMIT ${limite}`;
   });
 }
 
@@ -97,29 +105,48 @@ async function emitirDaOcorrencia(id: string) {
   });
 }
 
-/** Processa lotes limitados; itens pendentes ficam elegíveis para a próxima execução. */
+/** Processa lotes limitados, com uma passagem de recuperação curta para locks concorrentes. */
 export async function processarAlertasManutencao() {
   const prazo = performance.now() + orcamentoMs;
   const resultado = { emitidas: 0, falhas: 0, adiadas: 0, restantes: false };
-  let cursor: string | null = null;
-  for (let tentativas = 0; tentativas < maximoPorExecucao;) {
-    const lote = await candidatas(cursor, Math.min(tamanhoLote, maximoPorExecucao - tentativas));
-    if (!lote.length) return resultado;
-    for (const { id } of lote) {
-      if (performance.now() >= prazo) return { ...resultado, restantes: true };
-      cursor = id;
-      tentativas++;
-      try {
-        const emitidas = await emitirDaOcorrencia(id);
-        if (emitidas === null) resultado.adiadas++;
-        else resultado.emitidas += emitidas;
-      } catch (erro) {
-        resultado.falhas++;
-        registrarFalha(erro);
-      }
+  const retentar: string[] = [];
+  let cursor: Candidata | null = null;
+  let tentativas = 0;
+
+  async function emitir(id: string) {
+    try {
+      const emitidas = await emitirDaOcorrencia(id);
+      if (emitidas === null) return 'bloqueada';
+      resultado.emitidas += emitidas;
+    } catch (erro) {
+      resultado.falhas++;
+      registrarFalha(erro);
+      return 'falha';
     }
-    if (performance.now() >= prazo) return { ...resultado, restantes: true };
+    return 'processada';
   }
-  resultado.restantes = (await candidatas(cursor, 1)).length > 0;
+
+  while (tentativas < maximoPorExecucao && performance.now() < prazo) {
+    const lote = await candidatas(cursor, Math.min(tamanhoLote, maximoPorExecucao - tentativas));
+    if (!lote.length) break;
+    for (const candidata of lote) {
+      if (performance.now() >= prazo) return { ...resultado, restantes: true };
+      cursor = candidata;
+      const { id } = candidata;
+      tentativas++;
+      if (await emitir(id) !== 'bloqueada') continue;
+      resultado.adiadas++;
+      if (retentar.length < maximoRetentativas) retentar.push(id);
+    }
+  }
+  if (retentar.length && performance.now() + esperaRetentativaMs < prazo) {
+    await esperar(esperaRetentativaMs);
+    for (const id of retentar) {
+      if (performance.now() >= prazo) break;
+      if (await emitir(id) === 'processada') resultado.adiadas--;
+    }
+  }
+  resultado.restantes = performance.now() >= prazo ||
+    (tentativas === maximoPorExecucao && (await candidatas(cursor, 1)).length > 0);
   return resultado;
 }

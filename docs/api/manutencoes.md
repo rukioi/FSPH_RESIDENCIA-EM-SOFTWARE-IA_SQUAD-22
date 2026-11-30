@@ -18,6 +18,8 @@ existentes. A homologação institucional formal permanece pendente.
 | PATCH /api/manutencoes/{id} | If-Match e campos de edição | 200 detalhe e ETag após commit |
 | PATCH /api/manutencoes/{id}/status | If-Match e comando explícito | 200 detalhe e ETag após commit |
 
+Busca, descrição, prestador e observações rejeitam o caractere NUL com HTTP 400.
+
 ## Leituras
 
 IDs são strings decimais BIGINT com sinal e faixa checada, inclusive fixtures

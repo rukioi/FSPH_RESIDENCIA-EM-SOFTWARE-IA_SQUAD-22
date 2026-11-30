@@ -265,16 +265,51 @@ e desativar o emissor, seguindo os [procedimentos da caixa](../api/notificacoes.
 
 ### Cadeia consolidada da Sprint 10
 
-A cadeia atual tem 18 migrations. As três versões de manutenção foram
+A primeira consolidação da Sprint 10 tinha 18 migrations. As três versões de manutenção foram
 preservadas, incluindo a correção da FK em 20261124000000. A migration de
 Escalas e o rollback foram renumerados para 20261124000100, com conteúdo
 SQL preservado.
 
-No Supabase compartilhado, a aplicação manual registrou 18 versões,
+Nesse marco, a aplicação manual no Supabase compartilhado registrou 18 versões,
 24 tabelas públicas e zero constraints ou índices inválidos, conforme a
 conferência do responsável. Os scripts de rollback foram mantidos sem
 execução nesse ambiente. A candidata confirmou a instalação limpa e o
 `db:docs:check` no perfil local `s10-candidata-clean`, porta 55527.
+
+A cadeia atual tem **19 migrations**. A versão adicional
+`20261126000000_db_s10_02_datas_civis_manutencao.sql` ajusta duas constraints
+de datas civis. No ledger compartilhado, confira 19 versões e a entrada
+`20261126000000` com o nome `db_s10_02_datas_civis_manutencao`.
+
+### Identidade para rollback físico
+
+Antes de executar os rollbacks de manutenção, confira em uma transação
+READ ONLY o papel efetivo e os proprietários dos objetos envolvidos.
+
+```sql
+BEGIN READ ONLY;
+SELECT current_database() AS banco, session_user AS papel_login,
+       current_user AS papel_efetivo, r.rolsuper, r.rolbypassrls
+FROM pg_catalog.pg_roles r WHERE r.rolname = current_user;
+
+SELECT c.relname AS tabela, pg_catalog.pg_get_userbyid(c.relowner) AS proprietario,
+       c.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+         AS executor_e_proprietario
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN ('manutencao_veiculo', 'manutencao_veiculo_historico',
+                    'manutencao_alerta_revisao', 'notificacao')
+ORDER BY c.relname;
+COMMIT;
+```
+
+Use o papel proprietário efetivo para o DDL. Se o executor for diferente,
+pare e valide com o responsável as permissões efetivas de cada lock e DDL
+antes de reverter. `BYPASSRLS` não autoriza `LOCK ... ACCESS EXCLUSIVE`.
+Os privilégios de SELECT e INSERT do histórico são insuficientes para esse
+lock. Preserve a suspensão e a drenagem das escritas. As guardas dos
+scripts continuam decidindo se a reversão pode prosseguir.
+
 
 ### Reversão física das revisões de alerta
 

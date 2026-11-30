@@ -14,9 +14,10 @@ export const eventoManutencao = z.enum(['CONCLUSAO', 'CORRECAO_DATAS', 'REABERTU
 const dataCivil = z.iso.date().refine(date => !date.startsWith('0000-'), 'Ano inválido.');
 const instante = dataHoraInstitucionalSchema;
 const decimal = z.string().regex(/^[0-9]{1,131072}(?:\.[0-9]{1,16383})?$/);
-const descricao = z.string().trim().min(1).max(2000);
-const prestador = z.string().trim().min(1).max(255).nullable();
-const observacoes = z.string().trim().min(1).max(2000).nullable();
+const textoSemNul = (valor: string) => !valor.includes('\u0000');
+const descricao = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.');
+const prestador = z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').nullable();
+const observacoes = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.').nullable();
 const quilometragem = z.number().int().min(0).max(2147483647);
 const campos = z.strictObject({
   tipo: tipoManutencao, descricao, entrada: dataCivil, conclusaoPrevista: dataCivil,
@@ -48,7 +49,7 @@ const pagina = z.strictObject({ page: natural.optional(), limit: z.string().rege
 export const consultaHistoricoManutencao = pagina;
 export const consultaManutencaoVeiculo = pagina.extend({
   tipo: tipoManutencao.optional(), status: statusManutencao.optional(), inicio: dataCivil.optional(),
-  fim: dataCivil.optional(), q: z.string().trim().min(1).max(255).optional(),
+  fim: dataCivil.optional(), q: z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').optional(),
 });
 export const consultaManutencao = consultaManutencaoVeiculo.extend({ veiculoId: manutencaoId.optional() });
 

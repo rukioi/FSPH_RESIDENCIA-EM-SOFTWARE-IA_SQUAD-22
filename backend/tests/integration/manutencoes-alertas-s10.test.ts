@@ -7,6 +7,18 @@ import { atualizarRevisoesManutencao, processarAlertasManutencao } from '../../s
 import { criarEscritaManutencao } from '../../src/modules/manutencoes/manutencoes.service.js';
 import { iniciarLembretes } from '../../src/modules/notificacoes/lembretes.service.js';
 
+const aguardarRetentativa = vi.hoisted(() => ({ antes: undefined as (() => void | Promise<void>) | undefined }));
+vi.mock('node:timers/promises', async importOriginal => {
+  const original = await importOriginal<typeof import('node:timers/promises')>();
+  return {
+    ...original,
+    setTimeout: async (...args: Parameters<typeof original.setTimeout>) => {
+      if (!aguardarRetentativa.antes) return original.setTimeout(...args);
+      await aguardarRetentativa.antes();
+    },
+  };
+});
+
 vi.mock('../../src/modules/manutencoes/manutencoes.alertas-criterios.js', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/modules/manutencoes/manutencoes.alertas-criterios.js')>(),
   hojeManutencao: (tx: Parameters<typeof import('../../src/modules/manutencoes/manutencoes.alertas-criterios.js').hojeManutencao>[0]) =>
@@ -366,4 +378,52 @@ test('lotes avançam mesmo com lock; excedente e ocorrência adiada saem no cicl
   expect((await avisos(-23442999)).length).toBeGreaterThan(0);
   expect((await avisos(-23442899)).length).toBeGreaterThan(0);
   expect(await processarAlertasManutencao()).toEqual({ emitidas: 0, falhas: 0, adiadas: 0, restantes: false });
+}, 30000);
+
+test('recupera na mesma rodada a preventiva cujo lock é liberado entre as passagens', async () => {
+  const id = -23442001;
+  await fixture(id, hoje);
+  let liberar!: () => void;
+  let travou!: () => void;
+  const liberacao = new Promise<void>(resolve => { liberar = resolve; });
+  const carregouLock = new Promise<void>(resolve => { travou = resolve; });
+  const lock = db.begin(async tx => {
+    await tx`SELECT id FROM public.manutencao_veiculo WHERE id = ${id} FOR UPDATE`;
+    travou();
+    await liberacao;
+  });
+  await Promise.race([carregouLock, lock]);
+  const retentativa = vi.fn(async () => {
+    liberar();
+    await lock;
+  });
+  aguardarRetentativa.antes = retentativa;
+  try {
+    expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: false });
+    expect(retentativa).toHaveBeenCalledOnce();
+    const entregues = await avisos(id);
+    expect(entregues.length).toBeGreaterThan(0);
+    expect(await processarAlertasManutencao()).toEqual({ emitidas: 0, falhas: 0, adiadas: 0, restantes: false });
+    expect(await avisos(id)).toEqual(entregues);
+  } finally {
+    aguardarRetentativa.antes = undefined;
+    liberar();
+    await lock;
+  }
+});
+
+test('prioriza a última janela de preventiva antes do excedente de alertas', async () => {
+  await db`INSERT INTO public.manutencao_veiculo
+    (id,veiculo_id,tipo,descricao,entrada_em,conclusao_prevista_em,quilometragem,status,criado_por_id,atualizado_por_id)
+    SELECT g, ${veiculo}, 'PREVENTIVA', 'Fixture excedente S234',
+      ${amanha}::date::timestamp AT TIME ZONE 'America/Maceio',
+      ${amanha}::date::timestamp AT TIME ZONE 'America/Maceio', 0, 'AGENDADA', -27001, -27001
+    FROM generate_series(-23442999, -23442900) g`;
+  const venceHoje = -23442899;
+  await fixture(venceHoje, hoje);
+  expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: true });
+  expect((await avisos(venceHoje)).length).toBeGreaterThan(0);
+  expect(await avisos(-23442900)).toHaveLength(0);
+  expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: false });
+  expect((await avisos(-23442900)).length).toBeGreaterThan(0);
 }, 30000);

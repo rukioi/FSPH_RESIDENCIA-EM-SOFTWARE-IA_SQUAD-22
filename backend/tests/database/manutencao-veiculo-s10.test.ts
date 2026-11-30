@@ -385,3 +385,20 @@ test('rollback físico de datas civis restaura a regra anterior e permite reapli
     expect(await restricoes()).toEqual(antes);
   });
 });
+
+test('lock exigido pelo rollback recusa runtime sem propriedade e aceita proprietário sem elevação', async () => {
+  await expect(isolated(async tx => {
+    await syntheticRuntime(tx, false);
+    await tx`LOCK TABLE public.manutencao_veiculo_historico IN ACCESS EXCLUSIVE MODE`;
+  })).rejects.toMatchObject({ code: '42501' });
+
+  await isolated(async tx => {
+    await tx`CREATE ROLE s10_fixture_rollback_owner NOLOGIN NOINHERIT NOSUPERUSER BYPASSRLS`;
+    await tx`GRANT USAGE ON SCHEMA public TO s10_fixture_rollback_owner`;
+    await tx`ALTER TABLE public.manutencao_veiculo_historico OWNER TO s10_fixture_rollback_owner`;
+    await tx`SET LOCAL ROLE s10_fixture_rollback_owner`;
+    await tx`LOCK TABLE public.manutencao_veiculo_historico IN ACCESS EXCLUSIVE MODE`;
+    const [papel] = await tx`SELECT current_user AS efetivo, rolsuper FROM pg_roles WHERE rolname = current_user`;
+    expect(papel).toEqual({ efetivo: 's10_fixture_rollback_owner', rolsuper: false });
+  });
+});
