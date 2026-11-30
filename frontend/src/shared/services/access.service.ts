@@ -1,4 +1,14 @@
-import { ROTAS, lerRotaManutencao, lerRotaDetalheVeiculo, lerRotaMotorista, lerDetalheSvo, lerRotaSolicitacao, lerRotaDetalheAbastecimento, lerRotaHistoricoAbastecimentosVeiculo } from '../../app/routes/rotas'
+import {
+  ROTAS,
+  lerDetalheSvo,
+  lerRotaSolicitacao,
+  lerRotaAprovarSolicitacao,
+  lerRotaDetalheAbastecimento,
+  lerRotaHistoricoAbastecimentosVeiculo,
+  lerRotaMotorista,
+  lerRotaManutencao,
+  lerRotaDetalheVeiculo,
+} from '../../app/routes/rotas'
 
 const perfisPorRota: Record<string, string[]> = {
   [ROTAS.relatoriosGestor]: ['ADM','GESTOR_FROTA'],
@@ -20,7 +30,7 @@ const perfisPorRota: Record<string, string[]> = {
   [ROTAS.indicadoresAbastecimentosGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.solicitacoesGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.calendarioGestor]: ['ADM', 'GESTOR_FROTA'],
-  [ROTAS.novaSolicitacao]: ['SOLICITANTE_INTERNO'],
+  [ROTAS.novaSolicitacao]: ['SOLICITANTE_INTERNO', 'ADM', 'GESTOR_FROTA'],
   [ROTAS.minhasSolicitacoes]: ['SOLICITANTE_INTERNO'],
   [ROTAS.documentosGestor]: ['ADM', 'GESTOR_FROTA'],
 
@@ -35,7 +45,10 @@ const perfisPorRota: Record<string, string[]> = {
 
 /** Distingue uma URL inexistente de uma rota conhecida sem permissão. */
 export function rotaConhecida(caminho: string): boolean {
-  if (perfisPorRota[caminho] || lerRotaManutencao(caminho) || lerRotaDetalheVeiculo(caminho) !== null || lerRotaMotorista(caminho) !== null) return true
+  if (perfisPorRota[caminho] || lerRotaManutencao(caminho) || lerRotaDetalheVeiculo(caminho) !== null) return true
+
+  // Novo: tela de aprovação "/gestor/solicitacoes/:id/aprovar"
+  if (lerRotaAprovarSolicitacao(caminho) !== null) return true
 
   const solicitacaoGestor = lerRotaSolicitacao(caminho, ROTAS.solicitacoesGestor)
   if (solicitacaoGestor) return true
@@ -46,16 +59,20 @@ export function rotaConhecida(caminho: string): boolean {
   return (
     lerRotaDetalheAbastecimento(caminho) !== null ||
     lerRotaHistoricoAbastecimentosVeiculo(caminho) !== null ||
+    lerRotaMotorista(caminho) !== null ||
     lerDetalheSvo(caminho) !== null
   )
 }
 
 /** Preserva as telas compartilhadas e separa atendimento SVO da execução da equipe. */
 export function perfilPodeAcessar(caminho: string, perfil: string): boolean {
-  if (lerRotaMotorista(caminho) !== null) return perfisPorRota[ROTAS.motoristasGestor].includes(perfil);
   const manutencao = lerRotaManutencao(caminho);
   if (manutencao) return perfil === (manutencao.base === ROTAS.manutencoesAdm ? 'ADM' : 'GESTOR_FROTA');
   if (lerRotaDetalheVeiculo(caminho) !== null) return perfisPorRota[ROTAS.veiculosGestor].includes(perfil);
+  // Novo: aprovação segue as mesmas permissões da lista de solicitações do gestor
+  if (lerRotaAprovarSolicitacao(caminho) !== null) {
+    return perfisPorRota[ROTAS.solicitacoesGestor]?.includes(perfil) ?? false;
+  }
 
   const solicitacao = lerRotaSolicitacao(caminho, ROTAS.solicitacoesGestor);
   if (solicitacao) {
@@ -72,6 +89,9 @@ export function perfilPodeAcessar(caminho: string, perfil: string): boolean {
   }
   if (lerRotaHistoricoAbastecimentosVeiculo(caminho) !== null) {
     return perfisPorRota[ROTAS.veiculosGestor].includes(perfil);
+  }
+  if (lerRotaMotorista(caminho) !== null) {
+    return perfisPorRota[ROTAS.motoristasGestor].includes(perfil);
   }
 
   const perfisExatos = perfisPorRota[caminho]

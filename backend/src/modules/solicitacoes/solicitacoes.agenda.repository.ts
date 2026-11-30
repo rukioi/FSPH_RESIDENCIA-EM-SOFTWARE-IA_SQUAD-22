@@ -44,7 +44,7 @@ export async function consultarAgenda(filtros:z.infer<typeof consultarAgendaSche
 /** Lista recursos disponíveis no snapshot, sem prometer reserva ou expor dados pessoais extras. */
 export async function consultarDisponibilidade(filtros:z.infer<typeof consultarDisponibilidadeSchema>) {
   return sql.begin('isolation level repeatable read read only',async tx => {
-    const recursos=await consultarRecursosDisponiveis(tx,await normalizarPeriodo(tx,filtros));
+    const recursos=await consultarRecursosDisponiveis(tx,await normalizarPeriodo(tx,filtros),true);
     return {motoristas:recursos.filter(r=>r.tipo==='motorista').map(r=>({id:r.id,nome:r.nome})),
       veiculos:recursos.filter(r=>r.tipo==='veiculo').map(r=>({id:r.id,placa:r.placa,modelo:r.modelo}))};
   });

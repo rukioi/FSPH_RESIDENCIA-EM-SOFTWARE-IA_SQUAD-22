@@ -386,3 +386,40 @@ test('listagem, ocupação e despacho usam o mesmo reconhecimento da Chevrolet S
     await db`UPDATE public.veiculo SET modelo='  Chevrolet s10 (Unidade 1)  ' WHERE id=${veiculo}`;
   }
 });
+
+
+test('consulta institucional e agendamento concordam com manutenção e impedimento do motorista', async () => {
+  await limpar();
+  await db`UPDATE public.veiculo SET is_svo=false WHERE id=${veiculo}`;
+  const query = new URLSearchParams({inicio: dia+'T08:00:00-03:00',fim: dia+'T12:00:00-03:00'});
+  const consultar = async (veiculoLivre: boolean, motoristaLivre: boolean) => {
+    const res = await fetch(base+'/api/solicitacoes-viagem/disponibilidade?'+query, {headers:{Authorization:'Bearer '+gestor}});
+    expect(res.status).toBe(200);
+    const {data} = await res.json();
+    expect(data.veiculos.some((item: {id: string}) => item.id === String(veiculo))).toBe(veiculoLivre);
+    expect(data.motoristas.some((item: {id: string}) => item.id === String(motorista))).toBe(motoristaLivre);
+  };
+  try {
+    const agendar = await alocacao('agendar');
+    const manutencao = await dados(cadastrar(),201);
+    await consultar(false,true);
+    await dados(agendar(),409);
+    await dados(transicao(manutencao,'CANCELAR'),200);
+    await db`INSERT INTO public.indisponibilidade_motorista (motorista_id,tipo,inicio,fim,autor_id)
+      VALUES (${motorista},'FOLGA',${dia+'T07:00:00-03:00'}::timestamptz,${dia+'T13:00:00-03:00'}::timestamptz,-27002)`;
+    await consultar(true,false);
+    await dados(agendar(),409);
+    await db`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista}`;
+    await db`UPDATE public.usuario SET ativo=false WHERE id=${usuario}`;
+    await consultar(true,false);
+    await dados(agendar(),409);
+    await db`UPDATE public.usuario SET ativo=true WHERE id=${usuario}`;
+    await consultar(true,true);
+    await dados(agendar(),200);
+    await consultar(false,false);
+  } finally {
+    await db`UPDATE public.usuario SET ativo=true WHERE id=${usuario}`;
+    await db`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista}`;
+    await db`UPDATE public.veiculo SET is_svo=true WHERE id=${veiculo}`;
+  }
+});

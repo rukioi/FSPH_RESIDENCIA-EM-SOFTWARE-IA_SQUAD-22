@@ -47,7 +47,8 @@ test('disponibilidade verifica cada recurso contra os dois fluxos sem locks ou h
   expect(sql).toContain("r.status='DISPONIVEL'");expect(sql).toContain("'EM_DESLOCAMENTO','EM_TRANSPORTE'");
   expect(sql).toContain("'AGENDADA','PRONTA_PARA_INICIAR','EM_ANDAMENTO'");
   expect(sql).toContain('s.data_hora_retorno_previsto IS NULL');expect(sql).not.toContain('FOR UPDATE');
-  expect(sql).not.toContain('o.data_fim');expect(values).toEqual([intervalo.fim,intervalo.inicio,expect.anything()]);
+  expect(sql).not.toContain('o.data_fim');expect(values).toEqual([true,intervalo.fim,intervalo.inicio,expect.anything()]);
+  expect(sql).toContain("u.id=m.usuario_id AND u.ativo IS TRUE AND u.perfil='MOTORISTA'");
   expect(sql).toContain("r.tipo <> 'veiculo'");
   expect(mocks.tx.mock.calls.some(([partes])=>partes.join('?').includes('public.manutencao_veiculo'))).toBe(true);
 });

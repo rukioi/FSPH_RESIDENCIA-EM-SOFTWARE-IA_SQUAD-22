@@ -178,6 +178,8 @@ O motorista selecionado deve possuir conta de usuário vinculada e ativa; caso c
 
 SCRUM-240: motorista com impedimento conhecido no intervalo da reserva (inativação profissional, ausência `FOLGA`/`AFASTADO` vigente ou escala `FORA_DE_ESCALA` sobreposta) retorna `409 MOTORISTA_IMPEDIDO`, verificado após os locks. Ausência de escala registrada não bloqueia; a matriz CNH × classe veicular não é avaliada. A consulta `/disponibilidade` omite esses motoristas pelo mesmo predicado.
 
+A consulta institucional de disponibilidade também exige que o motorista tenha conta MOTORISTA ativa. Os identificadores e textos de exibição são retornados como strings. A escrita revalida a conta e a disponibilidade sob locks.
+
 ## Disponibilidade e manutenção de veículos
 
 A disponibilidade, o agendamento e o reagendamento (inclusive troca e

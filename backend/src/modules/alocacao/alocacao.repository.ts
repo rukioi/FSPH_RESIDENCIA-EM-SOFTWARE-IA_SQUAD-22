@@ -46,9 +46,12 @@ export async function bloquearRecursosDaTroca(tx: postgres.TransactionSql, motor
 export interface RecursoDisponivel {tipo:'motorista'|'veiculo';id:string;nome:string|null;placa:string|null;modelo:string|null}
 
 /** Consulta informativa sem locks; usa os mesmos estados, impedimentos e intervalo da validação transacional. */
-export async function consultarRecursosDisponiveis(tx: postgres.TransactionSql, intervalo: IntervaloReserva): Promise<RecursoDisponivel[]> {
+export async function consultarRecursosDisponiveis(tx: postgres.TransactionSql, intervalo: IntervaloReserva, exigirContaMotorista = false): Promise<RecursoDisponivel[]> {
   const recursos = await tx<RecursoDisponivel[]>`WITH recursos AS (
-    SELECT 'motorista'::text AS tipo,id,nome,NULL::text AS placa,NULL::text AS modelo,status::text AS status FROM public.motorista
+    SELECT 'motorista'::text AS tipo,m.id,m.nome,NULL::text AS placa,NULL::text AS modelo,m.status::text AS status
+    FROM public.motorista m
+    WHERE NOT ${exigirContaMotorista} OR EXISTS (
+      SELECT 1 FROM public.usuario u WHERE u.id=m.usuario_id AND u.ativo IS TRUE AND u.perfil='MOTORISTA')
     UNION ALL SELECT 'veiculo',id,NULL::text,placa,modelo,status::text FROM public.veiculo)
     SELECT r.tipo,r.id::text,r.nome,r.placa,r.modelo FROM recursos r WHERE r.status='DISPONIVEL'
       AND NOT EXISTS (SELECT 1 FROM public.ordem_coleta o

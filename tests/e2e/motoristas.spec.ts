@@ -50,7 +50,7 @@ for(const width of [390,768,1280]) {
       await expect(page.locator('.motorista-card').filter({hasText:name})).toHaveCount(0);
     } finally {release();}
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status').filter({hasText:'Cadastro confirmado pelo servidor.'})).toBeVisible();
+    await expect(page.getByRole('status').filter({hasText:'Motorista cadastrado com sucesso'})).toBeVisible();
     await page.unroute('**/api/motoristas');
     await page.getByRole('searchbox').fill(name);
     const card=page.locator('.motorista-card').filter({hasText:name});

@@ -15,7 +15,9 @@ Autenticação: Bearer JWT. Perfis: GET: ADM/GESTOR_FROTA/ATENDENTE_SVO; escrita
 | PUT ou PATCH /api/motoristas/:id | JSON | {data: registro}, 200; alteração parcial |
 | DELETE /api/motoristas/:id | não | {data: {success: true}}, 200 |
 
-Cadastro exige nome, cnh, categoria_cnh e validade_cnh. status, cpf e telefone permanecem opcionais com validação existente. SVO não recebe cpf/telefone na consulta. PUT/PATCH continuam parciais; não há GET individual.
+O cadastro exige nome, CNH, categoria e validade da CNH. Status, CPF e telefone continuam opcionais.
+
+O POST também aceita e-mail opcional para vincular uma conta MOTORISTA ativa já cadastrada. PUT/PATCH continuam parciais. O tipo de edição mantém o e-mail opcional por compatibilidade com clientes gerados. O servidor ignora esse campo na edição. Na listagem, ADM e GESTOR_FROTA podem receber o e-mail associado ou null. ATENDENTE_SVO não recebe CPF, telefone ou e-mail.
 
 ## Respostas
 

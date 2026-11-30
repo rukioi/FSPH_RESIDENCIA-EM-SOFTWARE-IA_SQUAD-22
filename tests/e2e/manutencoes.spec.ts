@@ -265,3 +265,92 @@ for(const width of [390,768,1280]) test('layout e teclado em '+width+' px',async
   await expect(modal).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test('seletor institucional e agendamento concordam sobre bloqueio e liberacao', async ({page,cenario:c})=>{
+  const pedido=String(-Number(c.reserva));
+  const motorista=String(Number(pedido)+1);
+  const usuario=String(Number(pedido)+2);
+  const reservaConcorrente=String(Number(pedido)+3);
+  const dia=c.amanha;
+  await c.db.begin(async tx=>{
+    await tx`UPDATE public.veiculo SET status='DISPONIVEL' WHERE id=${c.veiculo}`;
+    await tx`INSERT INTO public.usuario(id,nome,email,senha_hash,perfil,ativo)
+      VALUES (${usuario},'Conta S233',${'s233-ui-'+usuario+'@example.invalid'},'fixture','MOTORISTA',true)`;
+    await tx`INSERT INTO public.motorista(id,usuario_id,nome,cnh,categoria_cnh,validade_cnh,status)
+      VALUES (${motorista},${usuario},'Motorista S233 UI',${'S233-'+motorista},'D','2099-12-31','DISPONIVEL')`;
+    await tx`INSERT INTO public.solicitacao_viagem(id,codigo,solicitante_id,origem,destino,finalidade,qtd_passageiros,data_hora_saida,status)
+      VALUES (${pedido},${'S233-'+c.placa},-27003,'A','B','Fixture S233',2,${dia}::date + time '10:00','APROVADA')`;
+  });
+  try {
+    await login(page,'GESTOR');
+    await page.goto('/gestor/manutencoes');
+    const cadastro=await preencherCadastro(page,c.veiculo,'Bloqueio institucional S233',dia);
+    await cadastro.getByRole('button',{name:'Registrar',exact:true}).click();
+    await expect(cadastro).toBeHidden();
+    const [manutencao]=await c.db`SELECT id::text FROM public.manutencao_veiculo WHERE veiculo_id=${c.veiculo}`;
+    const veiculoOpcao=page.getByRole('radio',{name:new RegExp(c.placa)});
+    const motoristaOpcao=page.getByRole('radio',{name:/Motorista S233 UI/});
+    async function abrirSeletor() {
+      await page.goto('/gestor/solicitacoes/'+pedido+'/aprovar');
+      const consulta=page.waitForResponse(r=>r.url().includes('/api/solicitacoes-viagem/disponibilidade') &&
+        new URL(r.url()).searchParams.get('fim')===dia+'T12:00:00-03:00');
+      await page.locator('#ap-retorno-data').fill(dia);
+      await page.locator('#ap-retorno-hora').fill('12:00');
+      expect((await consulta).status()).toBe(200);
+    }
+    async function agendar() {
+      return await page.evaluate(async ({pedido,motorista,veiculo,dia})=>{
+        const r=await fetch('/api/solicitacoes-viagem/'+pedido+'/agendar',{
+          method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionStorage.getItem('token')},
+          body:JSON.stringify({motoristaId:motorista,veiculoId:veiculo,dataHoraRetornoPrevisto:dia+'T12:00:00-03:00'}),
+        });
+        const b=await r.json();
+        return {status:r.status,code:b.error?.code};
+      },{pedido,motorista,veiculo:c.veiculo,dia});
+    }
+    await abrirSeletor();
+    await expect(motoristaOpcao).toBeEnabled();
+    await expect(veiculoOpcao).toBeDisabled();
+    expect(await agendar()).toEqual({status:409,code:'CONFLITO_ALOCACAO'});
+
+    await page.goto('/gestor/manutencoes/'+manutencao.id);
+    await confirmar(page,'Cancelar manuten\u00e7\u00e3o');
+    await abrirSeletor();
+    await expect(veiculoOpcao).toBeEnabled();
+    await expect(motoristaOpcao).toBeEnabled();
+
+    await c.db`INSERT INTO public.indisponibilidade_motorista(motorista_id,tipo,inicio,fim,autor_id)
+      VALUES (${motorista},'FOLGA',${dia+'T09:00:00-03:00'}::timestamptz,${dia+'T13:00:00-03:00'}::timestamptz,-27002)`;
+    await abrirSeletor();
+    await expect(veiculoOpcao).toBeEnabled();
+    await expect(motoristaOpcao).toBeDisabled();
+    expect(await agendar()).toEqual({status:409,code:'MOTORISTA_IMPEDIDO'});
+    await c.db`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista}`;
+
+    await c.db`INSERT INTO public.solicitacao_viagem(id,codigo,solicitante_id,origem,destino,finalidade,
+      data_hora_saida,data_hora_retorno_previsto,status,veiculo_id,motorista_id)
+      VALUES (${reservaConcorrente},${'RES-'+c.placa},-27003,'A','B','Fixture S233',
+        ${dia}::date + time '11:00',${dia}::date + time '13:00','AGENDADA',${c.veiculo},${motorista})`;
+    await abrirSeletor();
+    await expect(veiculoOpcao).toBeDisabled();
+    await expect(motoristaOpcao).toBeDisabled();
+    expect(await agendar()).toEqual({status:409,code:'CONFLITO_ALOCACAO'});
+    await c.db`DELETE FROM public.solicitacao_viagem WHERE id=${reservaConcorrente}`;
+
+    await abrirSeletor();
+    await expect(veiculoOpcao).toBeEnabled();
+    await expect(motoristaOpcao).toBeEnabled();
+    expect(await agendar()).toEqual({status:200,code:undefined});
+  } finally {
+    await c.db.begin(async tx=>{
+      await tx`DELETE FROM public.notificacao WHERE viagem_id IN (SELECT id FROM public.viagem WHERE solicitacao_id=${pedido})`;
+      await tx`DELETE FROM public.log_atividade WHERE solicitacao_viagem_id=${pedido}`;
+      await tx`DELETE FROM public.viagem WHERE solicitacao_id=${pedido}`;
+      await tx`DELETE FROM public.solicitacao_viagem WHERE id=${pedido}`;
+      await tx`DELETE FROM public.solicitacao_viagem WHERE id=${reservaConcorrente}`;
+      await tx`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista}`;
+      await tx`DELETE FROM public.motorista WHERE id=${motorista}`;
+      await tx`DELETE FROM public.usuario WHERE id=${usuario}`;
+    });
+  }
+});
