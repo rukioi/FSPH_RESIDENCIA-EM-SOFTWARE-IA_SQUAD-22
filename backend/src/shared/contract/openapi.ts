@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ifMatchManutencao, manutencaoId } from '../../modules/manutencoes/manutencoes.schemas.js';
+import { ifMatchManutencao, manutencaoId, schemaETagManutencao } from '../../modules/manutencoes/manutencoes.schemas.js';
 import { operations, schemas, possuiValidacaoRuntime } from './registry.js';
 
 /** Gera OpenAPI 3.1 exclusivamente dos schemas puros, sem importar aplicação, ambiente ou pool. */
@@ -20,10 +20,10 @@ export function openapi() {
     if (operation.modulo === 'manutencoes') {
       if (operation.method === 'patch') parameters.push({
         name: 'If-Match', in: 'header', required: true, schema: z.toJSONSchema(ifMatchManutencao),
-        description: 'Versão retornada no detalhe. Ausente ou inválida: 400. Desatualizada: 409.',
+        description: 'Reenvie o ETag opaco do detalhe. Aceita m1_ e o legado base64url canônico de um instante UTC de seis casas decimais, validado pelo servidor. Ausente, fraco ou inválido: 400. Legado válido ou desatualizado: 409.',
       });
       const headers = (responses[operation.status] as {headers: Record<string,unknown>}).headers;
-      if (operation.response === 'RespostaManutencao') headers.ETag = {schema: {type:'string'}, description:'Versão opaca retornada também em data.versao.'};
+      if (operation.response === 'RespostaManutencao') headers.ETag = {schema: z.toJSONSchema(schemaETagManutencao), description:'Versão opaca retornada também em data.versao.'};
       if (operation.method === 'post') headers.Location = {schema: {type:'string'}, description:'Caminho da ocorrência após criação e commit.'};
     }
     if (['ComprovanteAbastecimento','EvidenciaArquivo'].includes(operation.response)) {

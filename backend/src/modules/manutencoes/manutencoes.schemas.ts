@@ -2,22 +2,36 @@ import { z } from 'zod';
 import { meta } from '../../shared/contract/schemas.js';
 import { dataHoraInstitucionalSchema } from '../solicitacoes/solicitacoes.datas.js';
 
+const minimoBigint = -9223372036854775808n;
+const maximoBigint = 9223372036854775807n;
+
+// Para 19 dígitos, enumera o primeiro dígito menor que o limite ou a igualdade.
+function magnitudeAte(limite: bigint): string {
+  const texto = limite.toString();
+  const menores = [...texto].flatMap((digito, i) => digito === '0' ? [] : [
+    texto.slice(0, i) + '[0-' + (Number(digito) - 1) + '][0-9]{' + (texto.length - i - 1) + '}',
+  ]);
+  return '(?:' + [...menores, texto].join('|') + ')';
+}
+const faixaBigint = '^(?:-?[0-9]{1,18}|' + magnitudeAte(maximoBigint) + '|-' + magnitudeAte(-minimoBigint) + ')$';
+
 export const manutencaoId = z.string().max(20).regex(/^-?[0-9]+$/)
   .refine(id => {
     if (!/^-?[0-9]{1,19}$/.test(id)) return false;
     const n = BigInt(id);
-    return n >= -9223372036854775808n && n <= 9223372036854775807n;
-  }, 'Identificador fora da faixa BIGINT.');
+    return n >= minimoBigint && n <= maximoBigint;
+  }, 'Identificador fora da faixa BIGINT.').meta({ pattern: faixaBigint });
 export const tipoManutencao = z.enum(['PREVENTIVA', 'CORRETIVA']);
 export const statusManutencao = z.enum(['AGENDADA', 'EM_ANDAMENTO', 'CONCLUIDA', 'CANCELADA']);
 export const eventoManutencao = z.enum(['CONCLUSAO', 'CORRECAO_DATAS', 'REABERTURA', 'CANCELAMENTO', 'REATIVACAO']);
-const dataCivil = z.iso.date().refine(date => !date.startsWith('0000-'), 'Ano inválido.');
+const dataCivil = z.iso.date().refine(date => !date.startsWith('0000-'), 'Ano inválido.').meta({ allOf: [{ not: { pattern: '^0000-' } }] });
 const instante = dataHoraInstitucionalSchema;
 const decimal = z.string().regex(/^[0-9]{1,131072}(?:\.[0-9]{1,16383})?$/);
 const textoSemNul = (valor: string) => !valor.includes('\u0000');
-const descricao = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.');
-const prestador = z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').nullable();
-const observacoes = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.').nullable();
+const metadadosSemNul = { pattern: '^[^\\u0000]*$' };
+const descricao = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.').meta(metadadosSemNul);
+const prestador = z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').meta(metadadosSemNul).nullable();
+const observacoes = z.string().trim().min(1).max(2000).refine(textoSemNul, 'Caractere inválido.').meta(metadadosSemNul).nullable();
 const quilometragem = z.number().int().min(0).max(2147483647);
 const campos = z.strictObject({
   tipo: tipoManutencao, descricao, entrada: dataCivil, conclusaoPrevista: dataCivil,
@@ -29,6 +43,9 @@ export const cadastrarManutencao = campos.extend({
 }).refine(v => v.entrada <= v.conclusaoPrevista, { path: ['conclusaoPrevista'], message: 'Previsão anterior à entrada.' })
   .refine(v => !v.iniciarImediatamente || v.tipo === 'CORRETIVA', {
     path: ['iniciarImediatamente'], message: 'Somente manutenção corretiva pode iniciar imediatamente.',
+  }).meta({
+    if: { required: ['iniciarImediatamente'], properties: { iniciarImediatamente: { const: true } } },
+    then: { properties: { tipo: { const: 'CORRETIVA' } } },
   });
 const camposEditaveis = campos.partial();
 export const editarManutencao = camposEditaveis.extend({
@@ -49,13 +66,14 @@ const pagina = z.strictObject({ page: natural.optional(), limit: z.string().rege
 export const consultaHistoricoManutencao = pagina;
 export const consultaManutencaoVeiculo = pagina.extend({
   tipo: tipoManutencao.optional(), status: statusManutencao.optional(), inicio: dataCivil.optional(),
-  fim: dataCivil.optional(), q: z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').optional(),
+  fim: dataCivil.optional(), q: z.string().trim().min(1).max(255).refine(textoSemNul, 'Caractere inválido.').meta(metadadosSemNul).optional(),
 });
 export const consultaManutencao = consultaManutencaoVeiculo.extend({ veiculoId: manutencaoId.optional() });
 
 const versaoOpaca = z.string().regex(/^"[A-Za-z0-9_-]{36}"$/);
 const versaoRepresentacao = /^"m1_[A-Za-z0-9_-]{33}"$/;
-const tokenVersao = versaoOpaca.refine(token => versaoRepresentacao.test(token), 'Versão inválida.');
+export const schemaETagManutencao = versaoOpaca.refine(token => versaoRepresentacao.test(token), 'Versão inválida.')
+  .meta({ pattern: versaoRepresentacao.source });
 export const ifMatchManutencao = versaoOpaca.refine(token => {
   if (versaoRepresentacao.test(token)) return true;
   // Reconhece o formato legado apenas para a comparação rejeitá-lo como obsoleto.
@@ -65,7 +83,11 @@ export const ifMatchManutencao = versaoOpaca.refine(token => {
   return bytes.toString('base64url') === raw &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(instante) &&
     dataHoraInstitucionalSchema.safeParse(instante).success;
-}, 'Versão inválida.');
+}, 'Versão inválida.').meta({ anyOf: [
+  { pattern: versaoRepresentacao.source },
+  // A primeira posição codifica o início do ano e a última termina o byte ASCII Z.
+  { pattern: /^"[M-O][A-Za-z0-9_-]{34}a"$/.source },
+] });
 const resumo = z.strictObject({
   id: manutencaoId, veiculo: z.strictObject({ id: manutencaoId, placa: z.string(), vinculo: z.enum(['PROPRIO', 'LOCADO']) }),
   tipo: tipoManutencao, descricao: z.string(), status: statusManutencao, entrada: dataCivil, conclusaoPrevista: dataCivil,
@@ -123,7 +145,7 @@ export const manutencoesSchemas = {
   CadastroManutencao: cadastrarManutencao,
   EditarManutencao: editarManutencao,
   TransicaoManutencao: transicaoManutencao,
-  RespostaManutencao: z.strictObject({ data: detalhe.extend({ versao: tokenVersao }) }),
+  RespostaManutencao: z.strictObject({ data: detalhe.extend({ versao: schemaETagManutencao }) }),
   ListaManutencoes: z.strictObject({ data: z.array(resumo), meta }),
   HistoricoManutencao: z.strictObject({ data: z.array(evento), meta }),
 };

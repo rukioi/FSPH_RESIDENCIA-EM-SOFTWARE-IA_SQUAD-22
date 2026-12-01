@@ -1,3 +1,4 @@
+import { transicaoOperacaoManutencao, transicaoSchemaManutencao } from './manutencoes-contract-transition.js';
 import { dataHoraInstitucionalSchema } from '../backend/src/modules/solicitacoes/solicitacoes.datas.js';
 import { respostaDisponibilidade } from '../backend/src/modules/solicitacoes/solicitacoes.schemas.js';
 import { indicadoresAbastecimentos, indicadoresAbastecimentosAntesDeConsumo, notasListagemAbastecimentos, parametrosAbastecimentos, abastecimentosSchemas, notaIndicadoresAbastecimentos, notaIndicadoresAntesDeConsumo } from '../backend/src/modules/abastecimentos/abastecimentos.schemas.js';
@@ -98,6 +99,7 @@ function transicaoMotoristasAgenda(nome: string, anterior: Schema, atual: Schema
 export function checkCompatibility(previous: Document, current: Document) {
   for (const [path,methods] of Object.entries(previous.paths)) for (const [method,definition] of Object.entries(methods)) {
     let candidate = structuredClone(current.paths[path]?.[method]) as {responses?: Record<string,unknown>} | undefined;
+    transicaoOperacaoManutencao(method + ' ' + path, definition, candidate);
     const old = definition as {responses?: Record<string,unknown>};
     // Sprint 8: somente operacoes existentes e a troca exata do padrao do parametro id.
     const viagensAssinadas = new Set([
@@ -285,6 +287,7 @@ export function checkCompatibility(previous: Document, current: Document) {
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
+    if (candidate) transicaoSchemaManutencao(name, schema, candidate);
     const transicao = rf40Schemas[name];
     if (candidate && transicaoMotoristasAgenda(name, schema, candidate)) candidate = structuredClone(schema);
     if (candidate && transicao?.anteriores.includes(fingerprint(schema)) && fingerprint(candidate) === transicao.atual) {

@@ -522,3 +522,25 @@ test('gate autoriza apenas publicar maxItems 20 nos dois arrays de alertas', () 
   arrays(divergente)[0].maxItems = 21;
   expect(() => checkCompatibility(anterior, divergente)).toThrow();
 });
+
+test('gate de Manutenções reconhece somente a transição #26–30 a partir do SHA auditado', () => {
+  const anterior = baseline('d37ddd0386e66c0cf5ad34c10cae5a86f4080f94');
+  const atual = openapi();
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  expect(() => checkCompatibility(atual, anterior)).toThrow();
+  const mutacoes = [
+    (d: typeof atual) => { delete d.components.schemas.CadastroManutencao.properties!.descricao; },
+    (d: typeof atual) => { delete d.components.schemas.CadastroManutencao.required; },
+    (d: typeof atual) => { (d.components.schemas.CadastroManutencao.properties!.veiculoId as {pattern: string}).pattern = '^[0-9]+$'; },
+    (d: typeof atual) => { d.components.schemas.CadastroManutencao.then = { properties: { tipo: { const: 'PREVENTIVA' } } }; },
+    (d: typeof atual) => { delete (d.paths['/api/manutencoes/{id}'].patch as {responses:Record<string,unknown>}).responses['409']; },
+    (d: typeof atual) => { (d.paths['/api/manutencoes/{id}'].patch as {parameters:unknown[]}).parameters.pop(); },
+    (d: typeof atual) => { (d.paths['/api/manutencoes'].get as Record<string, unknown>)['x-perfis'] = ['ADM']; },
+    (d: typeof atual) => { (d.paths['/api/dashboard'].get as {security:unknown[]}).security = []; },
+  ];
+  for (const mutar of mutacoes) {
+    const divergente = structuredClone(atual);
+    mutar(divergente);
+    expect(() => checkCompatibility(anterior, divergente)).toThrow();
+  }
+});

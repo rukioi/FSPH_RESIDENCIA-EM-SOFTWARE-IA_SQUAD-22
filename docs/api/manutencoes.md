@@ -101,6 +101,9 @@ a mesma rota, um token novo pode receber 400 no backend antigo.
 Após atualizar o backend, o cliente que ainda tiver o token legado recebe
 409, relê o detalhe e revisa o rascunho antes de reenviar manualmente.
 Clientes externos devem obter o token da resposta em vez de construí-lo.
+O OpenAPI 3.1 descreve a forma transportada do legado. A validação de
+base64url canônico e do instante UTC decodificado é feita pelo servidor.
+A comparação com o ETag vigente também é responsabilidade do servidor.
 
 | Estado anterior | Ação | Estado posterior |
 | --- | --- | --- |
