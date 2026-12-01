@@ -86,7 +86,9 @@ for (const falha of ['401', 'rede']) {
       if (falha === 'rede') await route.abort();
       else await route.fulfill({ status: 401, json: { error: { code: 'NAO_AUTENTICADO', message: 'Autenticação necessária.' } } });
     });
+    const sessao = page.waitForRequest(r => new URL(r.url()).pathname === '/api/auth/sessao');
     await page.goto('/admin/auditoria');
+    await sessao;
     await expect(page.getByRole('status', { name: 'Carregando página' })).toBeVisible();
     await expect.poll(() => Boolean(liberar)).toBe(true);
     liberar?.();

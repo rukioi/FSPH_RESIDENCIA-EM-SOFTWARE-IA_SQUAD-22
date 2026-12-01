@@ -6,6 +6,8 @@ import {
   lerRotaDetalheAbastecimento,
   lerRotaHistoricoAbastecimentosVeiculo,
   lerRotaMotorista,
+  lerRotaManutencao,
+  lerRotaDetalheVeiculo,
 } from '../../app/routes/rotas'
 
 const perfisPorRota: Record<string, string[]> = {
@@ -20,6 +22,7 @@ const perfisPorRota: Record<string, string[]> = {
   [ROTAS.configuracoes]: ['ADM'],
   [ROTAS.auditoria]: ['ADM'],
   [ROTAS.documentosAdm]: ['ADM'],
+
   [ROTAS.dashboardGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.veiculosGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.motoristasGestor]: ['ADM', 'GESTOR_FROTA'],
@@ -30,6 +33,8 @@ const perfisPorRota: Record<string, string[]> = {
   [ROTAS.novaSolicitacao]: ['SOLICITANTE_INTERNO', 'ADM', 'GESTOR_FROTA'],
   [ROTAS.minhasSolicitacoes]: ['SOLICITANTE_INTERNO'],
   [ROTAS.documentosGestor]: ['ADM', 'GESTOR_FROTA'],
+
+  // Mantida temporariamente para links antigos.
   [ROTAS.svoRaiz]: ['ATENDENTE_SVO'],
   [ROTAS.svoDashboard]: ['ATENDENTE_SVO'],
   [ROTAS.svoSolicitacoes]: ['ATENDENTE_SVO'],
@@ -40,7 +45,7 @@ const perfisPorRota: Record<string, string[]> = {
 
 /** Distingue uma URL inexistente de uma rota conhecida sem permissão. */
 export function rotaConhecida(caminho: string): boolean {
-  if (perfisPorRota[caminho]) return true
+  if (perfisPorRota[caminho] || lerRotaManutencao(caminho) || lerRotaDetalheVeiculo(caminho) !== null) return true
 
   // Novo: tela de aprovação "/gestor/solicitacoes/:id/aprovar"
   if (lerRotaAprovarSolicitacao(caminho) !== null) return true
@@ -59,8 +64,11 @@ export function rotaConhecida(caminho: string): boolean {
   )
 }
 
-/** Preserva as permissões existentes; o detalhe do motorista herda as da listagem. */
+/** Preserva as telas compartilhadas e separa atendimento SVO da execução da equipe. */
 export function perfilPodeAcessar(caminho: string, perfil: string): boolean {
+  const manutencao = lerRotaManutencao(caminho);
+  if (manutencao) return perfil === (manutencao.base === ROTAS.manutencoesAdm ? 'ADM' : 'GESTOR_FROTA');
+  if (lerRotaDetalheVeiculo(caminho) !== null) return perfisPorRota[ROTAS.veiculosGestor].includes(perfil);
   // Novo: aprovação segue as mesmas permissões da lista de solicitações do gestor
   if (lerRotaAprovarSolicitacao(caminho) !== null) {
     return perfisPorRota[ROTAS.solicitacoesGestor]?.includes(perfil) ?? false;

@@ -1,3 +1,5 @@
+import { Link } from '../../app/routes/router';
+import { ROTAS } from '../../app/routes/rotas';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import "./Viagens.css";
@@ -1114,7 +1116,10 @@ function LoginScreen({ onLogin }: { onLogin: (email: string, senha: string) => P
         </form>
         <div className="profile-note">
           <span className="shield-icon"><ShieldIcon /></span>
-          <p>Entre com as credenciais fornecidas pela sua instituição.</p>
+          <div>
+            <p>Entre com as credenciais fornecidas pela sua instituição.</p>
+            <Link className="login-return" para={ROTAS.login}>Voltar ao acesso geral</Link>
+          </div>
         </div>
       </section>
     </main>

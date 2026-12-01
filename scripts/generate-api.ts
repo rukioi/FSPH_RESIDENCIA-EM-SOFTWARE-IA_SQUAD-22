@@ -1,3 +1,6 @@
+import { transicaoOperacaoManutencao, transicaoSchemaManutencao } from './manutencoes-contract-transition.js';
+import { dataHoraInstitucionalSchema } from '../backend/src/modules/solicitacoes/solicitacoes.datas.js';
+import { respostaDisponibilidade } from '../backend/src/modules/solicitacoes/solicitacoes.schemas.js';
 import { indicadoresAbastecimentos, indicadoresAbastecimentosAntesDeConsumo, notasListagemAbastecimentos, parametrosAbastecimentos, abastecimentosSchemas, notaIndicadoresAbastecimentos, notaIndicadoresAntesDeConsumo } from '../backend/src/modules/abastecimentos/abastecimentos.schemas.js';
 import { dashboardConsolidadoAntesDeAbastecimentos, dashboardConsolidadoAntesDeCandidatos, dashboardConsolidadoAntesDeCobertura, dashboardConsolidadoAntesDeConsumo, dashboardConsolidadoAntesPeriodoSvo, dashboardConsolidadoAntesRf46, dashboardConsolidadoSchemas, notaDashboardAntesDeAbastecimentos, notaDashboardAntesDeCandidatos, notaDashboardAntesDeConsumo, notaDashboardAntesPeriodoSvo, notaDashboardAntesRf46, notaDashboardConsolidado } from '../backend/src/modules/dashboard/dashboard.consolidado.schemas.js';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -41,10 +44,62 @@ const rf40Schemas: Record<string, { anteriores: string[]; atual: string }> = {
   ListaAbastecimentos: { anteriores: ['17780e0cdf302b7feb43c471aa35dc89c704781592fc7a858823f680db75a946'], atual: '713e3d26bd0650cacd58e7554b9c3d7851dc483df2db1c4a8484f0e93f78ca47' },
   HistoricoAbastecimentos: { anteriores: ['2758259ac82335eb9754e0df22ef59749d1a56e13a94952d87a8e15ff944f25d'], atual: '496247921f77981c5543d4c5e8c780b253bc1cd8d5bfcc8eb2807aaaf9bd5d20' },
 };
+type Schema = Document['components']['schemas'][string];
+const objetoSchema = (valor: unknown): Schema | undefined =>
+  valor && typeof valor === 'object' && !Array.isArray(valor) ? valor as Schema : undefined;
+const semDialect = (schema: z.ZodType) => {
+  const { $schema, ...json } = z.toJSONSchema(schema, { io: 'input' });
+  void $schema;
+  return json;
+};
+
+/** Confere apenas as transições de esquema introduzidas pelos fluxos de motorista e agenda. */
+function transicaoMotoristasAgenda(nome: string, anterior: Schema, atual: Schema): boolean {
+  const esperado = structuredClone(anterior);
+  const data = objetoSchema(esperado.properties?.data);
+  const motorista = nome === 'Motorista' ? esperado
+    : nome === 'Motoristas' ? objetoSchema(data?.items)
+    : nome === 'RespostaMotorista' ? data : undefined;
+  if (motorista?.properties && !Object.hasOwn(motorista.properties, 'email') &&
+    motorista.description === 'CPF/telefone ausentes na consulta de ATENDENTE_SVO; demais perfis recebem esses campos.') {
+    motorista.properties.email = semDialect(z.string().nullable());
+    motorista.description = 'CPF/telefone/e-mail ausentes na consulta de ATENDENTE_SVO; demais perfis recebem esses campos.';
+  } else if (nome === 'CriarMotorista' && esperado.properties && !Object.hasOwn(esperado.properties, 'email') &&
+    esperado.description === 'Legado não aplicado como validador HTTP: controller valida data de calendário, dígitos CPF/telefone, normaliza CPF/telefone e trim da CNH; não há validação uniforme de campos extras.') {
+    esperado.properties.email = semDialect(z.string().email().nullish());
+    esperado.description = 'Legado não aplicado como validador HTTP: controller valida data de calendário, dígitos CPF/telefone, normaliza CPF/telefone e trim da CNH; e-mail opcional vincula um usuário MOTORISTA existente.';
+  } else if (nome === 'EditarMotorista' && esperado.properties && !Object.hasOwn(esperado.properties, 'email') && !esperado.required?.includes('email')) {
+    // Mantém a forma publicada para consumidores tipados; PUT/PATCH não usam o valor.
+    esperado.properties.email = semDialect(z.string().email().nullish());
+  } else if ((nome === 'ConsultarAgendaViagem' || nome === 'ConsultarDisponibilidadeViagem') && esperado.properties &&
+    ['inicio', 'fim'].every(campo => fingerprint(esperado.properties?.[campo]) === fingerprint(semDialect(dataHoraInstitucionalSchema)))) {
+    const campo = semDialect(z.union([dataHoraInstitucionalSchema, z.iso.datetime({ offset: true })]));
+    esperado.properties.inicio = campo;
+    esperado.properties.fim = campo;
+  } else if (nome === 'RespostaDisponibilidadeViagem' && fingerprint(anterior) === fingerprint(semDialect(respostaDisponibilidade))) {
+    // O OpenAPI anterior descrevia a entrada do normalizador. A API sempre emite strings.
+    const recursos = data?.properties;
+    const motorista = objetoSchema(objetoSchema(recursos?.motoristas)?.items)?.properties;
+    const veiculo = objetoSchema(objetoSchema(recursos?.veiculos)?.items)?.properties;
+    const idMotorista = objetoSchema(motorista?.id)?.anyOf?.[0];
+    const idVeiculo = objetoSchema(veiculo?.id)?.anyOf?.[0];
+    if (!motorista || !veiculo || !idMotorista || !idVeiculo) return false;
+    motorista.id = idMotorista;
+    motorista.nome = { type: 'string' };
+    veiculo.id = idVeiculo;
+    veiculo.placa = { type: 'string' };
+    veiculo.modelo = { type: 'string' };
+  } else {
+    return false;
+  }
+  return fingerprint(esperado) === fingerprint(atual);
+}
+
 /** Gate conservador: qualquer alteração de contrato existente exige migração explícita; permite somente componentes e operações adicionais. */
 export function checkCompatibility(previous: Document, current: Document) {
   for (const [path,methods] of Object.entries(previous.paths)) for (const [method,definition] of Object.entries(methods)) {
     let candidate = structuredClone(current.paths[path]?.[method]) as {responses?: Record<string,unknown>} | undefined;
+    transicaoOperacaoManutencao(method + ' ' + path, definition, candidate);
     const old = definition as {responses?: Record<string,unknown>};
     // Sprint 8: somente operacoes existentes e a troca exata do padrao do parametro id.
     const viagensAssinadas = new Set([
@@ -217,11 +272,24 @@ export function checkCompatibility(previous: Document, current: Document) {
         after['x-perfis'] = before['x-perfis'];
       }
     }
+    // SCRUM-232: refletir somente o limite 100 já imposto pela API.
+    if (candidate && method === 'get' && ['/api/manutencoes', '/api/manutencoes/{id}/historico', '/api/veiculos/{id}/manutencoes'].includes(path)) {
+      type Param = { name?: string; in?: string; required?: boolean; schema?: { pattern?: string } };
+      const anterior = (definition as { parameters?: Param[] }).parameters?.find(p => p.in === 'query' && p.name === 'limit');
+      const atual = (candidate as { parameters?: Param[] }).parameters;
+      if (anterior?.required === false && anterior.schema?.pattern === '^[1-9][0-9]*$' && atual) {
+        const esperado = { ...anterior, schema: { ...anterior.schema, pattern: '^(?:[1-9][0-9]?|100)$' } };
+        const index = atual.findIndex(p => JSON.stringify(p) === JSON.stringify(esperado));
+        if (index >= 0) atual[index] = anterior;
+      }
+    }
     if (JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
+    if (candidate) transicaoSchemaManutencao(name, schema, candidate);
     const transicao = rf40Schemas[name];
+    if (candidate && transicaoMotoristasAgenda(name, schema, candidate)) candidate = structuredClone(schema);
     if (candidate && transicao?.anteriores.includes(fingerprint(schema)) && fingerprint(candidate) === transicao.atual) {
       candidate = structuredClone(schema);
     }
@@ -254,6 +322,11 @@ export function checkCompatibility(previous: Document, current: Document) {
       }
     }
     // Transicao exata aprovada: o runtime ja exigia ao menos um km.
+    // SCRUM-232: refletir a rejeição de PATCH vazio já vigente em runtime.
+    if (name === 'EditarManutencao' && candidate && !Object.hasOwn(schema, 'minProperties') &&
+        JSON.stringify(candidate) === JSON.stringify({ ...schema, minProperties: 1 })) {
+      candidate = structuredClone(schema);
+    }
     if(name==='CorrigirQuilometragem' && candidate) {
       const km={type:'integer',minimum:0,maximum:2147483647};
       const properties={kmInicial:km,kmFinal:km,confirmarOdometroAtual:{type:'boolean'},justificativa:{type:'string',minLength:1,maxLength:2000}};
@@ -328,6 +401,16 @@ export function checkCompatibility(previous: Document, current: Document) {
         }
       };
       normalize(schema,candidate);
+    }
+    if (name === 'IndicadoresManutencao' && candidate) {
+      // SCRUM-234: o runtime já limitava esses dois arrays a 20 itens.
+      type NoIndicadores = { properties?: Record<string, NoIndicadores>; maxItems?: number };
+      const grupos = (value: unknown) => (value as NoIndicadores).properties?.data?.properties?.alertas?.properties;
+      for (const grupo of ['preventivasProximos7Dias', 'atrasos']) {
+        const antigo = grupos(schema)?.[grupo]?.properties?.itens;
+        const novo = grupos(candidate)?.[grupo]?.properties?.itens;
+        if (antigo && antigo.maxItems === undefined && novo?.maxItems === 20) delete novo.maxItems;
+      }
     }
     if (JSON.stringify(schema) !== JSON.stringify(candidate)) throw new Error('Componente existente alterado: '+name);
   }

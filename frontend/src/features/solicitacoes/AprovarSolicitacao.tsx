@@ -178,7 +178,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [veiculos, setVeiculos] = useState<VeiculoDto[]>([])
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoItem[]>([])
   const [solicitacoesCarregadas, setSolicitacoesCarregadas] = useState(false)
-  const [disponiveis, setDisponiveis] = useState<{ motoristas: Set<string>; veiculos: Set<string> } | null>(null)
+  const [resultadoDisponibilidade, setDisponiveis] = useState<{ janela: string; motoristas: Set<string>; veiculos: Set<string> } | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [consultandoDisp, setConsultandoDisp] = useState(false)
   const [erro, setErro] = useState('')
@@ -233,8 +233,10 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const retornoValido = Boolean(detalhe && retornoIso && Date.parse(retornoIso) > Date.parse(detalhe.dataHoraSaida))
 
   // Consulta quem está livre entre a saída e o retorno previsto.
+  const janelaAtual = detalhe && retornoValido ? JSON.stringify([id, detalhe.dataHoraSaida, retornoIso]) : null
+  const disponiveis = resultadoDisponibilidade?.janela === janelaAtual ? resultadoDisponibilidade : null
   useEffect(() => {
-    if (!detalhe || !retornoValido) {
+    if (!detalhe || janelaAtual === null) {
       setDisponiveis(null)
       return
     }
@@ -245,6 +247,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
         const r = await buscarDisponibilidade({ inicio: detalhe.dataHoraSaida, fim: retornoIso })
         if (!ativo) return
         setDisponiveis({
+          janela: janelaAtual,
           motoristas: new Set(r.motoristas.map((m) => String(m.id))),
           veiculos: new Set(r.veiculos.map((v) => String(v.id))),
         })
@@ -255,7 +258,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
       }
     }, 300)
     return () => { ativo = false; window.clearTimeout(timer) }
-  }, [detalhe, retornoIso, retornoValido])
+  }, [detalhe, retornoIso, janelaAtual])
 
   const passageiros = detalhe?.qtdPassageiros ?? 1
 
@@ -263,8 +266,8 @@ export function AprovarSolicitacao({ id }: { id: string }) {
     .filter((v) => !v.is_svo)
     .map((v) => {
       const capacidadeOk = v.capacidade_passageiros == null || v.capacidade_passageiros >= passageiros
-      const emUso = veiculoEstaEmUso(v, solicitacoes, id, solicitacoesCarregadas)
-      const livre = (disponiveis?.veiculos.has(String(v.id)) ?? false) && !emUso
+      const livre = disponiveis?.veiculos.has(String(v.id)) ?? false
+      const emUso = !livre && veiculoEstaEmUso(v, solicitacoes, id, solicitacoesCarregadas)
       const selecionavel = livre && capacidadeOk
 
       let motivo = 'Disponível'
@@ -286,7 +289,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
       const dentroDoLimite = viagensAtuais < LIMITE_VIAGENS_MOTORISTA
       const bloqueadoPorStatus = m.status === 'FOLGA' || m.status === 'AFASTADO'
       const livreNaConsulta = disponiveis?.motoristas.has(String(m.id)) ?? false
-      const selecionavel = dentroDoLimite && !bloqueadoPorStatus && (livreNaConsulta || viagensAtuais > 0)
+      const selecionavel = dentroDoLimite && !bloqueadoPorStatus && livreNaConsulta
 
       let motivo = `Disponível (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA} viagens)`
       if (!dentroDoLimite) {
@@ -331,7 +334,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
 
   const veiculoSel = listaVeiculos.find((v) => v.id === veiculoId)
   const motoristaSel = listaMotoristas.find((m) => m.id === motoristaId)
-  const podeConfirmar = Boolean(veiculoSel && motoristaSel && retornoValido && !enviando)
+  const podeConfirmar = Boolean(veiculoSel?.selecionavel && motoristaSel?.selecionavel && retornoValido && !enviando)
 
   function abrirModal() {
     if (!podeConfirmar) return
@@ -440,7 +443,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div className="sol-cartao__topo">
               <div>
                 <h2>1. Selecionar veículo</h2>
-                <p>Veículos já atrelados a uma corrida ficam marcados como Em uso.</p>
+                <p>Reservas no período impedem a seleção.</p>
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Veículos">

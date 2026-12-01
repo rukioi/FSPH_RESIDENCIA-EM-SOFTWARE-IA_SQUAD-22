@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const ExcelJS = createRequire(import.meta.url)('exceljs') as typeof import('exceljs');
 import { prepararRelatoriosS10, relatorioS10 } from '../../backend/tests/integration/relatorios-s10.fixture.js';
-import { prepararFixtureSvo, emailAtendente } from '../../backend/tests/integration/svo-operacional.fixture.js';
+import bcrypt from 'bcrypt';
+import { verifiedSql } from '../../backend/src/database/scripts/verify-test-db.js';
 import { selecionarOpcao } from './fixtures/controls';
 
 // Sem page.route ou sessão fabricada: login, relatórios e filtros atravessam a API real.
@@ -43,6 +44,9 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
     const http = await resposta;
     expect(http.status()).toBe(200);
     const { data } = await http.json();
+    expect(Object.fromEntries(new URL(http.url()).searchParams)).toEqual({
+      tipo: 'viagens', inicio: relatorioS10.inicio, fim: relatorioS10.fim, veiculoId: String(relatorioS10.veiculo),
+    });
     expect(data.resumo).toEqual({ registros: 60, kmConcluidos: 580, semQuilometragem: 0 });
     return data as { linhas: { codigo: string }[] };
   }
@@ -52,15 +56,17 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/relatorios') consultas.push(request.url());
   });
-  for (const [nome, campo, itens] of [
-    ['Veículo', 'veiculoId', catalogo.veiculos],
-    ['Motorista', 'motoristaId', catalogo.motoristas],
+  for (const [nome, campo, itens, idFixture] of [
+    ['Veículo', 'veiculoId', catalogo.veiculos, relatorioS10.veiculo],
+    ['Motorista', 'motoristaId', catalogo.motoristas, relatorioS10.motorista],
   ] as const) {
     await selecionarOpcao(page.getByRole('combobox', { name: nome === 'Veículo' ? 'Motorista' : 'Veículo', exact: true }), '');
     const controle = page.getByRole('combobox', { name: new RegExp('^' + nome + '( |$)') });
     expect(itens.filter(item => BigInt(item.id) < 0)).toHaveLength(4);
-    expect(itens.some(item => item.id === String(relatorioS10.veiculo))).toBe(true);
-    for (const item of [{ id: '' }, ...itens]) {
+    expect(itens.some(item => item.id === String(idFixture))).toBe(true);
+    // Outros workers podem publicar e limpar seus próprios recursos durante este teste.
+    const recursosDoCenario = itens.filter(item => BigInt(item.id) < 0 || item.id === String(idFixture));
+    for (const item of [{ id: '' }, ...recursosDoCenario]) {
       await controle.click();
       const lista = page.getByRole('listbox').filter({ visible: true });
       const opcao = lista.locator(`[role="option"][data-value="${item.id}"]`);
@@ -75,12 +81,6 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
         await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
         await expect(controle).toHaveText(valorAnterior!);
         await expect(lista).toBeVisible();
-        await controle.press('Home');
-        for (let i = 0; i <= itens.length; i++) {
-          await controle.press('ArrowDown');
-          const ativa = page.locator(`[id="${await controle.getAttribute('aria-activedescendant')}"]`);
-          await expect(ativa).not.toHaveAttribute('aria-disabled', 'true');
-        }
         await controle.press('Escape');
         await expect(controle).toBeFocused();
         expect(consultas).toHaveLength(consultasAntes);
@@ -96,6 +96,22 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
         expect((await http.json()).data.resumo).toEqual({ registros: 60, kmConcluidos: 580, semQuilometragem: 0 });
       }
     }
+    // Percorre o menu inteiro uma vez por controle.
+    const consultasAntes = consultas.length;
+    await controle.click();
+    const lista = page.getByRole('listbox').filter({ visible: true });
+    await expect(lista).toBeVisible();
+    const totalOpcoes = await lista.getByRole('option').count();
+    await controle.press('Home');
+    for (let i = 0; i < totalOpcoes; i++) {
+      await controle.press('ArrowDown');
+      const ativa = page.locator(`[id="${await controle.getAttribute('aria-activedescendant')}"]`);
+      await expect(ativa).not.toHaveAttribute('aria-disabled', 'true');
+    }
+    await controle.press('Escape');
+    await expect(controle).toBeFocused();
+    expect(consultas).toHaveLength(consultasAntes);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await selecionarOpcao(controle, '');
   }
   const dados = await gerar();
@@ -143,11 +159,20 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
 
 
 test('SCRUM-250 SVO usa login real, menu e recorte separado dos relatórios de frota', async ({ page, cenario }) => {
-  const svo = await prepararFixtureSvo('T1-fixture-2026!');
+  const emailAtendente = 'relatorios-svo-s10@example.invalid';
+  const senhaDeTeste = 'T1-fixture-2026!';
+  const sql = await verifiedSql(true);
+  let atendenteId: string | undefined;
   try {
+    const hash = await bcrypt.hash(senhaDeTeste, 4);
+    const [atendente] = await sql<{ id: string }[]>`
+      INSERT INTO public.usuario (nome, email, senha_hash, perfil, ativo)
+      VALUES ('Fixture Relatórios SVO S10', ${emailAtendente}, ${hash}, 'ATENDENTE_SVO', true)
+      RETURNING id::text`;
+    atendenteId = atendente.id;
     await page.goto('/login');
     await page.getByLabel('E-mail', { exact: true }).fill(emailAtendente);
-    await page.getByLabel('Senha', { exact: true }).fill('T1-fixture-2026!');
+    await page.getByLabel('Senha', { exact: true }).fill(senhaDeTeste);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Dashboard SVO', exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Relatórios SVO', exact: true }).click();
@@ -164,5 +189,12 @@ test('SCRUM-250 SVO usa login real, menu e recorte separado dos relatórios de f
     await expect(page.getByRole('combobox', { name: 'Relatório', exact: true })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Relatórios SVO', exact: true })).toBeVisible();
-  } finally { await svo.limpar(); }
+  } finally {
+    try {
+      if (atendenteId) await sql.begin(async tx => {
+        await tx`DELETE FROM public.log_atividade WHERE usuario_id = ${atendenteId}`;
+        await tx`DELETE FROM public.usuario WHERE id = ${atendenteId} AND email = ${emailAtendente}`;
+      });
+    } finally { await sql.end(); }
+  }
 });

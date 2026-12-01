@@ -48,45 +48,38 @@ export async function solicitacoesRoute(req: IncomingMessage, res: ServerRespons
     return;
   }
 
-  try {
-    const usuario = await autenticarRequisicao(req, res);
-    if (!usuario) return;
+  const usuario = await autenticarRequisicao(req, res);
+  if (!usuario) return;
 
-    const perfis =
-      decisao || (edicao && req.method === 'PATCH') || consulta
-        ? ['ADM', 'GESTOR_FROTA']
-        : perfisCriacaoSolicitacao;
-    if (!autorizarPerfis(usuario, perfis, res)) return;
+  const perfis =
+    decisao || (edicao && req.method === 'PATCH') || consulta
+      ? ['ADM', 'GESTOR_FROTA']
+      : perfisCriacaoSolicitacao;
+  if (!autorizarPerfis(usuario, perfis, res)) return;
 
-    if (consulta) {
-      await consultarAgendaPedido(req, res, usuario, consulta[1] as 'agenda' | 'disponibilidade');
-      return;
-    }
-
-    if (historico) {
-      await historicoPedido(req, res, usuario, historico[1]);
-      return;
-    }
-
-    if (edicao) {
-      if (req.method === 'GET') await detalharPedido(req, res, usuario, edicao[1]);
-      else await editarPedido(req, res, usuario, edicao[1]);
-      return;
-    }
-
-    if (decisao) {
-      if (decisao[2] === 'reagendar') await reagendarPedido(req, res, usuario, decisao[1]);
-      else if (decisao[2] === 'agendar') await agendarPedido(req, res, usuario, decisao[1]);
-      else await decidirPedido(req, res, usuario, decisao[1], decisao[2] as 'aprovar' | 'rejeitar');
-      return;
-    }
-
-    if (req.method === 'POST') await criarSolicitacao(req, res, usuario);
-    else await listarSolicitacoes(req, res, usuario);
-  } catch (error) {
-    console.error('[solicitacoesRoute] Erro ao processar requisição:', error);
-    if (!res.headersSent) {
-      enviarErro(res, 500, 'ERRO_INTERNO', 'Erro interno ao processar a solicitação.');
-    }
+  if (consulta) {
+    await consultarAgendaPedido(req, res, usuario, consulta[1] as 'agenda' | 'disponibilidade');
+    return;
   }
+
+  if (historico) {
+    await historicoPedido(req, res, usuario, historico[1]);
+    return;
+  }
+
+  if (edicao) {
+    if (req.method === 'GET') await detalharPedido(req, res, usuario, edicao[1]);
+    else await editarPedido(req, res, usuario, edicao[1]);
+    return;
+  }
+
+  if (decisao) {
+    if (decisao[2] === 'reagendar') await reagendarPedido(req, res, usuario, decisao[1]);
+    else if (decisao[2] === 'agendar') await agendarPedido(req, res, usuario, decisao[1]);
+    else await decidirPedido(req, res, usuario, decisao[1], decisao[2] as 'aprovar' | 'rejeitar');
+    return;
+  }
+
+  if (req.method === 'POST') await criarSolicitacao(req, res, usuario);
+  else await listarSolicitacoes(req, res, usuario);
 }

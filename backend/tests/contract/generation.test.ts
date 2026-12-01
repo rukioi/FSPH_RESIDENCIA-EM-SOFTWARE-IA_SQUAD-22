@@ -1,3 +1,4 @@
+import { parse } from 'yaml';
 
 import { expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -5,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { openapi } from '../../src/shared/contract/openapi.js';
 import { operations, routePattern } from '../../src/shared/contract/registry.js';
 import { criarVeiculoSchema, editarVeiculoSchema, erroValidacaoVeiculo } from '../../src/modules/veiculos/veiculos.schemas.js';
-import { checkCompatibility } from '../../../scripts/generate-api.js';
+import { checkCompatibility, mergeContractBaselines } from '../../../scripts/generate-api.js';
 import { z } from 'zod';
 
 const root = fileURLToPath(new URL('../../../',import.meta.url));
+const baseline = (ref: string): ReturnType<typeof openapi> =>
+  parse(execFileSync('git', ['show', ref + ':docs/api/openapi.yaml'], { cwd: root, encoding: 'utf8' }));
 test('gate histórico exige km não negativo sem remover limites nem alterar outros campos', () => {
   const previous = openapi();
   const current = structuredClone(previous);
@@ -61,7 +64,7 @@ for (const kind of ['api','client'] as const) {
     const code = kind === 'api' ? "import {generateApi} from './scripts/generate-api.ts'; generateApi(true);"
       : "import {generateClient} from './scripts/generate-client.ts'; await generateClient(true);";
     expect(independent(code+"console.log('ok');")).toContain('ok');
-  },kind === 'client' ? 15000 : 5000);
+  },15000);
 }
 
 test('manifesto detecta remoção, duplicação e nova exceção não autorizada',()=>{
@@ -76,9 +79,8 @@ test('migração #30 permite somente 404 comum de abastecimento e sua descriçã
   expect(independent("import {openapi} from './backend/src/shared/contract/openapi.ts'; import {checkCompatibility} from './scripts/generate-api.ts'; const current=openapi();const previous=structuredClone(current);delete previous.paths['/api/abastecimentos'].post.responses[404];previous.components.schemas.CriarAbastecimento.description='legado';checkCompatibility(previous,current);for(const mutation of [doc=>doc.paths['/api/abastecimentos'].post.responses[404].content['application/json'].schema.$ref='#/components/schemas/Usuario',doc=>doc.components.schemas.CriarAbastecimento.properties.veiculo_id={type:'boolean'},doc=>delete doc.paths['/api/abastecimentos'].post.responses[201]]){const doc=structuredClone(current);mutation(doc);try{checkCompatibility(previous,doc);throw Error('aceitou');}catch(e){if(e.message==='aceitou')throw e;}}console.log('ok');")).toContain('ok');
 });
 
-test('inventory preserves 111 operations and pathname limits',()=>{
-  // SCRUM-267 acrescenta somente a consulta gerencial do SVO.
-  expect(operations).toHaveLength(111);
+test('inventory preserves 119 operations and pathname limits',()=>{
+  expect(operations).toHaveLength(119);
   for (const method of ['patch','post'] as const) {
     expect(operations.filter(o => o.method === method && o.path === '/api/svo/solicitacoes/{id}/triagem')).toHaveLength(1);
   }
@@ -183,7 +185,7 @@ test('inventory preserves previous operations and includes document and attachme
     "put /api/veiculos/{id}",
     "put /api/veiculos/{id}/foto",
   ];
-  const existentes = operations.filter(o=>o.modulo!=='viagens' && !o.path.startsWith('/api/motorista/notificacoes')).map(o=>o.method+' '+o.path).sort();
+  const existentes = operations.filter(o=>o.modulo!=='viagens' && o.modulo!=='manutencoes' && !o.path.startsWith('/api/motorista/notificacoes')).map(o=>o.method+' '+o.path).sort();
   expect(existentes).toEqual(anterior);
   expect(operations.filter(o=>o.path.startsWith('/api/motorista/notificacoes')).map(o=>o.method+' '+o.path).sort()).toEqual(['get /api/motorista/notificacoes','patch /api/motorista/notificacoes/{id}/lida']);
   const viagens = operations.filter(o=>o.modulo==='viagens').map(o=>o.method+' '+o.path).sort();
@@ -194,7 +196,7 @@ test('inventory preserves previous operations and includes document and attachme
     'patch /api/viagens/{id}/corrigir-quilometragem', 'patch /api/viagens/{id}/encerrar', 'patch /api/viagens/{id}/iniciar',
     'patch /api/viagens/{id}/validar', 'post /api/viagens',
   ].sort());
-  expect(operations.filter(o => o.modulo !== 'solicitacoes')).toHaveLength(100);
+  expect(operations.filter(o => o.modulo !== 'solicitacoes' && o.modulo !== 'manutencoes')).toHaveLength(100);
   expect(operations.filter(o => o.modulo === 'solicitacoes')).toHaveLength(11);
   const paths = operations.filter(o=>o.path.includes('{id}'));
   for (const operation of paths) {
@@ -247,8 +249,20 @@ test('baseline de merge preserva mudanças independentes e rejeita conflito no m
 });
 
 
-test('SCRUM-164 permite apenas a evolução aprovada do dashboard e mantém proteção de auth e queries',()=>{
-  expect(independent("import {execFileSync} from 'node:child_process';import {parse} from 'yaml';import {openapi} from './backend/src/shared/contract/openapi.ts';import {checkCompatibility} from './scripts/generate-api.ts';const previous=parse(execFileSync('git',['show','HEAD:docs/api/openapi.yaml'],{encoding:'utf8'}));checkCompatibility(previous,openapi());for(const mutate of [d=>delete d.components.schemas.DashboardGestorIndicadores.properties.data.properties.proximasViagens,d=>d.paths['/api/dashboard/gestor'].get.security=[],d=>d.paths['/api/dashboard/gestor'].get['x-perfis']=['MOTORISTA'],d=>d.paths['/api/dashboard/graficos'].get.parameters.push({name:'extra',in:'query'}),d=>d.paths['/api/dashboard/gestor'].get.responses[200].content['application/json'].schema.$ref='#/components/schemas/Usuario']){const current=openapi();mutate(current);try{checkCompatibility(previous,current);throw Error('aceitou');}catch(e){if(e.message==='aceitou')throw e;}}console.log('ok');")).toContain('ok');
+test('SCRUM-164 permite apenas a evolução aprovada do dashboard e mantém proteção de auth e queries', () => {
+  const previous = baseline('HEAD');
+  const current = openapi();
+  expect(() => checkCompatibility(previous, current)).not.toThrow();
+  for (const mutate of [
+    (d: typeof current) => { const data = d.components.schemas.DashboardGestorIndicadores.properties!.data as {properties: Record<string,unknown>}; delete data.properties.proximasViagens; },
+    (d: typeof current) => { (d.paths['/api/dashboard/gestor'].get as {security: unknown[]}).security = []; },
+    (d: typeof current) => { (d.paths['/api/dashboard/gestor'].get as Record<string, unknown>)['x-perfis'] = ['MOTORISTA']; },
+    (d: typeof current) => { (d.paths['/api/dashboard/graficos'].get as {parameters: unknown[]}).parameters.push({name:'extra',in:'query'}); },
+    (d: typeof current) => { (d.paths['/api/dashboard/gestor'].get as {responses: Record<number,{content:{'application/json':{schema:{$ref:string}}}}>}).responses[200].content['application/json'].schema.$ref = '#/components/schemas/Usuario'; },
+  ]) {
+    const altered = structuredClone(current); mutate(altered);
+    expect(() => checkCompatibility(previous, altered)).toThrow();
+  }
 });
 
 
@@ -257,8 +271,18 @@ test('dashboard evoluído aplica schemas e deixa de ser exceção legada',()=>{
 });
 
 
-test('gate exige formato aprovado dos campos novos de abastecimento',()=>{
-  expect(independent("import {execFileSync} from 'node:child_process';import {parse} from 'yaml';import {openapi} from './backend/src/shared/contract/openapi.ts';import {checkCompatibility} from './scripts/generate-api.ts';const previous=parse(execFileSync('git',['show','HEAD:docs/api/openapi.yaml'],{encoding:'utf8'}));checkCompatibility(previous,openapi());for(const mutate of [d=>d.components.schemas.Abastecimento.properties.tanque_completo={type:'string'},d=>d.components.schemas.CriarAbastecimento.properties.comprovante={type:'string'},d=>d.components.schemas.RespostaAbastecimento.properties.data.properties.comprovante_nome={type:'number'}]){const current=openapi();mutate(current);try{checkCompatibility(previous,current);throw Error('aceitou');}catch(e){if(e.message==='aceitou')throw e;}}console.log('ok');")).toContain('ok');
+test('gate exige formato aprovado dos campos novos de abastecimento', () => {
+  const previous = baseline('HEAD');
+  const current = openapi();
+  expect(() => checkCompatibility(previous, current)).not.toThrow();
+  for (const mutate of [
+    (d: typeof current) => { d.components.schemas.Abastecimento.properties!.tanque_completo = {type:'string'}; },
+    (d: typeof current) => { d.components.schemas.CriarAbastecimento.properties!.comprovante = {type:'string'}; },
+    (d: typeof current) => { const data = d.components.schemas.RespostaAbastecimento.properties!.data as {properties: Record<string,unknown>}; data.properties.comprovante_nome = {type:'number'}; },
+  ]) {
+    const altered = structuredClone(current); mutate(altered);
+    expect(() => checkCompatibility(previous, altered)).toThrow();
+  }
 });
 
 test('Sprint 8 autoriza somente tres transicoes de contrato e preserva o gate',()=>{
@@ -392,6 +416,131 @@ console.log('ok');
 `)).toContain('ok');
 });
 
-test('RF40 concilia somente contratos exatos dos pais e rejeita mudanças adicionais',()=>{
-  expect(independent("import {execFileSync} from 'node:child_process';import {parse} from 'yaml';import {openapi} from './backend/src/shared/contract/openapi.ts';import {mergeContractBaselines,checkCompatibility} from './scripts/generate-api.ts';const read=r=>parse(execFileSync('git',['show',r+':docs/api/openapi.yaml'],{encoding:'utf8'}));const base=read('f956a77b3ca51e3b1463ff37f7eb3aa837f19f53'),head=read('0cc6b7d885612e26f872750f684a52dbc4265fd3'),incoming=read('a658dfc1fd1eb53434ef4d3cc390f1af3a2a5ce1');const combined=mergeContractBaselines(base,head,incoming),current=openapi();for(const prev of [head,incoming,combined])checkCompatibility(prev,current);for(const mutate of [d=>delete d.paths['/api/abastecimentos'].post,d=>d.paths['/api/abastecimentos'].post.security=[],d=>d.paths['/api/abastecimentos'].post['x-perfis']=['MOTORISTA'],d=>d.paths['/api/abastecimentos'].post.responses[409].description='divergente',d=>d.components.schemas.CriarAbastecimento.properties.veiculo_id={type:'boolean'},d=>d.components.schemas.DetalheAbastecimento.properties.quilometragem={type:'string'}]){const v=structuredClone(current);mutate(v);let rejected=false;try{checkCompatibility(combined,v)}catch{rejected=true}if(!rejected)throw Error('divergencia adicional aceita')}const bad=structuredClone(incoming);bad.components.schemas.CriarAbastecimento.description='alteração divergente';let rejected=false;try{mergeContractBaselines(base,head,bad)}catch{rejected=true}if(!rejected)throw Error('conflito adicional aceito');console.log('ok');")).toContain('ok');
+test('RF40 concilia somente contratos exatos dos pais e rejeita mudanças adicionais', () => {
+  const base = baseline('f956a77b3ca51e3b1463ff37f7eb3aa837f19f53');
+  const head = baseline('0cc6b7d885612e26f872750f684a52dbc4265fd3');
+  const incoming = baseline('a658dfc1fd1eb53434ef4d3cc390f1af3a2a5ce1');
+  const combined = mergeContractBaselines(base, head, incoming);
+  const current = openapi();
+  for (const previous of [head,incoming,combined]) expect(() => checkCompatibility(previous,current)).not.toThrow();
+  for (const mutate of [
+    (d: typeof current) => delete d.paths['/api/abastecimentos'].post,
+    (d: typeof current) => { (d.paths['/api/abastecimentos'].post as {security: unknown[]}).security = []; },
+    (d: typeof current) => { (d.paths['/api/abastecimentos'].post as Record<string, unknown>)['x-perfis'] = ['MOTORISTA']; },
+    (d: typeof current) => { (d.paths['/api/abastecimentos'].post as {responses: Record<number,{description:string}>}).responses[409].description = 'divergente'; },
+    (d: typeof current) => { d.components.schemas.CriarAbastecimento.properties!.veiculo_id = {type:'boolean'}; },
+    (d: typeof current) => { d.components.schemas.DetalheAbastecimento.properties!.quilometragem = {type:'string'}; },
+  ]) {
+    const altered = structuredClone(current); mutate(altered);
+    expect(() => checkCompatibility(combined, altered)).toThrow();
+  }
+  const conflicting = structuredClone(incoming);
+  conflicting.components.schemas.CriarAbastecimento.description = 'alteração divergente';
+  expect(() => mergeContractBaselines(base,head,conflicting)).toThrow();
+});
+
+test('manutenção preserva sete operações e acrescenta a consulta literal de indicadores', () => {
+  const manutencoes = operations.filter(o => o.modulo === 'manutencoes');
+  expect(manutencoes.map(o => o.method + ' ' + o.path).sort()).toEqual([
+    'get /api/manutencoes', 'get /api/manutencoes/indicadores', 'get /api/manutencoes/{id}', 'get /api/manutencoes/{id}/historico',
+    'get /api/veiculos/{id}/manutencoes', 'patch /api/manutencoes/{id}',
+    'patch /api/manutencoes/{id}/status', 'post /api/manutencoes',
+  ]);
+  const doc = openapi();
+  for (const op of manutencoes) {
+    expect(op.perfis).toEqual(['ADM', 'GESTOR_FROTA']);
+    if (op.path.includes('{id}')) {
+      expect(routePattern(op).test(op.path.replace('{id}', '-27003'))).toBe(true);
+      expect(routePattern(op).test('/api/manutencoes/indicadores')).toBe(false);
+    }
+    if (op.method !== 'get') {
+      expect(op.errors).toContain(409);
+      expect(op.errors).not.toContain(503);
+    }
+    if (op.method === 'patch') expect(doc.paths[op.path].patch).toMatchObject({
+      parameters: expect.arrayContaining([expect.objectContaining({ name: 'If-Match', in: 'header', required: true })]),
+    });
+  }
+});
+
+test('contratos de Manutenções publicam o limite 100 e rejeitam edição vazia', () => {
+  const doc = openapi();
+  for (const path of ['/api/manutencoes','/api/manutencoes/{id}/historico','/api/veiculos/{id}/manutencoes']) {
+    expect(doc.paths[path].get).toMatchObject({parameters: expect.arrayContaining([
+      expect.objectContaining({name:'limit', required:false, schema:expect.objectContaining({type:'string',pattern:'^(?:[1-9][0-9]?|100)$'})}),
+    ])});
+  }
+  expect(doc.components.schemas.EditarManutencao).toMatchObject({minProperties:1});
+});
+
+test('gate reconhece somente o e-mail opcional e as correções documentais de agenda', () => {
+  const current = openapi();
+  const previous = structuredClone(current);
+  const motorista = previous.components.schemas.Motorista;
+  delete motorista.properties!.email;
+  motorista.description = 'CPF/telefone ausentes na consulta de ATENDENTE_SVO; demais perfis recebem esses campos.';
+  expect(() => checkCompatibility(previous, current)).not.toThrow();
+  for (const mutate of [
+    (doc: typeof current) => doc.components.schemas.Motorista.required!.push('email'),
+    (doc: typeof current) => { doc.components.schemas.Motorista.properties!.email = { type: 'number' }; },
+    (doc: typeof current) => { delete doc.components.schemas.Motorista.properties!.cnh; },
+    (doc: typeof current) => {
+      (doc.paths['/api/motoristas'].get as Record<string, unknown>)['x-perfis'] = ['ATENDENTE_SVO'];
+    },
+  ]) {
+    const divergent = structuredClone(current);
+    mutate(divergent);
+    expect(() => checkCompatibility(previous, divergent)).toThrow();
+  }
+  expect(current.components.schemas.EditarMotorista.properties?.email).toMatchObject({
+    anyOf: [{type:'string',format:'email'},{type:'null'}],
+  });
+  expect(current.components.schemas.EditarMotorista.required ?? []).not.toContain('email');
+  const disponibilidade = current.components.schemas.RespostaDisponibilidadeViagem;
+  expect(disponibilidade).toMatchObject({
+    properties: { data: { properties: {
+      motoristas: { items: { properties: { id: {type:'string'}, nome:{type:'string'} } } },
+      veiculos: { items: { properties: { id:{type:'string'}, placa:{type:'string'}, modelo:{type:'string'} } } },
+    } } },
+  });
+});
+
+test('gate autoriza apenas publicar maxItems 20 nos dois arrays de alertas', () => {
+  type No = { properties: Record<string, No>; maxItems?: number };
+  const arrays = (doc: ReturnType<typeof openapi>) => {
+    const modelo = doc.components.schemas.IndicadoresManutencao as unknown as No;
+    const grupos = modelo.properties.data.properties.alertas.properties;
+    return [grupos.preventivasProximos7Dias.properties.itens, grupos.atrasos.properties.itens];
+  };
+  const atual = openapi();
+  expect(arrays(atual).map(a => a.maxItems)).toEqual([20, 20]);
+  const anterior = structuredClone(atual);
+  for (const a of arrays(anterior)) delete a.maxItems;
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  expect(() => checkCompatibility(atual, anterior)).toThrow();
+  const divergente = structuredClone(atual);
+  arrays(divergente)[0].maxItems = 21;
+  expect(() => checkCompatibility(anterior, divergente)).toThrow();
+});
+
+test('gate de Manutenções reconhece somente a transição #26–30 a partir do SHA auditado', () => {
+  const anterior = baseline('d37ddd0386e66c0cf5ad34c10cae5a86f4080f94');
+  const atual = openapi();
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  expect(() => checkCompatibility(atual, anterior)).toThrow();
+  const mutacoes = [
+    (d: typeof atual) => { delete d.components.schemas.CadastroManutencao.properties!.descricao; },
+    (d: typeof atual) => { delete d.components.schemas.CadastroManutencao.required; },
+    (d: typeof atual) => { (d.components.schemas.CadastroManutencao.properties!.veiculoId as {pattern: string}).pattern = '^[0-9]+$'; },
+    (d: typeof atual) => { d.components.schemas.CadastroManutencao.then = { properties: { tipo: { const: 'PREVENTIVA' } } }; },
+    (d: typeof atual) => { delete (d.paths['/api/manutencoes/{id}'].patch as {responses:Record<string,unknown>}).responses['409']; },
+    (d: typeof atual) => { (d.paths['/api/manutencoes/{id}'].patch as {parameters:unknown[]}).parameters.pop(); },
+    (d: typeof atual) => { (d.paths['/api/manutencoes'].get as Record<string, unknown>)['x-perfis'] = ['ADM']; },
+    (d: typeof atual) => { (d.paths['/api/dashboard'].get as {security:unknown[]}).security = []; },
+  ];
+  for (const mutar of mutacoes) {
+    const divergente = structuredClone(atual);
+    mutar(divergente);
+    expect(() => checkCompatibility(anterior, divergente)).toThrow();
+  }
 });

@@ -1,14 +1,15 @@
+import { verifiedSql } from '../../backend/src/database/scripts/verify-test-db.js';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.route(url => url.pathname === '/api/anotacoes', async route => {
+  await page.route(url => url.pathname === '/api/anotacoes' && url.searchParams.get('registroId') === '1', async route => {
     expect(route.request().method()).toBe('GET');
     expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({
       tipoRegistro: 'SOLICITACAO_VIAGEM', registroId: '1', page: '1', limit: '20',
     });
     await route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0 } } });
   });
-  await page.route(url => url.pathname === '/api/anexos', async route => {
+  await page.route(url => url.pathname === '/api/anexos' && url.searchParams.get('registroId') === '1', async route => {
     expect(route.request().method()).toBe('GET');
     expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({
       tipoRegistro: 'SOLICITACAO_VIAGEM', registroId: '1', page: '1', limit: '20',
@@ -51,32 +52,66 @@ for (const width of [390, 768, 1280]) {
   });
 }
 
-test('gestor aprova e navega pelo histórico confirmado', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('token', 'fixture'));
-  await page.route('**/api/auth/sessao', route => route.fulfill({ json: { data: { id: '1', nome: 'Gestor', email: 'gestor@example.invalid', perfil: 'GESTOR_FROTA' } } }));
-  let status = 'PENDENTE';
-  const pedido = () => ({ id: '1', codigo: 'TRP-1', codigoExibicao: '#TRP-1', solicitante: { id: '2', nome: 'Solicitante' }, origem: 'Sede', destino: 'Unidade', finalidade: 'Visita', qtdPassageiros: 2, dataHoraSaida: '2026-11-10T08:00:00-03:00', status });
-  await page.route('**/api/solicitacoes-viagem**', async route => {
-    const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/aprovar')) {
-      status = 'APROVADA';
-      return route.fulfill({ json: { data: { id: '1', status, motivoRejeicao: null } } });
-    }
-    if (url.pathname.endsWith('/historico')) {
-      const pagina = Number(url.searchParams.get('page') || 1);
-      return route.fulfill({ json: { data: [{ id: String(pagina), descricao: `Evento ${pagina}`, dataHora: '2026-11-04T10:00:00.000000', responsavel: null }], meta: { page: pagina, limit: 20, total: 21 } } });
-    }
-    if (url.pathname.endsWith('/1')) return route.fulfill({ json: { data: { ...pedido(), motivoRejeicao: null, dataHoraRetornoPrevisto: null, motorista: null, veiculo: null } } });
-    return route.fulfill({ json: { data: [pedido()], meta: { page: 1, limit: 100, total: 1 } } });
-  });
-  await page.route(url => url.pathname === '/api/notificacoes/sincronizar', route => route.request().method() === 'POST' ? route.fulfill({ json: { data: { atualizadas: 0 } } }) : route.fallback());
-  await page.route(url => url.pathname === '/api/notificacoes', route => route.request().method() === 'GET' ? route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0, naoLidas: 0 } } }) : route.fallback());
-  await page.goto('/gestor/solicitacoes');
-  await page.getByRole('button', { name: 'Aprovar #TRP-1' }).click();
-  await expect(page.getByRole('status')).toContainText('aprovada');
-  await page.getByRole('button', { name: 'Ver detalhes de #TRP-1' }).click();
-  await expect(page.getByText('Evento 1')).toBeVisible();
-  await expect(page.getByText('04/11/2026 10:00')).toBeVisible();
-  await page.getByRole('button', { name: 'Próxima' }).click();
-  await expect(page.getByText('Evento 2')).toBeVisible();
+test('gestor aprova e agenda com recursos disponíveis e consulta o histórico', async ({ page }) => {
+  const db = await verifiedSql(true);
+  const pedido = 89227001, usuario = 89227002, motorista = 89227003, veiculo = 89227004;
+  let criou = false;
+  try {
+    await db.begin(async tx => {
+      await tx`INSERT INTO public.usuario(id,nome,email,senha_hash,perfil,ativo)
+        VALUES (${usuario},'Conta institucional E2E','scrum227-e2e@example.invalid','fixture','MOTORISTA',true)`;
+      await tx`INSERT INTO public.motorista(id,usuario_id,nome,cnh,categoria_cnh,validade_cnh,status)
+        VALUES (${motorista},${usuario},'Motorista SCRUM 227','E2E-227','D','2099-12-31','DISPONIVEL')`;
+      await tx`INSERT INTO public.veiculo(id,placa,marca,modelo,ano,tipo,status)
+        VALUES (${veiculo},'E2S2A27','Fixture','Veículo SCRUM 227',2026,'PASSEIO','DISPONIVEL')`;
+      await tx`INSERT INTO public.solicitacao_viagem(id,codigo,solicitante_id,origem,destino,finalidade,qtd_passageiros,data_hora_saida,status)
+        VALUES (${pedido},'E2E-227',-27003,'Sede','Unidade','Fixture',2,'2099-03-02 10:00','PENDENTE')`;
+    });
+    criou = true;
+    await page.goto('/login');
+    await page.getByLabel('E-mail', { exact: true }).fill('t1-gestor_frota@example.invalid');
+    await page.getByLabel('Senha', { exact: true }).fill('T1-fixture-2026!');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page).not.toHaveURL('/login');
+    await page.goto('/gestor/solicitacoes');
+    await page.getByRole('button', { name: 'Aprovar #E2E-227' }).click();
+    await expect(page).toHaveURL('/gestor/solicitacoes/' + pedido + '/aprovar');
+    await expect(page.getByRole('button', { name: 'Confirmar aprovação' })).toBeDisabled();
+    await page.getByRole('radio', { name: /E2S2A27/ }).click();
+    await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
+    await page.getByRole('button', { name: 'Confirmar aprovação' }).click();
+    const modal = page.getByRole('dialog', { name: 'Confirmar aprovação?' });
+    await expect(modal).toContainText('E2S2A27');
+    await expect(modal).toContainText('Motorista SCRUM 227');
+    const aprovar = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/'+pedido+'/aprovar') && r.request().method() === 'POST');
+    const agendar = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/'+pedido+'/agendar') && r.request().method() === 'POST');
+    await modal.getByRole('button', { name: 'Confirmar aprovação' }).click();
+    expect((await aprovar).status()).toBe(200);
+    expect((await agendar).status()).toBe(200);
+    await expect(page).toHaveURL('/gestor/solicitacoes');
+    const [reserva] = await db`SELECT status, motorista_id::text, veiculo_id::text FROM public.solicitacao_viagem WHERE id=${pedido}`;
+    expect(reserva).toMatchObject({status:'AGENDADA',motorista_id:String(motorista),veiculo_id:String(veiculo)});
+
+    await db`INSERT INTO public.log_atividade(usuario_id,descricao,solicitacao_viagem_id,data_hora)
+      SELECT -27002, 'Evento anterior ' || g, ${pedido}, '2026-11-04 10:00:00'::timestamp - g * interval '1 day'
+      FROM generate_series(0,19) g`;
+    await page.getByRole('button', { name: 'Ver detalhes de #E2E-227' }).click();
+    await expect(page.getByText('Evento anterior 19', {exact:true})).toBeVisible();
+    await expect(page.getByText('04/11/2026 10:00')).toBeVisible();
+    await page.getByRole('button', { name: 'Próxima' }).click();
+    await expect(page.getByText(/agendou a solicitação/i)).toBeVisible();
+  } finally {
+    try {
+      if (criou) await db.begin(async tx => {
+        await tx`DELETE FROM public.notificacao WHERE descricao='Solicitação #E2E-227'
+          OR viagem_id IN (SELECT id FROM public.viagem WHERE solicitacao_id=${pedido})`;
+        await tx`DELETE FROM public.log_atividade WHERE solicitacao_viagem_id=${pedido}`;
+        await tx`DELETE FROM public.viagem WHERE solicitacao_id=${pedido}`;
+        await tx`DELETE FROM public.solicitacao_viagem WHERE id=${pedido}`;
+        await tx`DELETE FROM public.motorista WHERE id=${motorista}`;
+        await tx`DELETE FROM public.usuario WHERE id=${usuario}`;
+        await tx`DELETE FROM public.veiculo WHERE id=${veiculo}`;
+      });
+    } finally { await db.end(); }
+  }
 });

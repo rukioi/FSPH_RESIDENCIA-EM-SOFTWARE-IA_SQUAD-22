@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { id, meta } from '../../shared/contract/schemas.js';
+import { dados, id, meta } from '../../shared/contract/schemas.js';
 import { dataHoraInstitucionalSchema, intervaloTemporalValido } from './solicitacoes.datas.js';
 
 export const statusSolicitacao = z.enum([
@@ -186,6 +186,11 @@ const idDisponivel = z.union([
   z.number().int().nonnegative().transform(String),
 ]);
 
+const contratoRespostaDisponibilidade = dados(z.object({
+  motoristas: z.array(z.object({ id, nome: z.string() })),
+  veiculos: z.array(z.object({ id, placa: z.string(), modelo: z.string() })),
+}));
+
 export const respostaDisponibilidade = z.object({
   data: z.object({
     motoristas: z.array(
@@ -202,7 +207,7 @@ export const respostaDisponibilidade = z.object({
       }),
     ),
   }),
-});
+}).pipe(contratoRespostaDisponibilidade);
 
 export const detalheSolicitacao = solicitacao.extend({
   motivoRejeicao: z.string().nullable(),
@@ -241,5 +246,5 @@ export const solicitacoesSchemas = {
   ConsultarDisponibilidadeViagem: consultarDisponibilidadeSchema,
   ReagendarSolicitacaoViagem: reagendarSolicitacaoSchema,
   RespostaAgendaViagem: respostaAgenda,
-  RespostaDisponibilidadeViagem: respostaDisponibilidade,
+  RespostaDisponibilidadeViagem: contratoRespostaDisponibilidade,
 };
