@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { onDataChanged } from '../../shared/api/dataChanges'
 import { navegar } from '../../app/routes/router'
 import { ROTAS } from '../../app/routes/rotas'
 import { IconeGestor as Icone } from '../../shared/components/IconeGestor'
@@ -9,9 +12,16 @@ import {
   buscarDisponibilidade,
   listarSolicitacoes,
 } from '../../shared/services/solicitacoes.service'
-import { buscarMotoristas, type MotoristaDto } from '../../shared/services/motoristas.service'
+import {
+  buscarEscalasMotorista,
+  buscarImpedimentosMotorista,
+  buscarMotoristas,
+  buscarTransicoesMotorista,
+  type MotoristaDto,
+} from '../../shared/services/motoristas.service'
 import { buscarVeiculos, type VeiculoDto } from '../../shared/services/veiculos.service'
 import { formatarData } from '../../features/solicitacoes/regras'
+import { neutralizarStatusCadastro } from '../../features/motoristas/StatusMotorista'
 import '../../features/solicitacoes/solicitacoes.css'
 import './AprovarSolicitacao.css'
 
@@ -27,11 +37,53 @@ const LIMITE_VIAGENS_MOTORISTA = 3
 /** Status que não ocupam vaga ativa de solicitação/corrida. */
 const STATUS_ENCERRADOS = new Set(['CONCLUIDA', 'CONCLUIDO', 'CANCELADA', 'CANCELADO', 'REPROVADA', 'REPROVADO'])
 
+
+/** Rótulos dos status que o backend devolve (mesmos da tela de Motoristas). */
 const STATUS_MOTORISTA: Record<string, string> = {
   DISPONIVEL: 'Disponível',
   EM_VIAGEM: 'Em viagem',
+  INDISPONIVEL: 'Indisponível',
   FOLGA: 'Folga',
   AFASTADO: 'Afastado',
+  INATIVO: 'Inativo',
+  FORA_DE_ESCALA: 'Fora de escala',
+}
+
+/** Intervalo da atualização automática enquanto a tela está visível (ms). */
+const INTERVALO_ATUALIZACAO = 30_000
+
+/**
+ * Status do motorista no período da viagem, sempre a partir de dados do backend e com a
+ * mesma precedência da tela de Motoristas (StatusMotorista.tsx):
+ * inativação profissional > ausência (FOLGA/AFASTADO) vigente no período >
+ * escala FORA_DE_ESCALA vigente no período. O status do cadastro (motorista.status) NÃO é usado:
+ * se nada da tela de escala explica o bloqueio, o motorista já tem outra viagem no horário.
+ * São os mesmos registros da tela "Escalas e situação profissional" (MotoristaDisponibilidade.tsx)
+ * e os mesmos fatores que o backend usa para bloquear (alocacao.elegibilidade.ts).
+ * Se alguma consulta falhar, cai para o próximo dado do backend; nada é inventado pela tela.
+ */
+async function buscarStatusNoPeriodo(
+  motorista: MotoristaDto,
+  periodo: { page: number; limit: number; inicio: string; fim: string },
+  signal: AbortSignal,
+): Promise<string | null> {
+  const motoristaId = String(motorista.id)
+  const [transicoes, ausencias, escalas] = await Promise.allSettled([
+    buscarTransicoesMotorista(motoristaId, { page: 1, limit: 1 }, signal),
+    buscarImpedimentosMotorista(motoristaId, periodo, signal),
+    buscarEscalasMotorista(motoristaId, periodo, signal),
+  ])
+
+  if (transicoes.status === 'fulfilled' && transicoes.value.situacao.inativo) return 'INATIVO'
+  if (ausencias.status === 'fulfilled') {
+    const vigente = ausencias.value.data.find((a) => a.estado === 'VIGENTE')
+    if (vigente) return vigente.tipo
+  }
+  if (escalas.status === 'fulfilled') {
+    const fora = escalas.value.data.find((e) => e.estado === 'VIGENTE' && e.situacao === 'FORA_DE_ESCALA')
+    if (fora) return 'FORA_DE_ESCALA'
+  }
+  return 'INDISPONIVEL'
 }
 
 const STATUS_VEICULO: Record<string, string> = {
@@ -179,6 +231,8 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoItem[]>([])
   const [solicitacoesCarregadas, setSolicitacoesCarregadas] = useState(false)
   const [disponiveis, setDisponiveis] = useState<{ motoristas: Set<string>; veiculos: Set<string> } | null>(null)
+  /** Status (código do backend) de quem não voltou como livre no período. */
+  const [statusPeriodo, setStatusPeriodo] = useState<Map<string, string | null>>(() => new Map())
   const [carregando, setCarregando] = useState(true)
   const [consultandoDisp, setConsultandoDisp] = useState(false)
   const [erro, setErro] = useState('')
@@ -190,6 +244,44 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [motoristaId, setMotoristaId] = useState('')
   const [retornoData, setRetornoData] = useState('')
   const [retornoHorario, setRetornoHorario] = useState('')
+  /** Muda sempre que for preciso reconsultar motoristas e disponibilidade no backend. */
+  const [versao, setVersao] = useState(0)
+
+  // Sincronia com a tela "Escalas e situação profissional": reconsulta quando há escrita
+  // confirmada na mesma aba, quando o usuário volta para esta aba e periodicamente.
+  useEffect(() => {
+    const atualizar = () => { if (document.visibilityState === 'visible') setVersao((v) => v + 1) }
+    const cancelar = onDataChanged(atualizar)
+    window.addEventListener('focus', atualizar)
+    document.addEventListener('visibilitychange', atualizar)
+    const intervalo = window.setInterval(atualizar, INTERVALO_ATUALIZACAO)
+    return () => {
+      cancelar()
+      window.removeEventListener('focus', atualizar)
+      document.removeEventListener('visibilitychange', atualizar)
+      window.clearInterval(intervalo)
+    }
+  }, [])
+
+  // O status do cadastro não decide nada: quem ainda tem Folga/Afastado/Em viagem salvo nele
+  // volta para o valor neutro (uma vez por motorista) e a disponibilidade é reconsultada.
+  const neutralizados = useRef(new Set<string>())
+  useEffect(() => {
+    const pendentes = motoristas.filter((m) => m.status != null && m.status !== 'DISPONIVEL' && !neutralizados.current.has(String(m.id)))
+    if (!pendentes.length) return
+    pendentes.forEach((m) => neutralizados.current.add(String(m.id)))
+    void neutralizarStatusCadastro(pendentes).then((ajustados) => { if (ajustados) setVersao((v) => v + 1) })
+  }, [motoristas])
+
+  // Recarrega o cadastro dos motoristas a cada sincronização, sem reiniciar a tela.
+  useEffect(() => {
+    if (versao === 0) return
+    let ativo = true
+    buscarMotoristas()
+      .then((lista) => { if (ativo) setMotoristas(lista) })
+      .catch(() => { /* mantém a última lista válida */ })
+    return () => { ativo = false }
+  }, [versao])
 
   // Carrega a solicitação, os cadastros de veículos/motoristas e as solicitações para contagem.
   useEffect(() => {
@@ -232,20 +324,43 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const retornoIso = retornoData && retornoHorario ? `${retornoData}T${retornoHorario}:00${OFFSET}` : ''
   const retornoValido = Boolean(detalhe && retornoIso && Date.parse(retornoIso) > Date.parse(detalhe.dataHoraSaida))
 
-  // Consulta quem está livre entre a saída e o retorno previsto.
+  // Consulta quem está livre entre a saída e o retorno previsto e, para quem ficou de fora,
+  // descobre o motivo: ausência, escala, inativação ou conflito de agenda.
   useEffect(() => {
     if (!detalhe || !retornoValido) {
       setDisponiveis(null)
+      setStatusPeriodo(new Map())
       return
     }
     let ativo = true
+    const controle = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
         setConsultandoDisp(true)
         const r = await buscarDisponibilidade({ inicio: detalhe.dataHoraSaida, fim: retornoIso })
         if (!ativo) return
+        const livres = new Set(r.motoristas.map((m) => String(m.id)))
+
+        // Para quem não voltou como livre, busca no backend o status no período da viagem.
+        const periodo = {
+          page: 1,
+          limit: 5,
+          inicio: new Date(detalhe.dataHoraSaida).toISOString(),
+          fim: new Date(retornoIso).toISOString(),
+        }
+        const candidatos = motoristas.filter((m) => !livres.has(String(m.id)))
+        const status = await Promise.all(
+          candidatos.map((m) => buscarStatusNoPeriodo(m, periodo, controle.signal)),
+        )
+        if (!ativo) return
+
+        const mapa = new Map<string, string | null>()
+        candidatos.forEach((m, i) => mapa.set(String(m.id), status[i]))
+
+        // Atualiza junto para nunca exibir um status desatualizado com a lista de livres nova.
+        setStatusPeriodo(mapa)
         setDisponiveis({
-          motoristas: new Set(r.motoristas.map((m) => String(m.id))),
+          motoristas: livres,
           veiculos: new Set(r.veiculos.map((v) => String(v.id))),
         })
       } catch (e) {
@@ -254,8 +369,8 @@ export function AprovarSolicitacao({ id }: { id: string }) {
         if (ativo) setConsultandoDisp(false)
       }
     }, 300)
-    return () => { ativo = false; window.clearTimeout(timer) }
-  }, [detalhe, retornoIso, retornoValido])
+    return () => { ativo = false; controle.abort(); window.clearTimeout(timer) }
+  }, [detalhe, retornoIso, retornoValido, motoristas, versao])
 
   const passageiros = detalhe?.qtdPassageiros ?? 1
 
@@ -284,28 +399,23 @@ export function AprovarSolicitacao({ id }: { id: string }) {
     .map((m) => {
       const viagensAtuais = contarSolicitacoesDoMotorista(m, solicitacoes, id, solicitacoesCarregadas)
       const dentroDoLimite = viagensAtuais < LIMITE_VIAGENS_MOTORISTA
-      const bloqueadoPorStatus = m.status === 'FOLGA' || m.status === 'AFASTADO'
       const livreNaConsulta = disponiveis?.motoristas.has(String(m.id)) ?? false
-      const selecionavel = dentroDoLimite && !bloqueadoPorStatus && (livreNaConsulta || viagensAtuais > 0)
-
-      let motivo = `Disponível (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA} viagens)`
-      if (!dentroDoLimite) {
-        motivo = `Limite (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA})`
-      } else if (bloqueadoPorStatus && m.status) {
-        motivo = STATUS_MOTORISTA[m.status] ?? 'Indisponível'
-      } else if (!selecionavel) {
-        motivo = `Indisponível (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA})`
-      }
+      // Seleção segue a consulta de disponibilidade do backend + limite de viagens.
+      const selecionavel = dentroDoLimite && livreNaConsulta
+      // Texto da etiqueta = registros da tela de escala no período; livres aparecem como Disponível.
+      const status = livreNaConsulta ? 'DISPONIVEL' : statusPeriodo.get(String(m.id)) ?? null
+      const motivo = status ? STATUS_MOTORISTA[status] ?? status : '—'
 
       return {
         ...m,
         id: String(m.id),
         viagensAtuais,
+        status,
         selecionavel,
         motivo,
       }
     })
-    .sort((a, b) => Number(b.selecionavel) - Number(a.selecionavel) || a.viagensAtuais - b.viagensAtuais), [motoristas, solicitacoes, id, solicitacoesCarregadas, disponiveis])
+    .sort((a, b) => Number(b.selecionavel) - Number(a.selecionavel) || a.viagensAtuais - b.viagensAtuais), [motoristas, solicitacoes, id, solicitacoesCarregadas, disponiveis, statusPeriodo])
 
   // Se a seleção deixar de estar disponível (ex.: mudou o retorno), limpa.
   useEffect(() => {
@@ -483,7 +593,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div className="sol-cartao__topo">
               <div>
                 <h2>2. Selecionar motorista</h2>
-                <p>É possível atribuir até {LIMITE_VIAGENS_MOTORISTA} viagens ao mesmo motorista.</p>
+                <p>É possível atribuir até {LIMITE_VIAGENS_MOTORISTA} viagens ao mesmo motorista. Quem tem folga ou afastamento no período fica bloqueado.</p>
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Motoristas">
@@ -576,3 +686,4 @@ export function AprovarSolicitacao({ id }: { id: string }) {
     </div>
   )
 }
+
