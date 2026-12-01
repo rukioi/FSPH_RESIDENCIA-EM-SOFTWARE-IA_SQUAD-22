@@ -165,7 +165,12 @@ export function ManutencaoModal(props: Props) {
       setErro(errorMessage(falha));
       if (falha instanceof ApiError) {
         if (falha.requestId && falha.status >= 500) setErro(errorMessage(falha) + ' Referência: ' + falha.requestId);
-        if (falha.fields) setCamposInvalidos(falha.fields);
+        if (falha.fields) {
+          const { _corpo, _consulta, id: erroId, 'If-Match': erroVersao, ...campos } = falha.fields;
+          setCamposInvalidos(campos);
+          const erroGeral = _corpo ?? _consulta ?? erroId ?? erroVersao;
+          if (erroGeral) setErro(erroGeral);
+        }
         if ([401,403,404].includes(falha.status)) {
           setBloqueado(true);
           if (falha.status !== 404) aoPerderAcesso();

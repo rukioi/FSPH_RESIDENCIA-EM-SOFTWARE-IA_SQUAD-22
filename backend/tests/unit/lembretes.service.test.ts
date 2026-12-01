@@ -71,3 +71,24 @@ test('mantém a janela institucional enquanto manutenção está bloqueada e dre
   expect(mocks.gerar).toHaveBeenCalledTimes(3);
   expect(mocks.alertas).toHaveBeenCalledOnce();
 });
+
+test('aguarda a manutenção mesmo quando o ciclo institucional já terminou', async () => {
+  vi.useFakeTimers();
+  vi.stubEnv('MANUTENCAO_ALERTAS_ATIVOS', 'true');
+  let liberar!: () => void;
+  mocks.alertas.mockImplementationOnce(() => new Promise(resolve => {
+    liberar = () => resolve({ emitidas: 0, falhas: 0, adiadas: 0, restantes: false });
+  }));
+  mocks.gerar.mockResolvedValue(0);
+  const parar = iniciarLembretes();
+  await vi.advanceTimersByTimeAsync(0);
+  let terminou = false;
+  const drenagem = parar().then(() => { terminou = true; });
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(terminou).toBe(false);
+  expect(mocks.gerar).toHaveBeenCalledOnce();
+  expect(mocks.alertas).toHaveBeenCalledOnce();
+  liberar();
+  await drenagem;
+  expect(terminou).toBe(true);
+});

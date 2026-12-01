@@ -11,7 +11,6 @@ import type { DadosManutencao } from './manutencoes.repository.js';
 
 type Elegibilidade = Record<AlertaManutencao, boolean>;
 type EstadoAlerta = Pick<DadosManutencao, 'status' | 'tipo' | 'entrada' | 'conclusaoPrevista'>;
-const tamanhoLote = 25;
 const maximoPorExecucao = 100;
 const orcamentoMs = 35_000;
 const maximoRetentativas = 10;
@@ -44,19 +43,23 @@ export async function atualizarRevisoesManutencao(tx: TransactionSql, id: string
     DO UPDATE SET revisao = manutencao_alerta_revisao.revisao + 1`;
 }
 
-type Candidata = { id: string; prioridade: number };
+type Candidata = { id: string };
 
-async function candidatas(apos: Candidata | null, limite: number) {
+async function candidatas(limite: number, prazo: number) {
+  if (performance.now() >= prazo) return null;
   return sql.begin('read only', async tx => {
-    await tx`SET LOCAL statement_timeout = '4s'`;
-    const criterios = elegibilidadeManutencao(tx, hojeManutencao(tx));
+    const saldo = Math.floor(prazo - performance.now());
+    if (saldo <= 0) return null;
+    await tx`SELECT set_config('statement_timeout', ${String(Math.min(4000, saldo)) + 'ms'}, true)`;
+    if (performance.now() >= prazo) return null;
+    const hoje = hojeManutencao(tx);
+    const criterios = elegibilidadeManutencao(tx, hoje);
     return tx<Candidata[]>`
-    SELECT m.id::text, p.prioridade FROM public.manutencao_veiculo m
+    SELECT m.id::text FROM public.manutencao_veiculo m
     CROSS JOIN LATERAL (SELECT CASE WHEN m.tipo = 'PREVENTIVA'
-      AND (m.entrada_em AT TIME ZONE 'America/Maceio')::date = ${hojeManutencao(tx)}
+      AND (m.entrada_em AT TIME ZONE 'America/Maceio')::date = ${hoje}
       THEN 0 ELSE 1 END AS prioridade) p
-    WHERE (${apos === null} OR (p.prioridade, m.id) > (${apos?.prioridade ?? 0}::integer, ${apos?.id ?? 0}::bigint))
-      AND m.status IN ('AGENDADA','EM_ANDAMENTO') AND EXISTS (
+    WHERE m.status IN ('AGENDADA','EM_ANDAMENTO') AND EXISTS (
       SELECT 1
       FROM (VALUES ('ATRASO', ${criterios.ATRASO}), ('PREVENTIVA_PROXIMA', ${criterios.PREVENTIVA_PROXIMA})) a(alerta, elegivel)
       LEFT JOIN public.manutencao_alerta_revisao r ON r.manutencao_id = m.id AND r.alerta = a.alerta
@@ -110,8 +113,6 @@ export async function processarAlertasManutencao() {
   const prazo = performance.now() + orcamentoMs;
   const resultado = { emitidas: 0, falhas: 0, adiadas: 0, restantes: false };
   const retentar: string[] = [];
-  let cursor: Candidata | null = null;
-  let tentativas = 0;
 
   async function emitir(id: string) {
     try {
@@ -126,18 +127,13 @@ export async function processarAlertasManutencao() {
     return 'processada';
   }
 
-  while (tentativas < maximoPorExecucao && performance.now() < prazo) {
-    const lote = await candidatas(cursor, Math.min(tamanhoLote, maximoPorExecucao - tentativas));
-    if (!lote.length) break;
-    for (const candidata of lote) {
-      if (performance.now() >= prazo) return { ...resultado, restantes: true };
-      cursor = candidata;
-      const { id } = candidata;
-      tentativas++;
-      if (await emitir(id) !== 'bloqueada') continue;
-      resultado.adiadas++;
-      if (retentar.length < maximoRetentativas) retentar.push(id);
-    }
+  const lote = await candidatas(maximoPorExecucao, prazo);
+  if (!lote) return { ...resultado, restantes: true };
+  for (const { id } of lote) {
+    if (performance.now() >= prazo) return { ...resultado, restantes: true };
+    if (await emitir(id) !== 'bloqueada') continue;
+    resultado.adiadas++;
+    if (retentar.length < maximoRetentativas) retentar.push(id);
   }
   if (retentar.length && performance.now() + esperaRetentativaMs < prazo) {
     await esperar(esperaRetentativaMs);
@@ -146,7 +142,15 @@ export async function processarAlertasManutencao() {
       if (await emitir(id) === 'processada') resultado.adiadas--;
     }
   }
-  resultado.restantes = performance.now() >= prazo ||
-    (tentativas === maximoPorExecucao && (await candidatas(cursor, 1)).length > 0);
+  // No teto, não inicia outra consulta. A próxima rodada reconcilia o excedente.
+  if (lote.length === maximoPorExecucao) return { ...resultado, restantes: true };
+  try {
+    // Uma busca sem cursor detecta candidatas que se tornaram elegíveis durante a rodada.
+    const pendentes = lote.length ? await candidatas(1, prazo) : lote;
+    resultado.restantes = !pendentes || pendentes.length > 0;
+  } catch (erro) {
+    resultado.restantes = true;
+    registrarFalha(erro);
+  }
   return resultado;
 }

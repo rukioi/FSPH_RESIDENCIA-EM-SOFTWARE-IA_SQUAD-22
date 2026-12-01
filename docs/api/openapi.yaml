@@ -22711,6 +22711,7 @@ components:
                       type: number
                       const: 20
                     itens:
+                      maxItems: 20
                       type: array
                       items:
                         type: object
@@ -22785,6 +22786,7 @@ components:
                       type: number
                       const: 20
                     itens:
+                      maxItems: 20
                       type: array
                       items:
                         type: object

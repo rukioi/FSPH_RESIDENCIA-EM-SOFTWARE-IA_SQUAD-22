@@ -139,7 +139,8 @@ uma agendada atrasada com previsão ainda não vencida, a revisão de
 ATRASO avança e pode emitir quando a previsão vencer. Se o atraso
 continuar, a chave é preservada.
 
-Cada execução busca lotes de até 25 ocorrências. O emissor prioriza
+Cada execução seleciona até 100 candidatas em um único snapshot, sem
+paginar por uma prioridade que pode mudar durante a rodada. O emissor prioriza
 preventivas na última janela civil, ordena por ID dentro de cada prioridade
 e faz até 100 tentativas na passagem principal. O orçamento de 35 segundos
 limita o início de novas operações. A espera por uma vaga no pool e a
@@ -187,7 +188,10 @@ institucionais. Uma falha geral retorna 500.
 Ocorrências omitidas pelo limite, bloqueadas ou revertidas seguem candidatas
 na próxima execução enquanto elegíveis. Na mesma rodada, o emissor tenta
 novamente até dez ocorrências puladas por lock, uma única vez após 250 ms
-e dentro do orçamento. Itens pendentes mantêm o sinal de execução parcial.
+e dentro do orçamento. Itens pendentes mantêm o sinal de execução parcial. No teto da passagem
+principal ou sem margem para verificar o excedente, a rodada indica
+trabalho restante. A sondagem de até uma candidata usa o saldo medido
+após a aquisição da conexão e não garante um limite total de execução.
 Sob saturação recorrente, ocorrências de menor prioridade podem ser
 adiadas em várias rodadas. A Vercel tem limite configurado de 60 segundos
 para a função e pode encerrá-la antes da resposta HTTP. O cron diário não

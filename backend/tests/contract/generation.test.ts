@@ -504,3 +504,21 @@ test('gate reconhece somente o e-mail opcional e as correções documentais de a
     } } },
   });
 });
+
+test('gate autoriza apenas publicar maxItems 20 nos dois arrays de alertas', () => {
+  type No = { properties: Record<string, No>; maxItems?: number };
+  const arrays = (doc: ReturnType<typeof openapi>) => {
+    const modelo = doc.components.schemas.IndicadoresManutencao as unknown as No;
+    const grupos = modelo.properties.data.properties.alertas.properties;
+    return [grupos.preventivasProximos7Dias.properties.itens, grupos.atrasos.properties.itens];
+  };
+  const atual = openapi();
+  expect(arrays(atual).map(a => a.maxItems)).toEqual([20, 20]);
+  const anterior = structuredClone(atual);
+  for (const a of arrays(anterior)) delete a.maxItems;
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  expect(() => checkCompatibility(atual, anterior)).toThrow();
+  const divergente = structuredClone(atual);
+  arrays(divergente)[0].maxItems = 21;
+  expect(() => checkCompatibility(anterior, divergente)).toThrow();
+});

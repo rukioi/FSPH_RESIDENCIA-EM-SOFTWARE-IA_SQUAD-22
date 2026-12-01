@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { TransactionSql } from 'postgres';
 import type { z } from 'zod';
 import { sql } from '../../database/connection.js';
@@ -10,7 +11,7 @@ import {
   listarHistorico, listarManutencoes, type DadosManutencao,
 } from './manutencoes.repository.js';
 import {
-  consultaHistoricoManutencao, consultaIndicadoresManutencao, consultaManutencao, consultaManutencaoVeiculo, manutencoesSchemas,
+  consultaHistoricoManutencao, consultaIndicadoresManutencao, consultaManutencao, consultaManutencaoVeiculo, manutencoesSchemas, representacaoManutencao,
   type Cadastro, type Edicao, type Evento, type LinhaManutencao, type Status, type Transicao,
 } from './manutencoes.schemas.js';
 
@@ -18,11 +19,17 @@ import { consultarIndicadoresManutencao } from './manutencoes.indicadores.js';
 import { atualizarRevisoesManutencao } from './manutencoes.alertas.js';
 
 /** Valida contratos de entrada com mensagens seguras no envelope comum. */
-export function validarManutencao<T>(schema: z.ZodType<T>, input: unknown): T {
+export function validarManutencao<T>(schema: z.ZodType<T>, input: unknown, chaveGeral: '_corpo' | '_consulta' | 'id' | 'If-Match' = '_corpo'): T {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
+  const gerais = {
+    _corpo: 'Confira os campos enviados no formulário.',
+    _consulta: 'Confira os parâmetros da consulta.',
+    id: 'Informe um identificador válido.',
+    'If-Match': 'Consulte a versão atual da manutenção antes de salvar.',
+  };
   const fields = Object.fromEntries(result.error.issues.map(issue => [
-    issue.path.join('.') || 'entrada', 'Informe um valor válido, sem campos adicionais.',
+    issue.path.join('.') || chaveGeral, issue.path.length ? 'Informe um valor válido, sem campos adicionais.' : gerais[chaveGeral],
   ]));
   throw new ErroHttp(400, 'DADOS_INVALIDOS', 'Revise os campos informados.', fields);
 }
@@ -40,22 +47,21 @@ function query(params: URLSearchParams) {
   return Object.fromEntries(entries);
 }
 
-function versao(linha: LinhaManutencao) {
-  return '"' + Buffer.from(linha.atualizadoEm).toString('base64url') + '"';
-}
-
 function resposta(linha: LinhaManutencao) {
-  return manutencoesSchemas.RespostaManutencao.parse({ data: { ...linha, versao: versao(linha) } });
+  // O schema fixa a ordem das propriedades, inclusive as do veículo.
+  const data = representacaoManutencao.parse(linha);
+  const digest = createHash('sha256').update(JSON.stringify(data)).digest('base64url');
+  return { data: { ...data, versao: '"m1_' + digest.slice(0, 33) + '"' } };
 }
 
 /** Valida a consulta e retorna o agregado em um snapshot do PostgreSQL. */
 export function obterIndicadoresManutencao(params: URLSearchParams) {
-  return consultarIndicadoresManutencao(validarManutencao(consultaIndicadoresManutencao, query(params)));
+  return consultarIndicadoresManutencao(validarManutencao(consultaIndicadoresManutencao, query(params), '_consulta'));
 }
 
 /** Valida filtros e preserva o total quando a página excede a última. */
 export async function consultarListaManutencoes(params: URLSearchParams, veiculo?: string) {
-  const f = validarManutencao(veiculo === undefined ? consultaManutencao : consultaManutencaoVeiculo, query(params));
+  const f = validarManutencao(veiculo === undefined ? consultaManutencao : consultaManutencaoVeiculo, query(params), '_consulta');
   if (f.inicio && f.fim && f.inicio > f.fim) throw new ErroHttp(400, 'DADOS_INVALIDOS', 'Período invertido.');
   return manutencoesSchemas.ListaManutencoes.parse(await listarManutencoes(f, paginacao(f), veiculo));
 }
@@ -69,7 +75,7 @@ export async function consultarManutencao(id: string) {
 
 /** Consulta apenas o histórico estruturado da ocorrência. */
 export async function consultarHistoricoManutencao(id: string, params: URLSearchParams) {
-  const f = validarManutencao(consultaHistoricoManutencao, query(params));
+  const f = validarManutencao(consultaHistoricoManutencao, query(params), '_consulta');
   return manutencoesSchemas.HistoricoManutencao.parse(await listarHistorico(id, paginacao(f)));
 }
 
@@ -162,7 +168,8 @@ export function criarEscritaManutencao(guardar: GuardaDisponibilidade, auditar =
       return sql.begin('isolation level read committed', async tx => {
         const veiculo = await bloquearVeiculo(tx, await identificarVeiculo(tx, id));
         const atual = await bloquearManutencao(tx, id);
-        if (versao(atual) !== token) throw new ErroHttp(409, 'VERSAO_DESATUALIZADA', 'A manutenção foi alterada. Consulte a versão atual.');
+        const representacaoAtual = resposta(atual);
+        if (representacaoAtual.data.versao !== token) throw new ErroHttp(409, 'VERSAO_DESATUALIZADA', 'A manutenção foi alterada. Consulte a versão atual.');
         const t = 'transicao' in comando ? comando.transicao : undefined;
         const e: Edicao = 'edicao' in comando ? comando.edicao : comando.transicao.alteracoes ?? {};
         if ((e.iniciadaEm !== undefined || e.concluidaEm !== undefined) && atual.status !== 'CONCLUIDA') {
@@ -181,7 +188,7 @@ export function criarEscritaManutencao(guardar: GuardaDisponibilidade, auditar =
           agora = await instanteMutacao(tx);
           if (t) d = aplicarTransicao(atual, t, camposEditados, agora);
         }
-        if (!t && Object.entries(d).every(([campo, valor]) => valor === atual[campo as keyof DadosManutencao])) return resposta(atual);
+        if (!t && Object.entries(d).every(([campo, valor]) => valor === atual[campo as keyof DadosManutencao])) return representacaoAtual;
         const gravada = exigirPersistencia(await atualizarManutencao(tx, id, ator, d, agora));
         await atualizarRevisoesManutencao(tx, id, atual, gravada, operacao);
         const mudancas = alteracoesAuditadas(atual, gravada);

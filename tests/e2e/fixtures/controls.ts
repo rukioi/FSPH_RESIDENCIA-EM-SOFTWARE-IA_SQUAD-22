@@ -5,10 +5,8 @@ export async function selecionarOpcao(controle: Locator, valor: string): Promise
   await controle.click();
   const lista = controle.page().getByRole('listbox').filter({ visible: true });
   await expect(lista).toBeVisible();
-  const opcoes = lista.getByRole('option');
-  const indice = await opcoes.evaluateAll((elementos, procurado) =>
-    elementos.findIndex(elemento => elemento.getAttribute('data-value') === procurado), valor);
-  expect(indice, `Opção disponível no dropdown: ${valor}`).toBeGreaterThanOrEqual(0);
-  await opcoes.nth(indice).click();
+  const opcao = lista.getByRole('option').and(lista.locator('[data-value=' + JSON.stringify(valor) + ']'));
+  await expect(opcao, 'Opção disponível no dropdown: ' + valor).toBeVisible();
+  await opcao.click();
   await expect(lista).toBeHidden();
 }

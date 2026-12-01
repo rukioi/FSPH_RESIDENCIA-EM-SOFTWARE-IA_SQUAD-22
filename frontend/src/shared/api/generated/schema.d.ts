@@ -3471,6 +3471,8 @@ export interface IndicadoresManutencao {
         limite: 20;
         /**
          * No máximo 20 itens, em ordem determinística.
+         *
+         * @maxItems 20
          */
         itens: {
           id: string;
@@ -3491,6 +3493,8 @@ export interface IndicadoresManutencao {
         limite: 20;
         /**
          * No máximo 20 itens, em ordem determinística.
+         *
+         * @maxItems 20
          */
         itens: {
           id: string;

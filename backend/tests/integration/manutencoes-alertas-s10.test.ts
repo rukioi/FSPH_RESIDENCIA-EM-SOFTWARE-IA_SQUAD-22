@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
@@ -19,10 +20,11 @@ vi.mock('node:timers/promises', async importOriginal => {
   };
 });
 
+const relogioCivil = vi.hoisted(() => ({ proximo: undefined as (() => string) | undefined }));
 vi.mock('../../src/modules/manutencoes/manutencoes.alertas-criterios.js', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/modules/manutencoes/manutencoes.alertas-criterios.js')>(),
   hojeManutencao: (tx: Parameters<typeof import('../../src/modules/manutencoes/manutencoes.alertas-criterios.js').hojeManutencao>[0]) =>
-    tx`DATE '2026-11-26'`,
+    tx`${relogioCivil.proximo?.() ?? '2026-11-26'}::date`,
 }));
 
 const app = createApp();
@@ -214,7 +216,11 @@ test('edição travada é ignorada pelo consumidor; emissão anterior mantém av
   expect(await avisos(id)).toEqual([]);
   await alterar(id,{entrada:hoje,conclusaoPrevista:hoje});
   await processarAlertasManutencao();
+  const [esperados] = await db`SELECT array_agg(id::text ORDER BY id) AS ids FROM public.usuario
+    WHERE ativo AND perfil IN ('ADM','GESTOR_FROTA')`;
   const emitidos=await avisos(id);
+  expect(emitidos.map(n => n.usuario_id)).toEqual(esperados.ids);
+  expect(esperados.ids).toEqual(expect.arrayContaining(['-27001', '-27002']));
   await alterar(id,{acao:'CANCELAR'},'/status');
   await processarAlertasManutencao();
   expect(await avisos(id)).toEqual(emitidos);
@@ -427,3 +433,57 @@ test('prioriza a última janela de preventiva antes do excedente de alertas', as
   expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: false });
   expect((await avisos(-23442900)).length).toBeGreaterThan(0);
 }, 30000);
+
+test('preserva candidatas selecionadas quando a prioridade muda na virada civil', async () => {
+  for (let n = 0; n < 26; n++) await fixture(-23442990 + n, amanha);
+  let chamadas = 0;
+  relogioCivil.proximo = () => ++chamadas === 1 ? hoje : amanha;
+  try {
+    expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: false });
+    expect((await avisos(-23442965)).length).toBeGreaterThan(0);
+  } finally { relogioCivil.proximo = undefined; }
+});
+
+test('reporta trabalho restante quando uma edição torna nova candidata elegível durante a rodada', async () => {
+  const adiada = -23442001;
+  const editada = -23442002;
+  await fixture(adiada, hoje);
+  await fixture(editada, dia7);
+  const conexao = await verifiedSql(true);
+  let liberar!: () => void;
+  let travou!: () => void;
+  const liberacao = new Promise<void>(resolve => { liberar = resolve; });
+  const carregouLock = new Promise<void>(resolve => { travou = resolve; });
+  const lock = conexao.begin(async tx => {
+    await tx`SELECT id FROM public.manutencao_veiculo WHERE id = ${adiada} FOR UPDATE`;
+    travou();
+    await liberacao;
+  });
+  try {
+    await Promise.race([carregouLock, lock]);
+    aguardarRetentativa.antes = async () => {
+      await alterar(editada, { entrada: hoje, conclusaoPrevista: hoje });
+      liberar();
+      await lock;
+    };
+    expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: true });
+    expect(await avisos(editada)).toEqual([]);
+    expect(await processarAlertasManutencao()).toMatchObject({ falhas: 0, adiadas: 0, restantes: false });
+    expect((await avisos(editada)).length).toBeGreaterThan(0);
+  } finally {
+    aguardarRetentativa.antes = undefined;
+    liberar();
+    try { await lock; } finally { await conexao.end(); }
+  }
+});
+
+test('declara pendência sem sondar se o orçamento expira após o lote', async () => {
+  await fixture(id, hoje);
+  const relogio = vi.spyOn(performance, 'now');
+  relogio.mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValueOnce(0)
+    .mockReturnValueOnce(0).mockReturnValueOnce(34_900).mockReturnValue(35_000);
+  try {
+    expect(await processarAlertasManutencao()).toMatchObject({ restantes: true, falhas: 0 });
+    expect((await avisos(id)).length).toBeGreaterThan(0);
+  } finally { relogio.mockRestore(); }
+});

@@ -291,12 +291,18 @@ test('seletor institucional e agendamento concordam sobre bloqueio e liberacao',
     const veiculoOpcao=page.getByRole('radio',{name:new RegExp(c.placa)});
     const motoristaOpcao=page.getByRole('radio',{name:/Motorista S233 UI/});
     async function abrirSeletor() {
+      const consulta = page.waitForResponse(r => {
+        const url = new URL(r.url());
+        return r.request().method() === 'GET' && url.pathname === '/api/solicitacoes-viagem/disponibilidade' &&
+          Date.parse(url.searchParams.get('inicio') ?? '') === Date.parse(dia + 'T10:00:00-03:00') &&
+          Date.parse(url.searchParams.get('fim') ?? '') === Date.parse(dia + 'T12:00:00-03:00');
+      });
       await page.goto('/gestor/solicitacoes/'+pedido+'/aprovar');
-      const consulta=page.waitForResponse(r=>r.url().includes('/api/solicitacoes-viagem/disponibilidade') &&
-        new URL(r.url()).searchParams.get('fim')===dia+'T12:00:00-03:00');
-      await page.locator('#ap-retorno-data').fill(dia);
-      await page.locator('#ap-retorno-hora').fill('12:00');
-      expect((await consulta).status()).toBe(200);
+      await expect(page.locator('#ap-retorno-data')).toHaveValue(dia);
+      await expect(page.locator('#ap-retorno-hora')).toHaveValue('12:00');
+      const resposta = await consulta;
+      expect(resposta.status()).toBe(200);
+      return (await resposta.json()).data.veiculos.map((v: { id: string }) => v.id);
     }
     async function agendar() {
       return await page.evaluate(async ({pedido,motorista,veiculo,dia})=>{
@@ -308,14 +314,14 @@ test('seletor institucional e agendamento concordam sobre bloqueio e liberacao',
         return {status:r.status,code:b.error?.code};
       },{pedido,motorista,veiculo:c.veiculo,dia});
     }
-    await abrirSeletor();
+    expect(await abrirSeletor()).not.toContain(String(c.veiculo));
     await expect(motoristaOpcao).toBeEnabled();
     await expect(veiculoOpcao).toBeDisabled();
     expect(await agendar()).toEqual({status:409,code:'CONFLITO_ALOCACAO'});
 
     await page.goto('/gestor/manutencoes/'+manutencao.id);
     await confirmar(page,'Cancelar manuten\u00e7\u00e3o');
-    await abrirSeletor();
+    expect(await abrirSeletor()).toContain(String(c.veiculo));
     await expect(veiculoOpcao).toBeEnabled();
     await expect(motoristaOpcao).toBeEnabled();
 

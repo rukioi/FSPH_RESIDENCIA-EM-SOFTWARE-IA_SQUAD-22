@@ -19,6 +19,9 @@ existentes. A homologação institucional formal permanece pendente.
 | PATCH /api/manutencoes/{id}/status | If-Match e comando explícito | 200 detalhe e ETag após commit |
 
 Busca, descrição, prestador e observações rejeitam o caractere NUL com HTTP 400.
+No envelope DADOS_INVALIDOS, erros de campos mantêm o caminho original.
+Erros gerais usam _corpo ou _consulta. Um ID de rota inválido usa id,
+e um cabeçalho inválido ou ausente usa If-Match.
 
 ## Leituras
 
@@ -79,9 +82,25 @@ Correções de instantes de início e conclusão são admitidas em CONCLUIDA.
 O veículo permanece fixo.
 
 Ambos os PATCHes exigem If-Match com o ETag devolvido pelo detalhe. Token
-ausente ou inválido retorna 400. Revisão obsoleta em escrita conectada
-retorna 409. O token é derivado de `atualizado_em` com microssegundos. A
-comparação ocorre sob locks. A versão avança a cada alteração efetiva.
+ausente, malformado ou fraco retorna 400. Um token forte obsoleto ou um
+timestamp legado bem formado retorna 409 (VERSAO_DESATUALIZADA).
+O valor continua opaco, entre aspas e com 36 caracteres internos. O
+formato atual usa o prefixo `m1_` e 33 caracteres base64url do SHA-256
+da representação validada em ordem fixa, sem o próprio token. O hash
+cobre a revisão da linha com microssegundos, os dados exibidos do veículo
+e o valor de atraso calculado em America/Maceio. Uma mudança de dia com
+o mesmo conteúdo conserva o token. A comparação ocorre após adquirir os
+locks na ordem veículo → manutenção. Uma edição sem mudança preserva
+o token e não grava auditoria.
+
+Na implantação, atualize o backend e drene as instâncias antigas antes de
+liberar as escritas no endpoint. O frontend já aceita e reenvia ambos os
+formatos opacos, então as publicações Vercel e Netlify podem ocorrer em
+momentos diferentes. Enquanto houver backends antigos e novos atendendo
+a mesma rota, um token novo pode receber 400 no backend antigo.
+Após atualizar o backend, o cliente que ainda tiver o token legado recebe
+409, relê o detalhe e revisa o rascunho antes de reenviar manualmente.
+Clientes externos devem obter o token da resposta em vez de construí-lo.
 
 | Estado anterior | Ação | Estado posterior |
 | --- | --- | --- |

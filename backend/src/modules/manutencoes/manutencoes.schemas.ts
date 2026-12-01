@@ -53,7 +53,12 @@ export const consultaManutencaoVeiculo = pagina.extend({
 });
 export const consultaManutencao = consultaManutencaoVeiculo.extend({ veiculoId: manutencaoId.optional() });
 
-const tokenVersao = z.string().regex(/^"[A-Za-z0-9_-]{36}"$/).refine(token => {
+const versaoOpaca = z.string().regex(/^"[A-Za-z0-9_-]{36}"$/);
+const versaoRepresentacao = /^"m1_[A-Za-z0-9_-]{33}"$/;
+const tokenVersao = versaoOpaca.refine(token => versaoRepresentacao.test(token), 'Versão inválida.');
+export const ifMatchManutencao = versaoOpaca.refine(token => {
+  if (versaoRepresentacao.test(token)) return true;
+  // Reconhece o formato legado apenas para a comparação rejeitá-lo como obsoleto.
   const raw = token.slice(1, -1);
   const bytes = Buffer.from(raw, 'base64url');
   const instante = bytes.toString('utf8');
@@ -61,7 +66,6 @@ const tokenVersao = z.string().regex(/^"[A-Za-z0-9_-]{36}"$/).refine(token => {
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(instante) &&
     dataHoraInstitucionalSchema.safeParse(instante).success;
 }, 'Versão inválida.');
-export const ifMatchManutencao = tokenVersao;
 const resumo = z.strictObject({
   id: manutencaoId, veiculo: z.strictObject({ id: manutencaoId, placa: z.string(), vinculo: z.enum(['PROPRIO', 'LOCADO']) }),
   tipo: tipoManutencao, descricao: z.string(), status: statusManutencao, entrada: dataCivil, conclusaoPrevista: dataCivil,
@@ -69,8 +73,9 @@ const resumo = z.strictObject({
 });
 const detalhe = resumo.extend({
   quilometragem, observacoes, iniciadaEm: instante.nullable(), concluidaEm: instante.nullable(),
-  canceladaEm: instante.nullable(), criadoEm: instante, atualizadoEm: instante, versao: tokenVersao,
+  canceladaEm: instante.nullable(), criadoEm: instante, atualizadoEm: instante,
 });
+export const representacaoManutencao = detalhe;
 const snapshot = z.strictObject({
   entrada: dataCivil, conclusaoPrevista: dataCivil, iniciadaEm: instante.nullable(),
   concluidaEm: instante.nullable(), canceladaEm: instante.nullable(),
@@ -93,7 +98,7 @@ const itemAlerta = z.strictObject({
 });
 const grupoAlertas = z.strictObject({
   total: contagem, limite: z.literal(20),
-  itens: z.array(itemAlerta).refine(itens => itens.length <= 20).describe('No máximo 20 itens, em ordem determinística.'),
+  itens: z.array(itemAlerta).max(20).describe('No máximo 20 itens, em ordem determinística.'),
 });
 export const indicadoresManutencao = z.strictObject({ data: z.strictObject({
   referencia: z.strictObject({ instante, dataCivil, fuso: z.literal('America/Maceio') }),
@@ -118,7 +123,7 @@ export const manutencoesSchemas = {
   CadastroManutencao: cadastrarManutencao,
   EditarManutencao: editarManutencao,
   TransicaoManutencao: transicaoManutencao,
-  RespostaManutencao: z.strictObject({ data: detalhe }),
+  RespostaManutencao: z.strictObject({ data: detalhe.extend({ versao: tokenVersao }) }),
   ListaManutencoes: z.strictObject({ data: z.array(resumo), meta }),
   HistoricoManutencao: z.strictObject({ data: z.array(evento), meta }),
 };
@@ -129,5 +134,5 @@ export type Transicao = z.infer<typeof transicaoManutencao>;
 export type Filtros = z.infer<typeof consultaManutencao>;
 export type Status = z.infer<typeof statusManutencao>;
 export type Evento = z.infer<typeof evento>;
-export type LinhaManutencao = Omit<z.infer<typeof detalhe>, 'versao'>;
+export type LinhaManutencao = z.infer<typeof detalhe>;
 export type Paginacao = { page: number; limit: number };

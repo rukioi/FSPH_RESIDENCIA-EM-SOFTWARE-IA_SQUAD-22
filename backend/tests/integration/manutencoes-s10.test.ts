@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -7,7 +8,15 @@ import { criarJwt } from '../../src/security/jwt.js';
 import { criarRotaManutencoes } from '../../src/modules/manutencoes/manutencoes.routes.js';
 import { ErroHttp } from '../../src/shared/http/errors.js';
 import { criarEscritaManutencao, consultarManutencao } from '../../src/modules/manutencoes/manutencoes.service.js';
-import { cadastrarManutencao, editarManutencao, manutencaoId, transicaoManutencao } from '../../src/modules/manutencoes/manutencoes.schemas.js';
+import { cadastrarManutencao, editarManutencao, manutencaoId, manutencoesSchemas, transicaoManutencao } from '../../src/modules/manutencoes/manutencoes.schemas.js';
+
+const relogio = vi.hoisted(() => ({ instante: undefined as string | undefined }));
+vi.mock('../../src/modules/manutencoes/manutencoes.alertas-criterios.js', async original => {
+  const real = await original<typeof import('../../src/modules/manutencoes/manutencoes.alertas-criterios.js')>();
+  return { ...real, hojeManutencao: (tx: Parameters<typeof real.hojeManutencao>[0]) => relogio.instante
+    ? tx`(${relogio.instante}::text::timestamptz AT TIME ZONE 'America/Maceio')::date`
+    : real.hojeManutencao(tx) };
+});
 
 const app = createApp();
 const ator = '-27002';
@@ -81,6 +90,102 @@ describe('schemas', () => {
 });
 
 describe('HTTP publicado localmente', () => {
+  async function detalheComTag(resposta: Response, status = 200) {
+    expect(resposta.status).toBe(status);
+    const { data } = await resposta.json();
+    const { versao, ...representacao } = data;
+    const digest = createHash('sha256').update(JSON.stringify(representacao)).digest('base64url').slice(0, 33);
+    expect(versao).toBe('"m1_' + digest + '"');
+    expect(resposta.headers.get('etag')).toBe(versao);
+    return data;
+  }
+
+  test('ETag cobre a representação civil; legado e obsoleto não gravam nem auditam', async () => {
+    relogio.instante = '2026-12-10T02:59:59Z';
+    try {
+      const criada = await cadastro();
+      const path = '/api/manutencoes/' + criada.id;
+      const primeira = await detalheComTag(await http(path));
+      expect(primeira.versao).toBe(criada.versao);
+      expect(await detalheComTag(await http(path))).toEqual(primeira);
+      relogio.instante = '2026-12-10T03:00:00Z';
+      expect(await detalheComTag(await http(path))).toEqual(primeira);
+      relogio.instante = '2026-12-11T03:00:00Z';
+      const mudou = await detalheComTag(await http(path));
+      expect([primeira.atrasada, mudou.atrasada]).toEqual([false, true]);
+      expect(mudou.atualizadoEm).toBe(primeira.atualizadoEm);
+      expect(mudou.versao).not.toBe(primeira.versao);
+      const conta = () => db`SELECT count(*)::int AS total FROM public.log_atividade
+        WHERE strpos(descricao, ${'Manutenção ID ' + criada.id + ' — '}) = 1`;
+      const antes = await conta();
+      const legado = '"' + Buffer.from(mudou.atualizadoEm).toString('base64url') + '"';
+      for (const version of [primeira.versao, legado, undefined, 'W/' + mudou.versao, '"' + 'a'.repeat(36) + '"']) {
+        const r = await http(path, { method: 'PATCH', body: { custo: '0' }, version });
+        const obsoleto = version === primeira.versao || version === legado;
+        expect(r.status).toBe(obsoleto ? 409 : 400);
+        expect((await r.json()).error.code).toBe(obsoleto ? 'VERSAO_DESATUALIZADA' : 'DADOS_INVALIDOS');
+      }
+      expect(await detalheComTag(await http(path, { method: 'PATCH', version: mudou.versao,
+        body: { descricao: mudou.descricao } }))).toEqual(mudou);
+      expect(await conta()).toEqual(antes);
+      expect(await detalheComTag(await http(path))).toEqual(mudou);
+      const editada = await detalheComTag(await http(path, { method: 'PATCH', body: { custo: '0' }, version: mudou.versao }));
+      expect(editada.versao).not.toBe(mudou.versao);
+      expect(await detalheComTag(await http(path))).toEqual(editada);
+      const cancelada = await detalheComTag(await http(path + '/status', { method: 'PATCH',
+        version: editada.versao, body: { acao: 'CANCELAR' } }));
+      expect(cancelada.versao).not.toBe(editada.versao);
+      expect(await detalheComTag(await http(path))).toEqual(cancelada);
+    } finally { relogio.instante = undefined; }
+  });
+
+  test('escrita aguarda o lock do veículo e rejeita a representação anterior à troca de placa', async () => {
+    const criada = await cadastro();
+    const path = '/api/manutencoes/' + criada.id;
+    const antes = await detalheComTag(await http(path));
+    let pendente: Promise<Response> | undefined;
+    try {
+      await db.begin(async tx => {
+        await tx`UPDATE public.veiculo SET placa='ETG1A11' WHERE id=${dto.veiculoId}`;
+        pendente = http(path, { method: 'PATCH', version: antes.versao, body: { custo: '0' } });
+        await vi.waitFor(async () => {
+          const [estado] = await tx`SELECT EXISTS (SELECT 1 FROM pg_stat_activity a
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids(a.pid))) AS bloqueada`;
+          expect(estado.bloqueada).toBe(true);
+        });
+      });
+      expect((await pendente!)?.status).toBe(409);
+      const atual = await detalheComTag(await http(path));
+      expect(atual.veiculo.placa).toBe('ETG1A11');
+      expect(atual.atualizadoEm).toBe(antes.atualizadoEm);
+      expect(atual.custo).toBe(antes.custo);
+      expect(atual.versao).not.toBe(antes.versao);
+    } finally {
+      await pendente;
+      await db`UPDATE public.veiculo SET placa=${antes.veiculo.placa} WHERE id=${dto.veiculoId}`;
+    }
+  });
+
+  test('separa erros gerais de contexto e mantém a chave de campo real', async () => {
+    const path = '/api/manutencoes';
+    const atual = await cadastro();
+    const casos = [
+      { endpoint: path + '/9223372036854775808', options: {}, campo: 'id' },
+      { endpoint: path + '?extra=1', options: {}, campo: '_consulta' },
+      { endpoint: path, options: { method: 'POST', body: { ...dto, extra: true } }, campo: '_corpo' },
+      { endpoint: path, options: { method: 'POST', body: { ...dto, entrada: '0000-12-10' } }, campo: 'entrada' },
+      { endpoint: path + '/' + atual.id, options: { method: 'PATCH', body: {}, version: 'invalida' }, campo: 'If-Match' },
+      { endpoint: path + '/' + atual.id, options: { method: 'PATCH', body: {}, version: atual.versao }, campo: '_corpo' },
+    ];
+    for (const { endpoint, options, campo } of casos) {
+      const resposta = await http(endpoint, options);
+      expect(resposta.status).toBe(400);
+      const { error } = await resposta.json();
+      expect(error.code).toBe('DADOS_INVALIDOS');
+      expect(Object.keys(error.fields)).toEqual([campo]);
+    }
+  });
+
   test('autorização precede leitura, validação de ID e corpo, e publica escrita protegida pela guarda transacional', async () => {
     const path = '/api/manutencoes';
     expect((await http(path + '/9223372036854775808', { token: '' })).status).toBe(401);
@@ -92,7 +197,7 @@ describe('HTTP publicado localmente', () => {
       VALUES (-23301010,'TST2331','CHEVROLET','S10 Teste',2026,'PASSEIO','EM_MANUTENCAO')`;
     const created = await http(path, { method: 'POST', body: { ...dto, veiculoId: '-23301010' } });
     expect(created.status).toBe(201);
-    const { data: record } = await created.json();
+    const record = await detalheComTag(created, 201);
     ids.add(record.id);
     expect(created.headers.get('location')).toBe(path + '/' + record.id);
     expect(created.headers.get('etag')).toBe(record.versao);
@@ -288,4 +393,18 @@ describe('serviço transacional com guarda exclusiva de teste', () => {
     expect(rejected).toMatchObject({ reason: { status: 409, code: 'VERSAO_DESATUALIZADA' } });
     expect((await consultarManutencao(a.id)).data.versao).not.toBe(a.versao);
   });
+});
+
+test('schemas de alertas aceitam até 20 itens sem limitar o total', () => {
+  const { preventivasProximos7Dias, atrasos } = manutencoesSchemas.IndicadoresManutencao.shape.data.shape.alertas.shape;
+  const item = { id: '1', veiculo: { id: '1', placa: 'ABC1D23' }, tipo: 'PREVENTIVA', status: 'AGENDADA',
+    entrada: '2026-12-10', conclusaoPrevista: '2026-12-10' };
+  for (const [schema, janela] of [[atrasos, {}], [preventivasProximos7Dias, { inicio: '2026-12-10', fimExclusivo: '2026-12-17' }]] as const) {
+    for (const quantidade of [0, 20, 21]) {
+      const entrada = { ...janela, total: 37, limite: 20, itens: Array.from({length: quantidade}, () => item) };
+      const resultado = schema.safeParse(entrada);
+      expect(resultado.success).toBe(quantidade <= 20);
+      if (resultado.success) expect(resultado.data.total).toBe(37);
+    }
+  }
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IndicadoresManutencao } from './IndicadoresManutencao';
 import { Manutencoes } from './Manutencoes';
 import { estadoBusca, lerBusca, lerRecorte, rotaComRecorte } from './manutencoes.navegacao';
@@ -104,7 +104,9 @@ test('mudar filtros aborta consulta antiga e 403 remove valores confirmados',asy
   rerender(<IndicadoresManutencao {...props} filtros={{...filtros,tipo:'PREVENTIVA'}}/>);
   expect(sinal?.aborted).toBe(true);
   await screen.findByText('R$ 0,00',{exact:true});
-  terminarAntiga?.(json({data:resposta}));
+  await act(async () => { terminarAntiga?.(json({data:resposta})); });
+  expect(screen.getByText('R$ 0,00',{exact:true})).toBeTruthy();
+  expect(screen.queryByText(/carregando indicadores/i)).toBeNull();
   expect(screen.queryByText('Sem ocorrências no recorte')).toBeNull();
   rerender(<IndicadoresManutencao {...props} revisao={1} filtros={{...filtros,tipo:'PREVENTIVA'}}/>);
   await screen.findByRole('alert');

@@ -142,9 +142,9 @@ test('preventiva real faz o banner aparecer e desaparecer; início, conclusão e
 test('cancelamento exclui o custo e mantém o evento após reload',async({page,cenario:c})=>{
   await abrir(page,c.veiculo,'GESTOR');
   const modal=await preencherCadastro(page,c.veiculo,'Cancelar S236',c.hoje);
-  await modal.getByLabel('Custo (R$)').fill('0');
+  await modal.getByLabel('Custo (R$)').fill('125,50');
   await modal.getByRole('button',{name:'Registrar',exact:true}).click();
-  await expect(painel(page)).toContainText('R$ 0,00');
+  await expect(painel(page)).toContainText('R$ 125,50');
   await page.getByRole('link',{name:'Ver detalhes da manutenção'}).click();
   await confirmar(page,'Cancelar manutenção');
   await page.reload();

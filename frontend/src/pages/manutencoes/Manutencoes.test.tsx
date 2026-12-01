@@ -176,3 +176,34 @@ test('seletor integrado pesquisa o catálogo e seleciona por teclado sem alterar
   expect(within(modal).getByLabelText('Descrição do serviço').hasAttribute('required')).toBe(true);
   expect(within(modal).getByLabelText('Prestador responsável').hasAttribute('required')).toBe(false);
 });
+
+test('conflito por token legado preserva o rascunho e usa o ETag novo somente após novo envio', async () => {
+  const legado = '"' + 'MjAyNi0xMS0yNFQxNDowMDowMC4xMjM0NTZa' + '"';
+  const atual = '"m1_' + 'b'.repeat(33) + '"';
+  const envios: Array<{ versao: string | null; body: unknown }> = [];
+  transporte.mockImplementation(async (input, init) => {
+    const path = url(input).pathname;
+    if (path === '/api/veiculos') return json({ data: [veiculo] });
+    if (path.endsWith('/historico')) return json(lista());
+    if (init?.method === 'PATCH') {
+      envios.push({ versao: new Headers(init.headers).get('If-Match'), body: JSON.parse(String(init.body)) });
+      if (envios.length === 1) return falha(409, 'VERSAO_DESATUALIZADA', 'Versão desatualizada');
+      return json({ data: { ...detalhe, descricao: 'Meu rascunho', versao: atual } });
+    }
+    return json({ data: { ...detalhe, versao: envios.length ? atual : legado } });
+  });
+  render(<Manutencoes base="/admin/manutencoes" id={detalhe.id}/>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+  const modal = await screen.findByRole('dialog', { name: 'Editar manutenção' });
+  const campo = await within(modal).findByLabelText('Descrição do serviço') as HTMLInputElement;
+  fireEvent.change(campo, { target: { value: 'Meu rascunho' } });
+  fireEvent.click(within(modal).getByRole('button', { name: 'Salvar alterações' }));
+  const revisar = await within(modal).findByRole('button', { name: 'Revisar com os dados atuais' });
+  expect(campo.value).toBe('Meu rascunho');
+  expect(envios).toEqual([{ versao: legado, body: { descricao: 'Meu rascunho' } }]);
+  fireEvent.click(revisar);
+  expect(campo.value).toBe('Meu rascunho');
+  expect(envios).toHaveLength(1);
+  fireEvent.click(within(modal).getByRole('button', { name: 'Salvar alterações' }));
+  await waitFor(() => expect(envios[1]).toEqual({ versao: atual, body: { descricao: 'Meu rascunho' } }));
+});

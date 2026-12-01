@@ -44,6 +44,9 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
     const http = await resposta;
     expect(http.status()).toBe(200);
     const { data } = await http.json();
+    expect(Object.fromEntries(new URL(http.url()).searchParams)).toEqual({
+      tipo: 'viagens', inicio: relatorioS10.inicio, fim: relatorioS10.fim, veiculoId: String(relatorioS10.veiculo),
+    });
     expect(data.resumo).toEqual({ registros: 60, kmConcluidos: 580, semQuilometragem: 0 });
     return data as { linhas: { codigo: string }[] };
   }
@@ -78,12 +81,6 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
         await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
         await expect(controle).toHaveText(valorAnterior!);
         await expect(lista).toBeVisible();
-        await controle.press('Home');
-        for (let i = 0; i <= itens.length; i++) {
-          await controle.press('ArrowDown');
-          const ativa = page.locator(`[id="${await controle.getAttribute('aria-activedescendant')}"]`);
-          await expect(ativa).not.toHaveAttribute('aria-disabled', 'true');
-        }
         await controle.press('Escape');
         await expect(controle).toBeFocused();
         expect(consultas).toHaveLength(consultasAntes);
@@ -99,6 +96,22 @@ for (const width of [390, 768, 1280]) test(`SCRUM-250/251 relatório real, SQL, 
         expect((await http.json()).data.resumo).toEqual({ registros: 60, kmConcluidos: 580, semQuilometragem: 0 });
       }
     }
+    // Percorre o menu inteiro uma vez por controle.
+    const consultasAntes = consultas.length;
+    await controle.click();
+    const lista = page.getByRole('listbox').filter({ visible: true });
+    await expect(lista).toBeVisible();
+    const totalOpcoes = await lista.getByRole('option').count();
+    await controle.press('Home');
+    for (let i = 0; i < totalOpcoes; i++) {
+      await controle.press('ArrowDown');
+      const ativa = page.locator(`[id="${await controle.getAttribute('aria-activedescendant')}"]`);
+      await expect(ativa).not.toHaveAttribute('aria-disabled', 'true');
+    }
+    await controle.press('Escape');
+    await expect(controle).toBeFocused();
+    expect(consultas).toHaveLength(consultasAntes);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await selecionarOpcao(controle, '');
   }
   const dados = await gerar();

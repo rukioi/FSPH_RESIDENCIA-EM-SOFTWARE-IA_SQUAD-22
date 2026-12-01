@@ -399,6 +399,16 @@ export function checkCompatibility(previous: Document, current: Document) {
       };
       normalize(schema,candidate);
     }
+    if (name === 'IndicadoresManutencao' && candidate) {
+      // SCRUM-234: o runtime já limitava esses dois arrays a 20 itens.
+      type NoIndicadores = { properties?: Record<string, NoIndicadores>; maxItems?: number };
+      const grupos = (value: unknown) => (value as NoIndicadores).properties?.data?.properties?.alertas?.properties;
+      for (const grupo of ['preventivasProximos7Dias', 'atrasos']) {
+        const antigo = grupos(schema)?.[grupo]?.properties?.itens;
+        const novo = grupos(candidate)?.[grupo]?.properties?.itens;
+        if (antigo && antigo.maxItems === undefined && novo?.maxItems === 20) delete novo.maxItems;
+      }
+    }
     if (JSON.stringify(schema) !== JSON.stringify(candidate)) throw new Error('Componente existente alterado: '+name);
   }
 }

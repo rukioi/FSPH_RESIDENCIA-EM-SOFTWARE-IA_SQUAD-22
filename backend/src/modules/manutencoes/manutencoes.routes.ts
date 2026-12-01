@@ -24,7 +24,7 @@ export function criarRotaManutencoes(guarda: Parameters<typeof criarEscritaManut
       return;
     }
     const partes = url.pathname.split('/');
-    const id = partes[3] === undefined ? undefined : validarManutencao(manutencaoId, partes[3]);
+    const id = partes[3] === undefined ? undefined : validarManutencao(manutencaoId, partes[3], 'id');
 
     if (req.method === 'POST') {
       const entrada = validarManutencao(cadastrarManutencao, await lerCorpoJson(req));
@@ -35,7 +35,7 @@ export function criarRotaManutencoes(guarda: Parameters<typeof criarEscritaManut
       return;
     }
     if (req.method === 'PATCH' && id !== undefined) {
-      const token = validarManutencao(ifMatchManutencao, req.headers['if-match']);
+      const token = validarManutencao(ifMatchManutencao, req.headers['if-match'], 'If-Match');
       const raw = await lerCorpoJson(req);
       const comando = partes[4] === 'status' ? { transicao: validarManutencao(transicaoManutencao, raw) }
         : { edicao: validarManutencao(editarManutencao, raw) };

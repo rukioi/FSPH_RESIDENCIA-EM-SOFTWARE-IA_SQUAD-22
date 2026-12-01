@@ -374,3 +374,13 @@ revisão quando B retira a elegibilidade. INICIAR também encerra o alerta
 de atraso de entrada quando a previsão ainda não venceu. A ativação
 operacional e a homologação formal permanecem condicionadas à revisão
 do runtime e à implantação coordenada.
+
+### Achados transversais da revisão do PR #104
+
+- SCRUM-219 (CR-01 e CR-02). Os grants de Escalas permitem reabrir uma
+  vigência encerrada e reverter o cancelamento apagando sua autoria, data
+  e motivo. Confirmado em PostgreSQL isolado. A entrega responsável deve
+  definir a política de retificação antes de propor uma migration incremental.
+- SCRUM-227 (CR-06). O OpenAPI reutilizável da Agenda e da Disponibilidade
+  contém uma alternativa mais permissiva para offsets. O runtime aceita
+  ±15:59 e rejeita ±16:00. A divergência preexiste à integração.
