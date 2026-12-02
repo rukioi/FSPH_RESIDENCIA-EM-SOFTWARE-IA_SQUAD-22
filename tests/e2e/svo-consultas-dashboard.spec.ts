@@ -29,7 +29,6 @@ async function preparar(page:Page) {
       aguardandoTriagem:vazio?{total:0,itens:[]}:{total:9,itens:[{id:'9',codigo:'#SVO-9',criadoEm:'2020-01-01T00:01:02.000000'}]},
       aguardandoDespacho:vazio?{total:0,itens:[]}:{total:3,itens:[{id:'8',codigo:'#OC-8',solicitacaoCodigo:'#SVO-8',quantidadeCorpos:2}]}}})
     if(path==='/api/svo/dashboard/atividades') return r.fulfill({json:{data:vazio?[]:[{id:'5',descricao:'Rascunho da triagem de #SVO-9 atualizado',dataHora:'2026-11-05T00:01:02.000000',usuarioId:'42',usuarioNome:'Atendente de teste'}]}})
-    if(path==='/api/svo/ordens-coleta') return r.fulfill({json:[]})
     if(path==='/api/svo/recursos-disponiveis') return r.fulfill({json:{motoristas:[],veiculos:[]}})
     if(path==='/api/svo/solicitacoes/paginadas') {
       const pagina=Number(url.searchParams.get('page')), status=url.searchParams.get('status')||'AGUARDANDO_TRIAGEM'
@@ -47,6 +46,9 @@ for(const width of [390,768,1280]) {
     await page.goto('/svo/dashboard')
     await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['9','4','1','4'])
     await expect(page.getByRole('heading',{name:'Aguardando triagem: 9',exact:true})).toBeVisible()
+    const fila = page.getByRole('region',{name:'Aguardando despacho',exact:true})
+    await expect(fila).toContainText('3 ordens que precisam de motorista e veículo')
+    await expect(fila.getByRole('button',{name:'Preparar despacho',exact:true})).toHaveCount(1)
     await expect(page.getByText('01/01/2020, 00:01:02',{exact:true})).toBeVisible()
     await expect(page.locator('.svo-atividade time')).toHaveText('05/11/2026, 00:01:02')
     await expect(page.locator('.svo-grafico__legenda strong')).toHaveText(['1','2','1','2'])
@@ -117,7 +119,7 @@ test('resposta atrasada de outro período não sobrescreve a seleção atual',as
 test('Ver todas abre a listagem integrada de ordens pelo teclado',async({page})=>{
   const c=await preparar(page)
   await page.goto('/svo/dashboard')
-  await page.getByText('Ver todas',{exact:true}).press('Enter')
+  await page.getByRole('region',{name:'Ordens de coleta recentes'}).getByRole('link',{name:'Ver todas',exact:true}).press('Enter')
   await expect(page).toHaveURL(/\/svo\/ordens$/)
   await expect(page.getByRole('cell',{name:'#OC-8',exact:true})).toBeVisible()
   expect(c.inesperadas).toEqual([])

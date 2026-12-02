@@ -8,6 +8,7 @@ import type { CriarSolicitacaoSvoResponse, DetalheSolicitacaoSvo, ListaSolicitac
 import { NovaSolicitacaoSvo, type NovaSolicitacaoDados } from './NovaSolicitacaoSvo'
 import { Pagina, Painel } from './PreviewPainel'
 import './PreviewSvo.css'
+import './SvoListagens.css'
 
 import { dataCivilSvo, estadosTriagem, estadosOrdem, nomeStatusSvo } from './apresentacaoSvo'
 
@@ -72,8 +73,10 @@ export function ListaSolicitacoesIntegrada() {
   const [fim, setFim] = useState(filtros.fim ?? '')
   function aplicar(proximo:FiltrosSolicitacoesSvo) {setFiltros(proximo);atualizarUrl(proximo)}
   return <Pagina titulo="Solicitações" descricao="Consulte os protocolos registrados e o estado atual da triagem."
-    acao={<Link className="svo-atalho svo-atalho--primario" para={ROTAS.svoNovaSolicitacao}>Nova Solicitação</Link>}>
+    acao={<Link className="svo-atalho svo-atalho--primario svo-listagem__nova" para={ROTAS.svoNovaSolicitacao}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Nova Solicitação</Link>}>
+    <div className="svo-listagem svo-listagem--solicitacoes">
     <Painel titulo={filtros.status ? estadosTriagem[filtros.status] : 'Solicitações registradas'}>
+      <div className="svo-listagem__filtros">
       <div className="svo-filtros"><label>Status<select value={filtros.status||''} onChange={e=>aplicar({...filtros,page:1,status:e.target.value as StatusTriagemSvo||undefined})}>
         <option value="">Todos os status</option>{Object.entries(estadosTriagem).map(([codigo,nome])=><option key={codigo} value={codigo}>{nome}</option>)}
       </select></label></div>
@@ -87,18 +90,20 @@ export function ListaSolicitacoesIntegrada() {
           <button type="button" onClick={()=>{setInicio('');setFim('');aplicar({page:1})}}>Limpar filtros</button>
           <button type="button" onClick={remoto.retry}>Atualizar lista</button></div>
       </form>
-      <p>Período aplicado ao recebimento: {filtros.inicio ? dataCivilSvo(filtros.inicio) : 'sem início'} até {filtros.fim ? dataCivilSvo(filtros.fim) : 'sem fim'}. Filtro por canal ainda indisponível.</p>
+      </div>
       {remoto.loading ? <p role="status">Carregando solicitações…</p> : remoto.error ? <div className="svo-acoes"><p role="alert">{remoto.error}</p><button onClick={remoto.retry}>Tentar novamente</button></div>
         : remoto.data && <>
-          <div className="svo-tabela" tabIndex={0} role="region" aria-label="Solicitações registradas"><table>
+          <div className="svo-tabela svo-tabela--lista" tabIndex={0} role="region" aria-label="Solicitações registradas"><table>
             <caption className="sr-only">Solicitações registradas</caption><thead><tr><th>Protocolo</th><th>Recebimento</th><th>Status</th><th>Ação</th></tr></thead>
-            <tbody>{remoto.data.data.map(item=><tr key={item.id}><td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-atalho" para={rotaSolicitacaoSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td><td>{dataCivilSvo(item.criadoEm)}</td><td>{nomeStatusSvo(item.statusTriagem,estadosTriagem)}</td>
+            <tbody>{remoto.data.data.map(item=><tr key={item.id}><td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-tabela__protocolo" para={rotaSolicitacaoSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td><td className="svo-listagem__data">{dataCivilSvo(item.criadoEm)}</td><td><span className="svo-listagem__status" data-status={item.statusTriagem ?? undefined}>{nomeStatusSvo(item.statusTriagem,estadosTriagem)}</span></td>
               <td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-atalho" para={rotaTriagemSvo(item.id)}>{item.statusTriagem==='AGUARDANDO_TRIAGEM'?'Realizar triagem':'Consultar triagem'}</Link> : 'Consulta indisponível'}</td></tr>)}
               {!remoto.data.data.length && <tr><td colSpan={4}>Nenhum registro encontrado para os filtros desta página.</td></tr>}</tbody>
           </table></div>
           <Paginacao meta={remoto.data.meta} mudar={page=>aplicar({...filtros,page})}/>
         </>}
+      <p className="svo-listagem__periodo">Período aplicado ao recebimento: {filtros.inicio ? dataCivilSvo(filtros.inicio) : 'sem início'} até {filtros.fim ? dataCivilSvo(filtros.fim) : 'sem fim'}. Filtro por canal ainda indisponível.</p>
     </Painel>
+    </div>
   </Pagina>
 }
 
@@ -109,17 +114,19 @@ export function ListaOrdensIntegrada() {
   const remoto=useRemoteData<ListaOrdensSvo|null>(load,null)
   function aplicar(proximo:FiltrosOrdensSvo) {setFiltros(proximo);atualizarUrl(proximo)}
   return <Pagina titulo="Ordens de Coleta" descricao="Ordens geradas após confirmação SVO">
+    <div className="svo-listagem svo-listagem--ordens">
     <Painel titulo="Consultar ordens">
-      <div className="svo-filtros"><label>Status da ordem<select value={filtros.status||''} onChange={e=>aplicar({page:1,status:e.target.value as StatusOrdemSvo||undefined})}>
+      <div className="svo-filtros svo-listagem__filtros-ordens"><label>Status da ordem<select value={filtros.status||''} onChange={e=>aplicar({page:1,status:e.target.value as StatusOrdemSvo||undefined})}>
         <option value="">Todos os status</option>{Object.entries(estadosOrdem).map(([codigo,nome])=><option key={codigo} value={codigo}>{nome}</option>)}
       </select></label><div className="svo-acoes"><button onClick={()=>aplicar({page:1})}>Limpar filtro</button><button onClick={remoto.retry}>Atualizar ordens</button></div></div>
       {remoto.loading ? <p role="status">Carregando ordens…</p> : remoto.error ? <div className="svo-acoes"><p role="alert">{remoto.error}</p><button onClick={remoto.retry}>Tentar novamente</button></div>
-        : remoto.data && <><div className="svo-tabela" tabIndex={0} role="region" aria-label="Ordens de coleta"><table><thead><tr><th>Ordem</th><th>Solicitação</th><th>Quantidade de corpos</th><th>Status</th></tr></thead>
-          <tbody>{remoto.data.data.map(item=><tr key={item.id}><td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-atalho" para={rotaOrdemSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td><td>{/^[1-9]\d*$/.test(item.solicitacaoId) ? <Link className="svo-atalho" para={rotaSolicitacaoSvo(item.solicitacaoId)}>{item.solicitacaoCodigo}</Link> : item.solicitacaoCodigo}</td><td>{item.quantidadeCorpos ?? 'Não informada'}</td><td>{nomeStatusSvo(item.status,estadosOrdem)}</td></tr>)}
+        : remoto.data && <><div className="svo-tabela svo-tabela--lista" tabIndex={0} role="region" aria-label="Ordens de coleta"><table><thead><tr><th>Ordem</th><th>Solicitação</th><th>Quantidade de corpos</th><th>Status</th></tr></thead>
+          <tbody>{remoto.data.data.map(item=><tr key={item.id}><td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-tabela__protocolo" para={rotaOrdemSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td><td>{/^[1-9]\d*$/.test(item.solicitacaoId) ? <Link className="svo-tabela__protocolo" para={rotaSolicitacaoSvo(item.solicitacaoId)}>{item.solicitacaoCodigo}</Link> : item.solicitacaoCodigo}</td><td>{item.quantidadeCorpos ?? 'Não informada'}</td><td><span className="svo-listagem__status" data-status={item.status ?? undefined}>{nomeStatusSvo(item.status,estadosOrdem)}</span></td></tr>)}
           {!remoto.data.data.length && <tr><td colSpan={4}>Nenhuma ordem encontrada para o filtro desta página.</td></tr>}</tbody></table></div>
           <Paginacao meta={remoto.data.meta} mudar={page=>aplicar({...filtros,page})}/></>}
 
     </Painel>
+    </div>
   </Pagina>
 }
 

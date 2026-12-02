@@ -1,10 +1,12 @@
 .svo-shell {
-  --svo-menu: #102746;
-  --svo-menu-ativo: #203f6c;
-  --svo-fundo: #f3f6f9;
-  --svo-borda: #d9e0e8;
-  --svo-texto: #142033;
-  --svo-suave: #68758a;
+  --svo-largura-menu: 255px;
+  --svo-menu: #131d34;
+  --svo-menu-ativo: #1d3051;
+  --svo-fundo: #f5f6f8;
+  --svo-borda: #e1e4e8;
+  --svo-texto: #151c2a;
+  --svo-suave: #5b6472;
+  --svo-primario: #2d61c7;
 
   min-height: 100vh;
   background: var(--svo-fundo);
@@ -16,7 +18,7 @@
   inset: 0 auto 0 0;
   z-index: 30;
   display: flex;
-  width: 232px;
+  width: var(--svo-largura-menu);
   flex-direction: column;
   background: var(--svo-menu);
   color: #dce7f5;
@@ -26,9 +28,18 @@
 .svo-menu__marca {
   display: flex;
   align-items: center;
-  min-height: 64px;
-  padding: 0 18px;
+  min-height: 76px;
+  padding: 0 12px;
+  gap: 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.svo-menu__marca .marca-institucional {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--svo-primario);
 }
 
 .svo-menu__marca strong,
@@ -52,15 +63,16 @@
   flex: 1;
   flex-direction: column;
   gap: 4px;
-  padding: 28px 8px;
+  padding: 16px 8px;
 }
 
 .svo-menu__item {
   display: flex;
   align-items: center;
-  gap: 11px;
+  position: relative;
+  gap: 8px;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 6px;
   color: #c4d0e0;
   font-size: 14px;
@@ -72,10 +84,31 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-.svo-menu__item--ativo {
+.svo-menu .svo-menu__item--ativo {
   color: #fff;
   background: var(--svo-menu-ativo);
-  font-weight: 700;
+  box-shadow: inset 4px 0 #7ab4ef;
+  font-weight: 500;
+}
+
+.svo-menu__contador {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 12px;
+  background: #b83a3b;
+  color: white;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+@media (min-width: 901px) {
+  .svo-shell[data-recolhido] .svo-menu__contador {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+  }
 }
 
 .svo-menu__item--indisponivel {
@@ -84,7 +117,7 @@
 }
 
 .svo-menu__rodape {
-  padding: 14px 12px 18px;
+  padding: 12px 12px 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -111,14 +144,15 @@
 
 .svo-avatar {
   display: grid;
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   place-items: center;
   border-radius: 50%;
-  background: #1d72df;
+  background: var(--svo-primario);
   color: #fff;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .svo-menu__sair {
@@ -126,7 +160,7 @@
   min-height: 40px;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 6px;
   border: 0;
   color: #c4d0e0;
   background: transparent;
@@ -135,7 +169,7 @@
 
 .svo-shell__principal {
   min-height: 100vh;
-  margin-left: 232px;
+  margin-left: var(--svo-largura-menu);
 }
 
 .svo-cabecalho {
@@ -145,8 +179,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 64px;
-  padding: 0 28px;
+  min-height: 56px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--svo-borda);
   background: #fff;
 }
@@ -163,10 +197,25 @@
   display: block;
 }
 
+.svo-cabecalho__direita strong { font-size: 14px; font-weight: 600; }
+.svo-cabecalho__direita .svo-avatar { width: 32px; height: 32px; }
+
 .svo-cabecalho__direita small {
   color: var(--svo-suave);
-  font-size: 11px;
+  font-size: 12px;
 }
+
+@media (min-width: 901px) {
+  .svo-cabecalho__esquerda { gap: 5px; }
+}
+
+.svo-shell .svo-toggle-desktop {
+  border-color: transparent;
+  color: var(--svo-suave);
+  background: transparent;
+}
+
+.svo-shell .svo-toggle-desktop:hover { background: var(--svo-fundo); }
 
 .svo-botao-icone {
   display: none;
@@ -183,7 +232,7 @@
 .svo-conteudo {
   width: min(100%, 1180px);
   margin: 0 auto;
-  padding: 26px 30px 40px;
+  padding: 24px 24px 40px;
 }
 
 .svo-shell__fundo {
@@ -240,3 +289,78 @@
 .svo-menu { overflow-y:auto; }
 .svo-menu__fechar { align-self:flex-end; min-height:40px; margin:8px 12px 0; padding:0 12px; border:1px solid #758aa5; background:transparent; color:white; border-radius:6px; }
 .svo-shell :is(.svo-menu__item,.svo-menu__fechar):focus-visible { outline:2px solid white; outline-offset:-3px; }
+
+.svo-shell .notificacoes {
+  --borda: var(--svo-borda);
+  --fundo: var(--svo-fundo);
+  --texto: var(--svo-texto);
+  --texto-suave: var(--svo-suave);
+  --azul: var(--svo-primario);
+  --raio: 8px;
+}
+
+.svo-shell .notificacoes__cabecalho > button {
+  border-radius: 6px;
+  border-color: var(--svo-borda);
+  background: #fff;
+  color: var(--svo-texto);
+}
+
+.svo-shell .notificacoes__cabecalho { gap: 12px 16px; }
+.svo-shell .notificacoes__filtros { gap: 8px; padding: 0; border: 0; }
+.svo-shell .notificacoes__segmentos { background: white; }
+.svo-shell .notificacoes__segmentos button[aria-pressed=true] {
+  background: var(--svo-fundo);
+  box-shadow: none;
+}
+.svo-shell .notificacoes__texto h2 { font-size: 14px; }
+.svo-shell .notificacoes__texto p { font-size: 13px; }
+.svo-shell .notificacoes__item { align-items: center; grid-template-columns: 36px minmax(0, 1fr) auto; }
+.svo-shell .notificacoes__ponto {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  margin-top: 0;
+  border-radius: 8px;
+  background: #e9effa;
+  color: #265bbd;
+}
+
+.svo-shell .notificacoes__ponto--sucesso { background: #e2f4e9; color: #15733c; }
+.svo-shell .notificacoes__ponto--atencao { background: #fff4dd; color: #795100; }
+.svo-shell .notificacoes__ponto--urgente { background: #fce9e9; color: #a52d35; }
+.svo-shell .notificacoes__ler { color: var(--svo-primario); background: transparent; }
+
+.svo-shell .notificacoes__item--nova h2::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: 8px;
+  border-radius: 50%;
+  background: var(--svo-primario);
+  vertical-align: middle;
+}
+
+@media (min-width: 601px) {
+  .svo-shell .notificacoes__item {
+    padding-block: 14px;
+  }
+
+  .svo-shell .notificacoes__meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .svo-shell .notificacoes__cabecalho { flex-wrap: wrap; }
+  .svo-shell .notificacoes__filtros { width: 100%; }
+}
+
+@media (max-width: 600px) {
+  .svo-shell .notificacoes__item { grid-template-columns: 32px minmax(0, 1fr); }
+  .svo-shell .notificacoes__ponto { width: 32px; height: 32px; }
+}

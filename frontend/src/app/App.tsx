@@ -411,6 +411,13 @@ function AppContent({
     sessao.perfil === "ADM" ? AdminLayout : GestorLayout;
   // Notificações
   if (caminho === ROTAS.notificacoes) {
+    if (sessao.perfil === "ATENDENTE_SVO") {
+      return (
+        <SvoLayout usuario={sessao}>
+          <Notificacoes visualSvo />
+        </SvoLayout>
+      );
+    }
     const Layout =
       sessao.perfil === "ADM"
         ? AdminLayout

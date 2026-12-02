@@ -110,3 +110,16 @@
 .svo-confirmacao::backdrop { background:rgb(20 31 57 / 55%); }
 .svo-confirmacao h2 { padding:0 0 12px; }
 .svo-confirmacao p { margin:16px 0; }
+
+.svo-tabela--lista td {
+  padding: 7px 12px;
+  text-align: left;
+}
+
+.svo-tabela__protocolo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--azul);
+  font-weight: 700;
+}

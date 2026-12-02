@@ -41,7 +41,7 @@ async function login(page: Page, email: string = emailAtendente) {
 
 async function preparar(page: Page, ordemId: number, motoristaId: number, uso: number) {
   const linha = page.getByRole('region', { name: 'Aguardando despacho' })
-    .getByRole('row').filter({ hasText: `#OC-${ordemId}` });
+    .getByRole('listitem').filter({ hasText: `#OC-${ordemId}` });
   const [candidatos, detalhe] = await Promise.all([
     resposta(page, recursos), resposta(page, `/api/svo/ordens-coleta/${ordemId}`),
     linha.getByRole('button', { name: 'Preparar despacho' }).press('Enter'),
@@ -81,6 +81,30 @@ async function despachar(page: Page, ordemId: number, motoristaId: number, usoFi
   await expect(modal).toHaveCount(0);
   return ordem;
 }
+
+test('Notificações preserva a navegação do atendente SVO após o sininho e o reload', async ({ page, cenario }) => {
+  const [{ total }] = await cenario.sql`SELECT count(*)::int AS total FROM public.notificacao
+    WHERE usuario_id = (SELECT id FROM public.usuario WHERE email = ${emailAtendente})`;
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 390) await login(page);
+    else await page.goto('/svo/dashboard');
+    const sino = page.getByRole('button', { name: /^Abrir notificações/ });
+    await sino.click();
+    await expect(page).toHaveURL(/\/notificacoes$/);
+    for (const recarregar of [false, true]) {
+      if (recarregar) await page.reload();
+      await expect(page.getByRole('heading', { name: 'Notificações', exact: true }).last()).toBeVisible();
+      await expect(page.locator('.svo-menu a[aria-current="page"]')).toHaveText('Notificações');
+      await expect(page.getByRole('button', { name: 'Todas', exact: true })).toBeEnabled();
+      await expect(page.getByText(total + (total === 1 ? ' notificação' : ' notificações'), { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    if (width < 901) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    await page.getByRole('link', { name: 'Dashboard SVO', exact: true }).click();
+    await expect(page).toHaveURL(/\/svo\/dashboard$/);
+  }
+});
 
 test('SCRUM-136 despacha pela interface, persiste após reload e recusa a quinta vaga', async ({ page, context, baseURL, cenario: fixture }, info) => {
   test.setTimeout(60_000);
@@ -344,6 +368,14 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
     await verificarPermissao(page, apiOrdens + '/minhas', 403);
     await page.goto('/svo/ordens/' + ordens[4]);
     await expect(page.getByText('Nenhum evento registrado.')).toBeVisible();
+    for (let recarga = 0; recarga < 2; recarga++) {
+      await expect(page.locator('.svo-pagina')).toHaveCSS('display', 'grid');
+      await expect(page.locator('.svo-painel').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect.poll(() => page.locator('.svo-detalhe').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length))
+        .toBe(width === 1280 ? 2 : 1);
+      if (recarga === 0) await page.reload();
+    }
+    await capturar(page, 'detalhe-ordem-f5');
     await page.goto('/svo/dashboard');
     const iml = await cadastrarETriar('IML');
     expect(iml.ordemColeta).toBeNull();
@@ -359,6 +391,8 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
     await expect(page.locator('nav [aria-current=page]')).toHaveText('Ordens de Coleta');
     await page.getByRole('button', { name: 'Preparar despacho' }).press('Enter');
     const modal = page.getByRole('dialog', { name: 'Preparar despacho' });
+    await expect(modal.getByText('Atendimento de teste isolado', { exact: true })).toBeVisible();
+    await expect(modal.getByText('Observação da fixture oficial para SVO', { exact: true })).toBeVisible();
     await selecionarRecurso(modal, 'Veículo', String(veiculo));
     await expect(modal.getByText('Ocupação atual: 0/4')).toBeVisible();
     await selecionarRecurso(modal, 'Motorista', String(motoristas[0]));
@@ -471,7 +505,7 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
       await expect(itens.nth(indice).locator('time')).toHaveAttribute('datetime', evento.dataHora);
     }
     await capturar(page, 'historico');
-    await page.getByRole('link', {name: /e histórico completo/}).press('Enter');
+    await page.getByRole('link', {name: 'Abrir solicitação ' + svo.solicitacao.codigo, exact:true}).press('Enter');
     await expect(page.locator('main ol')).toContainText('registrada por telefone');
     await expect(page.locator('main ol')).toContainText(codigo + ' concluída');
     const [persistida] = await sql`SELECT status::text, motorista_id::int, veiculo_id::int, km_inicial, km_final,
@@ -483,7 +517,7 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
     await page.goto('/svo/dashboard');
     const depois = (await (await final).json()).indicadores;
     expect(depois).toEqual({...antes, confirmadasSvo: antes.confirmadasSvo + 1, encaminhadasIml: antes.encaminhadasIml + 1, ordensColeta: antes.ordensColeta + 1});
-    await expect(page.getByRole('article').filter({hasText:'Confirmadas SVO'}).locator('strong')).toHaveText(String(depois.confirmadasSvo));
+    await expect(page.getByRole('link').filter({hasText:'Confirmadas SVO'}).locator('strong')).toHaveText(String(depois.confirmadasSvo));
     const [totais] = await sql`WITH dia AS (SELECT timezone('America/Maceio',CURRENT_TIMESTAMP)::date AS d)
       SELECT (SELECT count(*)::int FROM public.solicitacao_obito WHERE status_triagem='AGUARDANDO_TRIAGEM') AS "aguardandoTriagem",
       count(*) FILTER (WHERE status_triagem='CONFIRMADA_SVO')::int AS "confirmadasSvo",

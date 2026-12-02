@@ -1,0 +1,217 @@
+.svo-detalhe,
+.svo-detalhe__paineis {
+  --svo-detalhe-espaco: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--svo-detalhe-espaco);
+}
+
+.svo-detalhe__paineis {
+  min-width: 0;
+}
+
+.svo-detalhe__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.svo-detalhe-pagina .svo-atalho {
+  gap: 8px;
+  border-color: var(--svo-borda);
+  color: var(--svo-texto);
+  font-weight: 400;
+  box-shadow: 0 1px 2px rgb(15 31 56 / 5%);
+}
+
+.svo-detalhe-pagina .svo-acoes button {
+  font-weight: 400;
+}
+
+.svo-detalhe__voltar {
+  display: inline-flex;
+  flex: none;
+  transform: rotate(90deg);
+}
+
+.svo-detalhe__protocolo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.svo-detalhe__protocolo svg {
+  flex: none;
+  color: var(--svo-primario, var(--azul));
+}
+
+.svo-detalhe__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--svo-fundo);
+  color: var(--svo-suave);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.svo-detalhe__status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.svo-detalhe__status:is([data-estado='AGUARDANDO_TRIAGEM'], [data-estado='PENDENTE_ALOCACAO']) {
+  background: #fff2d7;
+  color: #79541a;
+}
+
+.svo-detalhe__status:is([data-estado='CONFIRMADA_SVO'], [data-estado='CONCLUIDA']) {
+  background: #e3f2ea;
+  color: #225b3e;
+}
+
+.svo-detalhe .svo-painel h2 {
+  padding: 18px 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.svo-detalhe .svo-painel__corpo {
+  padding: 24px;
+}
+
+.svo-detalhe .svo-campos dt {
+  color: var(--svo-suave);
+  font-size: 12px;
+}
+
+.svo-detalhe .svo-campos dd {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.svo-titulo .svo-detalhe__preparar {
+  border-color: var(--svo-primario, var(--azul));
+  background: var(--svo-primario, var(--azul));
+  color: var(--branco);
+}
+
+.svo-detalhe__vinculo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--svo-primario, var(--azul)) 26%, var(--svo-borda));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--svo-primario, var(--azul)) 8%, var(--branco));
+  color: var(--svo-texto);
+}
+
+.svo-detalhe__vinculo .svo-atalho {
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+  color: var(--svo-primario, var(--azul));
+  box-shadow: none;
+}
+
+.svo-historico {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.svo-historico li {
+  position: relative;
+  padding: 0 0 16px 30px;
+  overflow-wrap: anywhere;
+}
+
+.svo-historico li:last-child {
+  padding-bottom: 0;
+}
+
+.svo-historico li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: 12px auto -9px 8px;
+  width: 2px;
+  background: var(--svo-borda);
+}
+
+.svo-historico li::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border: 7px solid var(--svo-primario, var(--azul));
+  border-radius: 50%;
+  background: var(--branco);
+  box-sizing: border-box;
+}
+
+.svo-historico li strong {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.svo-historico li p {
+  margin-top: 3px;
+  color: var(--svo-suave);
+  font-size: 12px;
+}
+
+.svo-historico__paginacao {
+  margin-top: 16px;
+}
+
+.svo-historico__paginacao button[aria-disabled='true'] {
+  color: #536378;
+  background: #edf1f6;
+  cursor: not-allowed;
+}
+
+@media (min-width: 1100px) {
+  .svo-detalhe {
+    /* Os dois painéis internos e o histórico têm a mesma largura. */
+    grid-template-columns: minmax(0, calc((200% - var(--svo-detalhe-espaco)) / 3)) minmax(0, 1fr);
+  }
+
+  .svo-detalhe__paineis--solicitacao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .svo-detalhe__paineis--solicitacao > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .svo-detalhe__paineis--solicitacao .svo-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .svo-detalhe .svo-painel h2 {
+    padding: 16px;
+  }
+
+  .svo-detalhe .svo-painel__corpo {
+    padding: 16px;
+  }
+}

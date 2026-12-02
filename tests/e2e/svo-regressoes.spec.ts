@@ -51,7 +51,6 @@ async function preparar(page: Page, perfil = 'ATENDENTE_SVO') {
     if (path === '/api/svo/dashboard/filas') return r.fulfill({ json: { aguardandoTriagem: { total: 0, itens: [] },
       aguardandoDespacho: { total: estado.atualizado ? 1 : 0, itens: estado.atualizado ? [{ id: '7', codigo: '#OC-7', solicitacaoCodigo: '#SVO-71', quantidadeCorpos: 1 }] : [] } } });
     if (path === '/api/svo/dashboard/atividades') return r.fulfill({ json: { data: estado.atualizado ? [{ id: '1', descricao: 'Evento persistido da fixture', dataHora: '2026-11-11T12:00:00', usuarioId: '42', usuarioNome: 'Revisão' }] : [] } });
-    if (path === '/api/svo/ordens-coleta') return r.fulfill({ json: estado.atualizado ? [{ id: '7', status: 'PENDENTE_ALOCACAO', solicitacao_obito_id: '71', solicitacao_codigo: '#SVO-71', nome_falecido: null, endereco_remocao: 'Endereço da fixture' }] : [] });
     if (path === '/api/svo/ordens-coleta/paginadas') return r.fulfill({ json: { data: estado.atualizado ? [{ id: '7', codigo: '#OC-7', status: 'PENDENTE_ALOCACAO', solicitacaoId: '71', solicitacaoCodigo: '#SVO-71', quantidadeCorpos: 1 }] : [], meta: { page: 1, limit: 20, total: estado.atualizado ? 1 : 0 } } });
     throw new Error('Endpoint inesperado no teste: ' + metodo + ' ' + path);
   });
@@ -93,7 +92,7 @@ for (const width of [390, 768, 1280]) {
       const antes = estado.consultas.length;
       await modal.getByRole('button', { name: 'Confirmar despacho', exact: true }).click();
       await expect(modal.getByRole('alert').filter({ hasText: String(status) })).toBeVisible();
-      await expect(modal.getByText('Status: Em deslocamento', { exact: true })).toBeVisible();
+      await expect(modal.getByText('Em deslocamento', { exact: true })).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Confirmar despacho', exact: true })).toBeDisabled();
       await expect.poll(() => estado.consultas.slice(antes).filter(p => p === '/api/svo/ordens-coleta/7').length).toBeGreaterThanOrEqual(2);
       expect(estado.consultas.slice(antes)).toContain('/api/svo/recursos-disponiveis');
@@ -143,9 +142,10 @@ for (const width of [390, 768, 1280]) {
       estado.atualizado = true;
       await page.getByRole('button', { name: 'Atualizar dashboard', exact: true }).click();
       await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['0', '1', '0', '1']);
-      await expect(page.getByRole('heading', { name: 'Aguardando despacho: 1', exact: true })).toBeVisible();
+      const fila = page.getByRole('region', { name: 'Aguardando despacho', exact: true });
+      await expect(fila).toContainText('1 ordem que precisa de motorista e veículo');
       await expect(page.getByText('Evento persistido da fixture', { exact: true })).toBeVisible();
-      await expect(page.locator('.svo-despacho__tabela')).toContainText('#OC-7');
+      await expect(fila).toContainText('#OC-7');
       await expect(page.locator('.svo-recentes__item')).toContainText('#OC-7');
     });
     test('Limpar filtros descarta datas em edição e aplicadas', async ({ page }) => {
@@ -178,3 +178,36 @@ for (const width of [390, 768, 1280]) {
     });
   });
 }
+
+test('paginação do histórico mantém o foco durante a consulta e na última página', async ({ page }) => {
+  await preparar(page);
+  let liberar!: () => void;
+  const aguardar = new Promise<void>(resolve => { liberar = resolve; });
+  await page.route('**/api/svo/ordens-coleta/7/historico?*', async route => {
+    const numero = Number(new URL(route.request().url()).searchParams.get('page'));
+    if (numero === 2) await aguardar;
+    await route.fulfill({ json: {
+      data: [{ id: String(numero), descricao: 'Evento da página ' + numero, dataHora: null, usuarioId: null, usuarioNome: null }],
+      meta: { page: numero, limit: 20, total: 21 },
+    } });
+  });
+  await page.goto('/svo/ordens/7');
+  const paginacao = page.getByRole('navigation', { name: 'Paginação do histórico' });
+  const proxima = paginacao.getByRole('button', { name: 'Próxima página' });
+  await expect(proxima).toBeEnabled();
+  try {
+    await proxima.press('Enter');
+    await expect(page.getByText('Consultando…', { exact: true })).toBeVisible();
+    await expect(proxima).toBeFocused();
+    await expect(proxima).toBeDisabled();
+  } finally {
+    liberar();
+  }
+  await expect(page.getByText('Evento da página 2', { exact: true })).toBeVisible();
+  await expect(proxima).toBeFocused();
+  await expect(proxima).toBeDisabled();
+  const anterior = paginacao.getByRole('button', { name: 'Página anterior' });
+  await anterior.click();
+  await expect(page.getByText('Evento da página 1', { exact: true })).toBeVisible();
+  await expect(anterior).toBeFocused();
+});

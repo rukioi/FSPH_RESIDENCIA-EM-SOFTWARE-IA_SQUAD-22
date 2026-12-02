@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DetalheOrdemSvo, OcupacaoSvo, RecursosDisponiveisSvo } from "../../shared/types/svo";
 import { useRemoteData } from '../../shared/api/useRemoteData';
+import { Icone } from '../../shared/components/Icone';
 import { ApiError } from '../../shared/api/errors';
-import { consultarOcupacaoSvo, consultarOrdemSvo } from '../../shared/services/svo.service';
-import { estadosOrdem, nomeStatusSvo } from './apresentacaoSvo';
-import { Select } from '../../shared/components/Select';
+import { consultarOcupacaoSvo, consultarOrdemSvo, consultarSolicitacaoSvo } from '../../shared/services/svo.service';
+import { dataCivilSvo, estadosOrdem, nomeStatusSvo } from './apresentacaoSvo';
+import { Consulta, DadosOrdem } from './ConsultaOrdemSvo';
+import { Painel } from './PreviewPainel';
+import './PreviewSvo.css';
 import "./PrepararDespachoModal.css";
 
 type PrepararDespachoModalProps = {
@@ -45,16 +48,22 @@ export function PrepararDespachoModal({
   const titulo = useRef<HTMLHeadingElement>(null);
   const carregarOrdem = useCallback((signal:AbortSignal)=>consultarOrdemSvo(ordemApiId,signal),[ordemApiId]);
   const ordem = useRemoteData<DetalheOrdemSvo | null>(carregarOrdem,null);
+  const solicitacaoId = !ordem.loading && !ordem.error ? ordem.data?.solicitacaoId : undefined;
+  const carregarAtendimento = useCallback((signal: AbortSignal) => (
+    solicitacaoId ? consultarSolicitacaoSvo(solicitacaoId, signal) : Promise.resolve(null)
+  ), [solicitacaoId]);
+  const atendimento = useRemoteData(carregarAtendimento, null);
   const carregarOcupacao = useCallback((signal:AbortSignal)=>veiculoId ? consultarOcupacaoSvo(veiculoId,signal) : Promise.resolve(null),[veiculoId]);
   const ocupacao = useRemoteData<OcupacaoSvo | null>(carregarOcupacao,null);
   const quantidade = ordem.data?.quantidadeCorpos;
   const ordemValida = !ordem.loading && !ordem.error && ordem.data?.status==='PENDENTE_ALOCACAO'
     && ordem.data.statusTriagem==='CONFIRMADA_SVO' && quantidade!=null && quantidade>=1 && quantidade<=4;
-  const selecionado = veiculos.find(v=>v.id===veiculoId);
+  const motorista = motoristas.find(m => m.id === motoristaId);
+  const selecionado = veiculos.find(v => v.id === veiculoId);
   const atual = !ocupacao.loading && !ocupacao.error && ocupacao.data?.id===veiculoId ? ocupacao.data : null;
   const idsValidos = [ordemApiId,motoristaId,veiculoId].every(id=>Number.isSafeInteger(Number(id))&&Number(id)>0);
   const podeConfirmar = !carregandoRecursos && !erroRecursos && ordemValida && idsValidos
-    && motoristas.some(m=>m.id===motoristaId) && selecionado?.disponivel
+    && motorista && selecionado?.disponivel
     && selecionado.ocupacao + (quantidade ?? 0) <= selecionado.capacidade
     && atual?.disponivel && atual.ocupacao + (quantidade ?? 0) <= atual.capacidade;
   useEffect(()=>{
@@ -67,6 +76,8 @@ export function PrepararDespachoModal({
       ativa.current=false;
       elemento?.close();
       requestAnimationFrame(()=>{
+        const foco = document.activeElement;
+        if (foco && foco !== document.body && foco !== elemento && !elemento?.contains(foco)) return;
         if(!focoPrincipal.current && anterior?.isConnected && !anterior.matches(':disabled')) anterior.focus();
         else document.querySelector<HTMLElement>('main')?.focus();
       });
@@ -131,10 +142,17 @@ export function PrepararDespachoModal({
       >
         <header className="svo-modal__cabecalho">
           <div>
-            <h2 id="svo-modal-titulo" ref={titulo} tabIndex={-1}>
-              Preparar despacho
-            </h2>
-            <p>Ordem de coleta #{ordemId}</p>
+            <div className="svo-modal__titulo">
+              <h2 id="svo-modal-titulo" ref={titulo} tabIndex={-1}>
+                Preparar despacho
+              </h2>
+              {!ordem.loading && !ordem.error && ordem.data?.status && (
+                <span className="svo-modal__estado" data-estado={ordem.data.status}>
+                  {nomeStatusSvo(ordem.data.status, estadosOrdem)}
+                </span>
+              )}
+            </div>
+            <p>Atribua um motorista e um veículo à ordem #{ordemId}.</p>
           </div>
 
           <button
@@ -144,114 +162,111 @@ export function PrepararDespachoModal({
             disabled={enviando}
             aria-label="Fechar"
           >
-            ×
+            <Icone nome="fechar" tamanho={20} />
           </button>
         </header>
 
         <div className="svo-modal__conteudo">
-          {ordem.loading && <p role="status">Consultando ordem…</p>}
-          {ordem.error && <p role="alert">{ordem.error}</p>}
-          {!ordem.loading && !ordem.error && ordem.data && <div>
-            <p>{ordem.data.codigo} · {ordem.data.solicitacaoCodigo}</p>
-            <p>Status: {nomeStatusSvo(ordem.data.status, estadosOrdem)}</p>
-            <p>{ordem.data.enderecoRemocao}</p>
-            <p>Quantidade de corpos: {quantidade ?? 'Não informada'}</p>
-            {!ordemValida && <p role="alert">Esta ordem não permite despacho. Consulte a situação e a quantidade registradas.</p>}
-          </div>}
-          {carregandoRecursos && <p role="status">Consultando recursos elegíveis…</p>}
-          {erroRecursos && <p role="alert">{erroRecursos}</p>}
-          {!carregandoRecursos && !erroRecursos && !veiculos.length && <p>Nenhuma S10 elegível retornada pelo servidor.</p>}
-          {!carregandoRecursos && !erroRecursos && !motoristas.length && <p>Nenhum motorista elegível retornado pelo servidor.</p>}
-          <div>
-            <label htmlFor="veiculo">Veículo</label>
+          <div className="svo-modal__etapas">
+            <Painel titulo="1. Resumo da ordem de coleta">
+              {ordem.loading && <p role="status">Consultando ordem…</p>}
+              {ordem.error && <p role="alert">{ordem.error}</p>}
+              {!ordem.loading && !ordem.error && ordem.data && <>
+                <div className="svo-modal__ordem-dados">
+                  <DadosOrdem campos={{
+                    Ordem: ordem.data.codigo,
+                    Protocolo: ordem.data.solicitacaoCodigo,
+                    'Quantidade de corpos': quantidade ?? null,
+                    Endereço: ordem.data.enderecoRemocao,
+                  }} />
+                </div>
+                <div className="svo-modal__atendimento">
+                  <Consulta remoto={atendimento}>
+                    {registro => registro.id === solicitacaoId && <DadosOrdem campos={{
+                      Solicitante: [registro.solicitanteNome, registro.solicitanteTelefone].filter(Boolean).join(' · '),
+                      Canal: registro.canalAtendimento === 'TELEFONE' ? 'Telefone' : registro.canalAtendimento,
+                      Recebimento: dataCivilSvo(registro.criadoEm),
+                      'Triagem registrada em': dataCivilSvo(registro.triadoEm),
+                      'Observações da triagem': registro.triagemObservacoes,
+                    }} />}
+                  </Consulta>
+                </div>
+                {!ordemValida && <p role="alert">Esta ordem não permite despacho. Consulte a situação e a quantidade registradas.</p>}
+              </>}
+            </Painel>
 
-            <Select
-              id="veiculo"
-              value={veiculoId}
-              onChange={(event) =>
-                setVeiculoId(event.target.value)
-              }
-              disabled={enviando || carregandoRecursos || !!erroRecursos || !ordemValida}
-            >
-              <option value="">
-                Selecione um veículo
-              </option>
+            <Painel titulo="2. Selecionar motorista">
+              {carregandoRecursos && <p role="status">Consultando recursos elegíveis…</p>}
+              {erroRecursos && <p role="alert">{erroRecursos}</p>}
+              {!carregandoRecursos && !erroRecursos && <>
+                {motoristas.length ? <fieldset className="svo-modal__opcoes" aria-label="Motorista" disabled={enviando || !ordemValida}>
+                  {motoristas.map(item => <label key={item.id}>
+                    <input type="radio" name="svo-motorista" value={item.id}
+                      checked={motoristaId === item.id} onChange={() => setMotoristaId(item.id)} />
+                    <span className="svo-modal__recurso">
+                      <Icone nome="motoristas" tamanho={16} />
+                      <span>{item.nome}</span>
+                    </span>
+                  </label>)}
+                </fieldset> : <p>Nenhum motorista elegível retornado pelo servidor.</p>}
+              </>}
+              <button className="svo-atalho" type="button" disabled={enviando || carregandoRecursos} onClick={atualizar}>
+                Atualizar disponibilidade
+              </button>
+            </Painel>
 
-              {veiculos.map((veiculo) => (
-                <option
-                  key={veiculo.id}
-                  value={veiculo.id}
-                  disabled={!veiculo.disponivel || veiculo.ocupacao >= veiculo.capacidade || !ordemValida || veiculo.ocupacao + (quantidade ?? 0) > veiculo.capacidade}
-                >
-                  {veiculo.modelo} - {veiculo.placa} · {veiculo.ocupacao}/{veiculo.capacidade}{!veiculo.disponivel ? ' · Indisponível' : ''}
-                </option>
-              ))}
-            </Select>
+            <Painel titulo="3. Selecionar veículo">
+              {!carregandoRecursos && !erroRecursos && <>
+                {veiculos.length ? <fieldset className="svo-modal__opcoes" aria-label="Veículo" disabled={enviando || !ordemValida}>
+                  {veiculos.map(veiculo => {
+                    const semVaga = veiculo.ocupacao + (quantidade ?? 0) > veiculo.capacidade;
+                    return <label key={veiculo.id}>
+                      <input type="radio" name="svo-veiculo" value={veiculo.id}
+                        checked={veiculoId === veiculo.id}
+                        disabled={!veiculo.disponivel || veiculo.ocupacao >= veiculo.capacidade || semVaga}
+                        onChange={() => setVeiculoId(veiculo.id)} />
+                      <span className="svo-modal__recurso">
+                        <Icone nome="veiculos" tamanho={18} />
+                        <span>{veiculo.modelo}<small>{veiculo.placa} · {veiculo.ocupacao}/{veiculo.capacidade}
+                          {!veiculo.disponivel ? ' · Indisponível' : semVaga ? ' · Sem capacidade para esta ordem' : ''}
+                        </small></span>
+                      </span>
+                    </label>;
+                  })}
+                </fieldset> : <p>Nenhuma S10 elegível retornada pelo servidor.</p>}
+              </>}
+              {veiculoId && ocupacao.loading && <p role="status">Consultando ocupação…</p>}
+              {veiculoId && ocupacao.error && <p role="alert">{ocupacao.error}</p>}
+              {atual && <div>
+                <p>Ocupação atual: {atual.ocupacao}/{atual.capacidade}</p>
+                {(!atual.disponivel || atual.ocupacao + (quantidade ?? 0) > atual.capacidade) &&
+                  <p role="alert">Veículo indisponível ou sem capacidade para esta ordem.</p>}
+              </div>}
+            </Painel>
           </div>
 
-          {veiculoId && ocupacao.loading && <p role="status">Consultando ocupação…</p>}
-          {veiculoId && ocupacao.error && <p role="alert">{ocupacao.error}</p>}
-          {atual && <div><p>Ocupação atual: {atual.ocupacao}/{atual.capacidade}</p>
-            {(!atual.disponivel || atual.ocupacao + (quantidade ?? 0) > atual.capacidade) && <p role="alert">Veículo indisponível ou sem capacidade para esta ordem.</p>}
-          </div>}
-
-          <div>
-            <label htmlFor="motorista">Motorista</label>
-
-            <Select
-              id="motorista"
-              value={motoristaId}
-              onChange={(event) =>
-                setMotoristaId(event.target.value)
-              }
-              disabled={enviando || carregandoRecursos || !!erroRecursos || !ordemValida}
-            >
-              <option value="">
-                Selecione um motorista
-              </option>
-
-              {motoristas.map((motorista) => (
-                <option
-                  key={motorista.id}
-                  value={motorista.id}
-                >
-                  {motorista.nome}
-                </option>
-              ))}
-            </Select>
+          <div className="svo-modal__resumo">
+            <Painel titulo="4. Confirmar despacho">
+              <DadosOrdem campos={{
+                Ordem: ordem.data?.codigo ?? '#' + ordemId,
+                Protocolo: ordem.data?.solicitacaoCodigo ?? null,
+                Endereço: ordem.data?.enderecoRemocao ?? null,
+                Motorista: motorista?.nome ?? 'Não selecionado',
+                Veículo: selecionado ? selecionado.modelo + ' · ' + selecionado.placa : 'Não selecionado',
+              }} />
+              {erro && <p className="svo-modal__erro" role="alert">{erro}</p>}
+              {enviando && <p role="status">Confirmando despacho...</p>}
+              <footer className="svo-modal__acoes">
+                <button type="button" className="svo-modal__confirmar" onClick={handleConfirmar} disabled={enviando || !podeConfirmar}>
+                  {enviando ? 'Confirmando...' : 'Confirmar despacho'}
+                </button>
+                <button type="button" className="svo-modal__cancelar" onClick={onFechar} disabled={enviando}>
+                  Cancelar
+                </button>
+              </footer>
+            </Painel>
           </div>
-          <p>O servidor revalida recursos e capacidade ao confirmar o despacho.</p>
-          <button type="button" disabled={enviando} onClick={atualizar}>Atualizar disponibilidade</button>
-
-          {erro && (
-            <p className="svo-modal__erro" role="alert">{erro}</p>
-          )}
         </div>
-
-        {enviando && <p role="status">Confirmando despacho...</p>}
-        <footer className="svo-modal__acoes">
-          <button
-            type="button"
-            className="svo-modal__cancelar"
-            onClick={onFechar}
-            disabled={enviando}
-          >
-            Cancelar
-          </button>
-
-          <button
-            type="button"
-            className="svo-modal__confirmar"
-            onClick={handleConfirmar}
-            disabled={
-              enviando || !podeConfirmar
-            }
-          >
-            {enviando
-              ? "Confirmando..."
-              : "Confirmar despacho"}
-          </button>
-        </footer>
       </div>
     </dialog>
   );

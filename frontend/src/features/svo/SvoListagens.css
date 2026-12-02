@@ -1,0 +1,242 @@
+.svo-listagem {
+  min-width: 0;
+}
+
+.svo-listagem__nova {
+  gap: 8px;
+  font-weight: 400;
+}
+
+.svo-listagem__nova svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  flex: none;
+}
+
+.svo-listagem .svo-painel__corpo {
+  gap: 0;
+  padding: 0;
+}
+
+/* O título da página e os filtros já identificam a consulta visualmente. */
+.svo-listagem .svo-painel > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.svo-listagem__filtros {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+}
+
+.svo-listagem .svo-filtros {
+  align-items: end;
+}
+
+.svo-listagem .svo-filtros label,
+.svo-listagem .svo-filtros label:first-child {
+  flex: 1 1 150px;
+  min-width: 0;
+  color: var(--svo-suave, #5b6472);
+  font-weight: 400;
+}
+
+.svo-listagem .svo-filtros :is(select, input) {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--svo-borda);
+  border-radius: 6px;
+  background-color: #fff;
+  color: var(--svo-texto);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: 0 1px 2px rgb(21 28 42 / 8%);
+}
+
+.svo-listagem .svo-acoes button,
+.svo-listagem .svo-tabela .svo-atalho {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-color: var(--svo-borda);
+  background: #f7f8fa;
+  color: var(--svo-texto);
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: 0 1px 2px rgb(21 28 42 / 8%);
+}
+
+.svo-listagem .svo-acoes button:disabled {
+  background: #f7f8fa;
+  color: var(--svo-suave, #5b6472);
+  box-shadow: none;
+}
+
+.svo-listagem .svo-filtros .svo-acoes {
+  align-self: end;
+  gap: 8px;
+}
+
+.svo-listagem__filtros-ordens {
+  padding: 16px;
+}
+
+.svo-listagem .svo-listagem__filtros-ordens label:first-child {
+  flex: 0 1 320px;
+}
+
+.svo-listagem__filtros-ordens .svo-acoes {
+  margin-left: auto;
+}
+
+.svo-listagem .svo-listagem__periodo {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--svo-suave, #5b6472);
+}
+
+.svo-listagem .svo-tabela {
+  border: 0;
+  border-radius: 0;
+}
+
+.svo-listagem .svo-tabela table {
+  min-width: 620px;
+  font-size: 14px;
+}
+
+.svo-listagem .svo-tabela th {
+  padding: 11px 24px;
+  border-block: 1px solid var(--svo-borda);
+  color: var(--svo-suave, #5b6472);
+  background: #f8f9fb;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.svo-listagem .svo-tabela td {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--svo-borda);
+  vertical-align: middle;
+}
+
+.svo-listagem--solicitacoes .svo-tabela td {
+  height: 80px;
+}
+
+.svo-listagem--ordens .svo-tabela td {
+  height: 68px;
+}
+
+.svo-listagem .svo-listagem__data {
+  color: var(--svo-suave, #5b6472);
+}
+
+.svo-listagem--solicitacoes .svo-tabela :is(th, td):last-child {
+  text-align: right;
+}
+
+.svo-listagem .svo-tabela tbody td:first-child .svo-tabela__protocolo {
+  color: var(--svo-texto);
+}
+
+.svo-listagem .svo-tabela__protocolo {
+  color: var(--svo-primario, #2d61c7);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.svo-listagem--ordens .svo-tabela td:nth-child(2) .svo-tabela__protocolo {
+  font-weight: 400;
+}
+
+.svo-listagem .svo-tabela__protocolo:hover {
+  text-decoration: underline;
+}
+
+.svo-listagem__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #edf1f6;
+  color: #46586d;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.svo-listagem__status::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.svo-listagem__status:is([data-status="AGUARDANDO_TRIAGEM"], [data-status="PENDENTE_ALOCACAO"]) {
+  background: #fff2d7;
+  color: #79541a;
+}
+
+.svo-listagem__status:is([data-status="CONFIRMADA_SVO"], [data-status="CONCLUIDA"]) {
+  background: #e3f2ea;
+  color: #225b3e;
+}
+
+.svo-listagem__status:is([data-status="EM_DESLOCAMENTO"], [data-status="EM_TRANSPORTE"]) {
+  background: #eaf2ff;
+  color: #194e89;
+}
+
+.svo-listagem .svo-painel__corpo > :is(p[role], .svo-acoes) {
+  margin: 0;
+  padding: 16px;
+}
+
+@media (max-width: 1100px) {
+  .svo-listagem__filtros {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .svo-listagem__filtros form {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .svo-listagem .svo-acoes button {
+    flex: 1 1 auto;
+  }
+
+  .svo-listagem .svo-listagem__filtros-ordens label:first-child {
+    flex-basis: 100%;
+  }
+
+  .svo-listagem__filtros-ordens .svo-acoes {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .svo-listagem .svo-tabela :is(th, td) {
+    padding-inline: 16px;
+  }
+}

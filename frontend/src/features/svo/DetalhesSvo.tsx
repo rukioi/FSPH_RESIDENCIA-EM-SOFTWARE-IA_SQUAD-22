@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from '../../app/routes/router';
 import { ROTAS, rotaOrdemSvo, rotaSolicitacaoSvo, rotaTriagemSvo } from '../../app/routes/rotas';
 import { useRemoteData } from '../../shared/api/useRemoteData';
+import { Icone } from '../../shared/components/Icone';
 import { ApiError } from '../../shared/api/errors';
 import { historicoSvo } from '../../shared/services/svo-ordens.service';
 import {
@@ -12,7 +13,9 @@ import {
 } from '../../shared/services/svo.service';
 import { ComandoColeta, Consulta, DadosOrdem } from './ConsultaOrdemSvo';
 import { PrepararDespachoModal } from './PrepararDespachoModal';
-import { Pagina, Painel } from './PreviewPainel';
+import { Painel } from './PreviewPainel';
+import './PreviewSvo.css';
+import './DetalhesSvo.css';
 import { dataCivilSvo, nomeStatusSvo, estadosOrdem, estadosTriagem } from './apresentacaoSvo';
 
 function Historico({ id, tipo }: { id: string; tipo: 'ordem' | 'solicitacao' }) {
@@ -22,43 +25,44 @@ function Historico({ id, tipo }: { id: string; tipo: 'ordem' | 'solicitacao' }) 
     [tipo, id, pagina],
   );
   const remoto = useRemoteData(load, null);
+  const meta = remoto.data?.meta;
+  const totalPaginas = meta ? Math.ceil(meta.total / meta.limit) : 1;
+  const podePaginar = !remoto.loading && !remoto.error && meta?.page === pagina;
+  function mudarPagina(destino: number) {
+    if (podePaginar && destino >= 1 && destino <= totalPaginas) setPagina(destino);
+  }
+
   return (
     <Painel titulo="Histórico">
       <Consulta remoto={remoto}>
-        {({ data, meta }) => (
-          <>
-            {data.length ? (
-              <ol className="svo-historico">
-                {data.map((evento) => (
-                  <li key={evento.id}>
-                    <strong>{evento.descricao}</strong>
-                    <p>
-                      <time dateTime={evento.dataHora ?? undefined}>{dataCivilSvo(evento.dataHora)}</time> ·{' '}
-                      {evento.usuarioNome ??
-                        (evento.usuarioId ? '#' + evento.usuarioId : 'Responsável não informado')}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p>Nenhum evento registrado.</p>
-            )}
-            {meta.total > meta.limit && (
-              <div className="svo-acoes">
-                <button disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>
-                  Página anterior
-                </button>
-                <span>
-                  Página {pagina} de {Math.ceil(meta.total / meta.limit)}
-                </span>
-                <button disabled={pagina * meta.limit >= meta.total} onClick={() => setPagina(pagina + 1)}>
-                  Próxima página
-                </button>
-              </div>
-            )}
-          </>
+        {({ data }) => data.length ? (
+          <ol className="svo-historico">
+            {data.map((evento) => (
+              <li key={evento.id}>
+                <strong>{evento.descricao}</strong>
+                <p>
+                  <time dateTime={evento.dataHora ?? undefined}>{dataCivilSvo(evento.dataHora)}</time> ·{' '}
+                  {evento.usuarioNome ??
+                    (evento.usuarioId ? '#' + evento.usuarioId : 'Responsável não informado')}
+                </p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>Nenhum evento registrado.</p>
         )}
       </Consulta>
+      {meta && totalPaginas > 1 && (
+        <nav aria-label="Paginação do histórico" className="svo-acoes svo-historico__paginacao">
+          <button type="button" aria-disabled={!podePaginar || pagina === 1} onClick={() => mudarPagina(pagina - 1)}>
+            Página anterior
+          </button>
+          <span aria-live="polite">Página {meta.page} de {totalPaginas}</span>
+          <button type="button" aria-disabled={!podePaginar || pagina >= totalPaginas} onClick={() => mudarPagina(pagina + 1)}>
+            Próxima página
+          </button>
+        </nav>
+      )}
     </Painel>
   );
 }
@@ -67,54 +71,76 @@ function Historico({ id, tipo }: { id: string; tipo: 'ordem' | 'solicitacao' }) 
 export function DetalheSolicitacao({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => consultarSolicitacaoSvo(id, signal), [id]);
   const remoto = useRemoteData(load, null);
+  const solicitacao = !remoto.loading && !remoto.error ? remoto.data : null;
   return (
-    <Pagina
-      titulo="Detalhe da solicitação"
-      acao={
-        <Link className="svo-atalho" para={ROTAS.svoSolicitacoes}>
-          Voltar às solicitações
-        </Link>
-      }
-    >
+    <div className="svo-pagina svo-detalhe-pagina">
+      <header className="svo-titulo">
+        <div>
+          <div className="svo-detalhe__titulo">
+            <h1>{solicitacao?.codigo ?? 'Detalhe da solicitação'}</h1>
+            {solicitacao && <span className="svo-detalhe__status" data-estado={solicitacao.statusTriagem}>
+              {nomeStatusSvo(solicitacao.statusTriagem, estadosTriagem)}
+            </span>}
+          </div>
+          {solicitacao && <p>Detalhes da solicitação</p>}
+        </div>
+        <div className="svo-acoes">
+          <Link className="svo-atalho" para={ROTAS.svoSolicitacoes}>
+            <span className="svo-detalhe__voltar"><Icone nome="seta" tamanho={16} /></span>
+            Voltar às solicitações
+          </Link>
+          {solicitacao?.ordemColeta && solicitacao.statusTriagem === 'CONFIRMADA_SVO' && (
+            <Link className="svo-atalho" para={rotaOrdemSvo(solicitacao.ordemColeta.id)}>
+              Abrir ordem {solicitacao.ordemColeta.codigo}
+            </Link>
+          )}
+        </div>
+      </header>
       <Consulta remoto={remoto}>
         {(s) => (
-          <>
-            <Painel titulo={s.codigo}>
-              <DadosOrdem
-                campos={{
-                  Status: nomeStatusSvo(s.statusTriagem, estadosTriagem),
-                  Recebimento: dataCivilSvo(s.criadoEm),
+          <div className="svo-detalhe">
+            <div className="svo-detalhe__paineis svo-detalhe__paineis--solicitacao">
+              <Painel titulo="Dados do atendimento">
+                <DadosOrdem
+                  campos={{
+                    Canal: s.canalAtendimento,
+                    Recebimento: dataCivilSvo(s.criadoEm),
+                    Contato: [s.solicitanteNome, s.solicitanteTelefone].filter(Boolean).join(' · '),
+                  }}
+                />
+              </Painel>
+              <Painel titulo="Local da ocorrência">
+                <DadosOrdem campos={{
                   'Local do falecimento': s.localFalecimento,
                   'Endereço de remoção': s.enderecoRemocao,
                   Referência: s.pontoReferencia,
-                  Solicitante: s.solicitanteNome,
+                }} />
+              </Painel>
+              <Painel titulo="Informações registradas">
+                <DadosOrdem campos={{
+                  'Informações da ligação': s.observacoesMedicas,
                   'Observações da triagem': s.triagemObservacoes,
                   'Data da decisão': dataCivilSvo(s.triadoEm),
-                }}
-              />
-              <div className="svo-acoes">
-                <Link className="svo-atalho" para={rotaTriagemSvo(id)}>
-                  {s.statusTriagem === 'AGUARDANDO_TRIAGEM' ? 'Realizar triagem' : 'Consultar triagem'}
-                </Link>
-                {s.ordemColeta && s.statusTriagem === 'CONFIRMADA_SVO' && (
-                  <Link className="svo-atalho" para={rotaOrdemSvo(s.ordemColeta.id)}>
-                    Abrir ordem {s.ordemColeta.codigo}
+                }} />
+                <div className="svo-acoes">
+                  <Link className="svo-atalho" para={rotaTriagemSvo(id)}>
+                    {s.statusTriagem === 'AGUARDANDO_TRIAGEM' ? 'Realizar triagem' : 'Consultar triagem'}
                   </Link>
+                </div>
+                {!s.ordemColeta && (
+                  <p>
+                    {s.statusTriagem === 'ENCAMINHADA_IML'
+                      ? 'Encaminhada ao IML, sem ordem de coleta SVO.'
+                      : 'Sem ordem vinculada.'}
+                  </p>
                 )}
-              </div>
-              {!s.ordemColeta && (
-                <p>
-                  {s.statusTriagem === 'ENCAMINHADA_IML'
-                    ? 'Encaminhada ao IML, sem ordem de coleta SVO.'
-                    : 'Sem ordem vinculada.'}
-                </p>
-              )}
-            </Painel>
-            <Historico tipo="solicitacao" id={id} />
-          </>
+              </Painel>
+            </div>
+            <Historico key={id} tipo="solicitacao" id={id} />
+          </div>
         )}
       </Consulta>
-    </Pagina>
+    </div>
   );
 }
 
@@ -169,6 +195,9 @@ function DespachoDoDetalhe({
 export function DetalheOrdem({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => consultarOrdemSvo(id, signal), [id]);
   const remoto = useRemoteData(load, null);
+  const ordem = !remoto.loading && !remoto.error ? remoto.data : null;
+  const podePreparar = ordem?.status === 'PENDENTE_ALOCACAO' && ordem.statusTriagem === 'CONFIRMADA_SVO'
+    && ordem.quantidadeCorpos !== null && ordem.quantidadeCorpos >= 1 && ordem.quantidadeCorpos <= 4;
   const [despacho, setDespacho] = useState(false);
   const [aviso, setAviso] = useState({ mensagem: '', erro: false });
   function atualizar(mensagem: string, erro: boolean) {
@@ -177,50 +206,75 @@ export function DetalheOrdem({ id }: { id: string }) {
     remoto.retry();
   }
   return (
-    <Pagina
-      titulo="Detalhe da ordem"
-      acao={
-        <Link className="svo-atalho" para={ROTAS.svoOrdens}>
-          Voltar às ordens
-        </Link>
-      }
-    >
+    <div className="svo-pagina svo-detalhe-pagina">
+      <header className="svo-titulo">
+        <div>
+          <div className="svo-detalhe__titulo">
+            <h1>{ordem ? 'Ordem de coleta ' + ordem.codigo : 'Detalhe da ordem'}</h1>
+            {ordem && <span className="svo-detalhe__status" data-estado={ordem.status}>
+              {nomeStatusSvo(ordem.status, estadosOrdem)}
+            </span>}
+          </div>
+          {ordem && <p>Dados da ordem e histórico registrado.</p>}
+        </div>
+        <div className="svo-acoes">
+          <Link className="svo-atalho" para={ROTAS.svoOrdens}>
+            <span className="svo-detalhe__voltar"><Icone nome="seta" tamanho={16} /></span>
+            Voltar às ordens
+          </Link>
+          {podePreparar && (
+            <button type="button" className="svo-detalhe__preparar" onClick={() => setDespacho(true)}>
+              Preparar despacho
+            </button>
+          )}
+        </div>
+      </header>
       {aviso.mensagem && <p role={aviso.erro ? 'alert' : 'status'}>{aviso.mensagem}</p>}
+      {ordem && (
+        <div className="svo-detalhe__vinculo">
+          <span className="svo-detalhe__protocolo">
+            <Icone nome="solicitacoes" tamanho={16} />
+            <span>Solicitação vinculada: <strong>{ordem.solicitacaoCodigo}</strong></span>
+          </span>
+          <Link className="svo-atalho" para={rotaSolicitacaoSvo(ordem.solicitacaoId)}
+            ariaLabel={'Abrir solicitação ' + ordem.solicitacaoCodigo}>
+            Abrir solicitação
+          </Link>
+        </div>
+      )}
       <Consulta remoto={remoto}>
         {(o) => (
-          <>
-            <Painel titulo={o.codigo}>
-              <DadosOrdem
-                campos={{
-                  Status: nomeStatusSvo(o.status, estadosOrdem),
-                  'Endereço de remoção': o.enderecoRemocao,
-                  'Quantidade de corpos': o.quantidadeCorpos,
+          <div className="svo-detalhe">
+            <div className="svo-detalhe__paineis">
+              <Painel titulo="Dados da ordem">
+                <DadosOrdem
+                  campos={{
+                    'Endereço de remoção': o.enderecoRemocao,
+                    'Quantidade de corpos': o.quantidadeCorpos,
+                    Início: dataCivilSvo(o.dataInicio),
+                    Término: dataCivilSvo(o.dataFim),
+                    'Km inicial': o.kmInicial,
+                    'Km final': o.kmFinal,
+                  }}
+                />
+              </Painel>
+              <Painel titulo="Informações do atendimento">
+                <DadosOrdem campos={{ Triagem: nomeStatusSvo(o.statusTriagem, estadosTriagem) }} />
+              </Painel>
+              <Painel titulo="Despacho">
+                <DadosOrdem campos={{
                   Motorista: o.motoristaId && '#' + o.motoristaId,
                   Veículo: o.veiculoId && '#' + o.veiculoId,
-                  Início: dataCivilSvo(o.dataInicio),
-                  Término: dataCivilSvo(o.dataFim),
-                  'Km inicial': o.kmInicial,
-                  'Km final': o.kmFinal,
-                }}
-              />
-              <Link className="svo-atalho" para={rotaSolicitacaoSvo(o.solicitacaoId)}>
-                Solicitação {o.solicitacaoCodigo} e histórico completo
-              </Link>
-              <div className="svo-acoes">
-                {o.status === 'PENDENTE_ALOCACAO' &&
-                  o.statusTriagem === 'CONFIRMADA_SVO' &&
-                  o.quantidadeCorpos !== null &&
-                  o.quantidadeCorpos >= 1 &&
-                  o.quantidadeCorpos <= 4 && (
-                    <button onClick={() => setDespacho(true)}>Preparar despacho</button>
+                }} />
+                <div className="svo-acoes">
+                  {o.status && ['PENDENTE_ALOCACAO', 'EM_DESLOCAMENTO', 'EM_TRANSPORTE'].includes(o.status) && (
+                    <ComandoColeta id={id} tipo="cancelar" aoTerminar={atualizar} />
                   )}
-                {o.status && ['PENDENTE_ALOCACAO', 'EM_DESLOCAMENTO', 'EM_TRANSPORTE'].includes(o.status) && (
-                  <ComandoColeta id={id} tipo="cancelar" aoTerminar={atualizar} />
-                )}
-              </div>
-            </Painel>
-            <Historico tipo="ordem" id={id} />
-          </>
+                </div>
+              </Painel>
+            </div>
+            <Historico key={id} tipo="ordem" id={id} />
+          </div>
         )}
       </Consulta>
       {despacho && remoto.data && (
@@ -232,6 +286,6 @@ export function DetalheOrdem({ id }: { id: string }) {
           reconsultarOrdem={remoto.retry}
         />
       )}
-    </Pagina>
+    </div>
   );
 }
