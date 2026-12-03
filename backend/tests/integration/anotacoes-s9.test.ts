@@ -1,4 +1,5 @@
-import { afterAll,afterEach,beforeAll,expect,test } from 'vitest';
+import { afterAll,afterEach,beforeAll,expect,test,vi } from 'vitest';
+import * as anotacoes from '../../src/modules/anotacoes/anotacoes.service.js';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
 import { anotacoesSchemas } from '../../src/modules/anotacoes/anotacoes.schemas.js';
@@ -18,7 +19,9 @@ test.each([
 ])('nota %s persiste com ator/instante reais sem alterar estado',async(tipoRegistro,ator)=>{
   const antes=await fixture.sql`SELECT status FROM ordem_coleta WHERE id=92194`;
   const response=await post({...entrada,tipoRegistro},ator);expect(response.status).toBe(201);
-  const {data}=anotacoesSchemas.RespostaAnotacao.parse(await response.json());
+  const corpo=await response.json();
+  expect(anotacoesSchemas.RespostaAnotacao.parse(corpo)).toEqual(corpo);
+  const {data}=anotacoesSchemas.RespostaAnotacao.parse(corpo);
   const rows = await fixture.sql`SELECT texto,autor_id,criado_em FROM anotacao WHERE id=${data.id}`;
   expect(rows).toEqual([{texto:entrada.texto,autor_id:data.autorId,criado_em:new Date(data.criadoEm)}]);
   for(let reload=0;reload<2;reload++)expect(anotacoesSchemas.ListaAnotacoes.parse(await(await get(tipoRegistro,'92194',ator)).json()).data).toEqual([data]);
@@ -77,4 +80,28 @@ test('falha transacional não confirma nota; retry posterior confirma uma nota r
   });
   expect((await post(entrada)).status).toBe(201);
   expect((await(await get()).json()).meta.total).toBe(1);
+});
+
+test('anotações mantêm DTO mínimo e distinguem falha de consulta, método, mídia e limite de corpo',async()=>{
+  expect((await post(entrada)).status).toBe(201);
+  const antes=await fixture.sql`SELECT id::text,autor_id::text FROM anotacao WHERE veiculo_id=92194 ORDER BY id`;
+  const lida=await get();
+  expect(lida.status).toBe(200);
+  const corpo=await lida.json();
+  expect(anotacoesSchemas.ListaAnotacoes.parse(corpo)).toEqual(corpo);
+  expect(corpo.data.map((row:{id:string})=>row.id)).toEqual(antes.map(row=>row.id));
+  const url=base+'/api/anotacoes';
+  const metodo=await fetch(url,{method:'DELETE',headers:headers('ADM')});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual(['GET','POST']);
+  const midia=await fetch(url,{method:'POST',headers:{...headers('ADM'),'Content-Type':'text/plain'},body:'Fixture'});
+  expect(midia.status).toBe(415);
+  expect((await post({...entrada,texto:'x'.repeat(66*1024)})).status).toBe(413);
+  const falha=vi.spyOn(anotacoes,'listarAnotacoes').mockRejectedValueOnce(new Error('dados da fixture'));
+  try{
+    const erro=await get();
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('dados da fixture');
+  }finally{falha.mockRestore();}
+  expect(await fixture.sql`SELECT id::text,autor_id::text FROM anotacao WHERE veiculo_id=92194 ORDER BY id`).toEqual(antes);
 });

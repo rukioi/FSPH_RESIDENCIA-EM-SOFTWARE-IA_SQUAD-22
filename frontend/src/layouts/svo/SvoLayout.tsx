@@ -88,6 +88,20 @@ function LinkNotificacoes({ ativo }: { ativo: boolean }) {
   )
 }
 
+function LinkNotificacoes({ ativo }: { ativo: boolean }) {
+  const { data, error } = useNotificacoes()
+  const total = data.meta.naoLidas
+  return (
+    <Link para={ROTAS.notificacoes} ariaCurrent={ativo}
+      className={ativo ? 'svo-menu__item svo-menu__item--ativo' : 'svo-menu__item'}
+      title="Notificações" ariaLabel="Notificações">
+      <Icone nome="notificacoes" />
+      <span className="menu__rotulo">Notificações</span>
+      {!error && total > 0 && <span className="svo-menu__contador" aria-hidden="true">{total > 99 ? '99+' : total}</span>}
+    </Link>
+  )
+}
+
 const itensMenu = [
   {
     nome: 'Dashboard SVO',

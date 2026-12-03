@@ -1,5 +1,6 @@
+import * as controller from '../../src/modules/viagens/viagens.controller.js';
 import {pngViagem} from '../viagens-imagens.js';
-import {afterAll,beforeAll,expect,test} from 'vitest';
+import {afterAll,beforeAll,expect,test,vi} from 'vitest';
 import type {AddressInfo} from 'node:net';
 import {verifiedSql} from '../../src/database/scripts/verify-test-db.js';
 import {criarJwt} from '../../src/security/jwt.js';
@@ -158,4 +159,34 @@ test('falha de auditoria reverte correção, odômetro e preserva versões e fot
     const [n]=await sql`SELECT count(*)::int AS total FROM public.viagem_correcao WHERE viagem_id=8920301`;expect(n.total).toBe(versoesAntes.total);
     const [e]=await sql`SELECT dados FROM public.viagem_evidencia WHERE id=8920401`;expect(e.dados).toEqual(foto);
   }finally{if(trigger)await admin.unsafe('DROP TRIGGER test_s8_c_8920201 ON public.log_atividade');if(funcao)await admin.unsafe('DROP FUNCTION public.test_s8_c_8920201()');}
+});
+
+
+test('consulta das correções completa os erros publicados sem consultar recurso alheio',async()=>{
+  const path='/api/viagens/8920301/correcoes';
+  expect((await fetch(base+path)).status).toBe(401);
+  expect((await get(path+'?limit=0',gestor)).status).toBe(400);
+  expect((await get('/api/viagens/999999999/correcoes',gestor)).status).toBe(404);
+  const metodo=await fetch(base+path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('GET');
+  const falha=vi.spyOn(controller,'correcoesPedido').mockRejectedValueOnce(new Error('fixture privada'));
+  try {
+    const r=await get(path,gestor);
+    expect(r.status).toBe(500);
+    expect(await r.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+test('correção de quilometragem confirma Allow e os limites do corpo HTTP',async()=>{
+  const path=base+'/api/viagens/8920301/corrigir-quilometragem';
+  const metodo=await fetch(path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('PATCH');
+  for(const [tipo,body,status] of [
+    ['text/plain','fixture',415],['application/json',JSON.stringify({justificativa:'x'.repeat(66*1024)}),413],
+  ] as const){
+    const r=await fetch(path,{method:'PATCH',body,headers:{Authorization:'Bearer '+gestor,'Content-Type':tipo}});
+    expect(r.status).toBe(status);
+  }
 });

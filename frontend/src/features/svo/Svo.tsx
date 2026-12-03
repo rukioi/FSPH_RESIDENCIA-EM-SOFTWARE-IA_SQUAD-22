@@ -1,5 +1,3 @@
-
-
 import { DashboardSvo } from './DashboardSvo';
 import { consultarFilasSvo, consultarOrdensSvo } from '../../shared/services/svo.service';
 import { useRemoteData } from '../../shared/api/useRemoteData';
@@ -10,6 +8,7 @@ const carregarRecentes = (signal: AbortSignal) => consultarOrdensSvo({ page: 1 }
 export function Svo() {
   const filas = useRemoteData(consultarFilasSvo, null);
   const recentes = useRemoteData(carregarRecentes, null);
+  const recursos = useRemoteData(consultarRecursosDisponiveisSvo, null);
 
   return (
     <DashboardSvo

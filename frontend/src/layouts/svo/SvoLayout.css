@@ -80,6 +80,14 @@
   height: 36px;
 }
 
+.svo-menu__marca .marca-institucional {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--svo-primario);
+}
+
 .svo-menu__marca strong,
 .svo-menu__marca small {
   display: block;
@@ -295,6 +303,9 @@
   font-weight: 500;
 }
 
+.svo-cabecalho__direita strong { font-size: 14px; font-weight: 600; }
+.svo-cabecalho__direita .svo-avatar { width: 32px; height: 32px; }
+
 .svo-cabecalho__direita small {
   color: var(--svo-suave);
   font-size: 12px;
@@ -319,6 +330,8 @@
   background: transparent;
   cursor: pointer;
 }
+
+.svo-shell .svo-toggle-desktop:hover { background: var(--svo-fundo); }
 
 .svo-botao-icone {
   display: none;
