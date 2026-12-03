@@ -93,10 +93,15 @@ function fingerprints(db: string, legacyProjection = false) {
     WHERE schemaname IN ('public', 'fsph_test_harness')
     ORDER BY schemaname, tablename
   `).split(/\r?\n/);
+  const newColumns: Record<string, string[]> = {
+    'public.abastecimento': ['criado_por_id'],
+    'public.motorista': ['grupo_operacional'],
+    'public.veiculo': ['ativo', 'capacidade_tanque'],
+  };
   return Object.fromEntries(tables.map(table => {
     assert.match(table, /^(public|fsph_test_harness)\.[a-z_][a-z0-9_]*$/);
-    const projection = legacyProjection && table === 'public.abastecimento'
-      ? "to_jsonb(row_data) - 'criado_por_id'" : 'to_jsonb(row_data)';
+    const columns = legacyProjection ? newColumns[table] ?? [] : [];
+    const projection = columns.reduce((expression, column) => expression + " - '" + column + "'", 'to_jsonb(row_data)');
     const result = query(db, `
       SELECT count(*) || '|' || encode(sha256(convert_to(
         coalesce(string_agg(digest, '' ORDER BY digest), ''), 'UTF8')), 'hex')
@@ -365,6 +370,10 @@ function rehearseUpgrade() {
     assert.equal(query(legacy, `
       SELECT count(*) FROM public.abastecimento WHERE criado_por_id IS NOT NULL
     `), '0', 'Autoria indevidamente preenchida no legado.');
+    assert.equal(query(legacy, 'SELECT count(*) FROM public.motorista WHERE grupo_operacional IS NOT NULL'),
+      '0', 'Grupo operacional indevidamente preenchido no legado.');
+    assert.equal(query(legacy, 'SELECT count(*) FROM public.veiculo WHERE ativo IS NOT NULL OR capacidade_tanque IS NOT NULL'),
+      '0', 'Campos novos de veículo indevidamente preenchidos no legado.');
     for (const table of ['anexo', 'documento_historico', 'anotacao']) {
       assert.match(after['public.' + table] ?? '', /^0\|/, 'A migration não deve copiar dados para ' + table);
     }
