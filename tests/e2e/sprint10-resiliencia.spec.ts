@@ -22,13 +22,16 @@ for (const status of [500, 503, 504]) {
     expect(chamadas).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath(`erro-controlado-${status}.png`) });
     falhar = false;
-    const resposta = page.waitForResponse(r => new URL(r.url()).pathname === '/api/dashboard/gestor' && r.status() === 200);
+    const aguardarDashboard = () => page.waitForResponse(r =>
+      r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/dashboard/gestor' && r.status() === 200);
+    const resposta = aguardarDashboard();
     await alerta.getByRole('button', { name: 'Recarregar' }).click();
     const body = await (await resposta).json();
     const kpi = page.getByRole('region', { name: 'Indicadores', exact: true }).locator('article').filter({ hasText: 'Chamados pendentes' });
     await expect(kpi.locator('strong')).toHaveText(String(body.data.indicadores.pendentes));
     await expect(alerta).toHaveCount(0);
-    await page.reload();
-    await expect(kpi.locator('strong')).toHaveText(String(body.data.indicadores.pendentes));
+    const [respostaF5] = await Promise.all([aguardarDashboard(), page.reload()]);
+    const dadosF5 = await respostaF5.json();
+    await expect(kpi.locator('strong')).toHaveText(String(dadosF5.data.indicadores.pendentes));
   });
 }
