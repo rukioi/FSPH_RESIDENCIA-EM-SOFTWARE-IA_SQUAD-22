@@ -87,8 +87,10 @@ O projeto mantém a base na raiz e o diretório do pacote Netlify em `frontend`.
 O [netlify.toml](./netlify.toml) publica `frontend/dist` e reescreve somente caminhos
 de telas. O [Netlify Server](./frontend/netlify/server/index.ts) usa Node 24 e
 atende `/api` e `/api/*` pelo mesmo backend do desenvolvimento, sem o proxy do
-Vite e sem carregar arquivos de ambiente. A inicialização agendada de lembretes
-do servidor local não é executada nessa entrada.
+Vite e sem carregar arquivos de ambiente. As Scheduled Functions do Netlify
+ficam em `frontend/netlify/functions`: lembretes de viagem executam a cada minuto;
+alertas de manutenção, diariamente às 12h UTC (9h em America/Maceio). O horário
+do processamento civil continua sendo calculado pelo backend em America/Maceio.
 
 `DATABASE_URL` e `JWT_SECRET` devem estar disponíveis no escopo Functions do
 contexto publicado. O login usa a base PostgreSQL existente; o deploy não cria
@@ -96,6 +98,19 @@ contas nem aplica migrations. Para verificar o roteamento sem credenciais,
 `POST /api/auth/login` com `{}` deve retornar `400 ENTRADA_INVALIDA` em JSON e
 `GET /api/auth/sessao` sem token deve retornar `401 NAO_AUTENTICADO` em JSON.
 Essas sondas não comprovam a conexão ao banco.
+
+As Scheduled Functions só rodam automaticamente em deploy publicado; execução
+manual pelo painel Netlify não comprova o cron. Configure `DATABASE_URL` no
+escopo Functions e `MANUTENCAO_ALERTAS_ATIVOS=true` somente depois de validar
+migration e autorização operacional. Sem essa flag, a função registra
+`disabled` sem acessar o banco. `LEMBRETE_ANTECEDENCIA_MINUTOS` continua com
+padrão provisório de 30 minutos, pendente de homologação; se
+`LEMBRETE_INTERVALO_SEGUNDOS` for definido para o Netlify, deve ser `60` para
+corresponder ao schedule. O gatilho agendado não possui URL pública nem precisa
+de `CRON_SECRET`; a invocação manual é restrita pelo acesso ao painel Netlify.
+O log do servidor registra somente o tipo de job, horários UTC/Maceió, resultado
+e contadores agregados. A plataforma limita cada Scheduled Function a 30
+segundos; a emissão de manutenção usa orçamento de processamento de 15 segundos.
 
 ## Preview na Vercel
 
