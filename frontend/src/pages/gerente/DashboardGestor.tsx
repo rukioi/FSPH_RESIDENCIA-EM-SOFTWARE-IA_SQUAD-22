@@ -1,12 +1,13 @@
 import { DatePicker } from '../../shared/components/DatePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRemoteData } from '../../shared/api/useRemoteData';
-import { buscarDashboard, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
+import { buscarDashboardConsolidado, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
 import { ROTAS, rotaSolicitacao } from '../../app/routes/rotas';
 import { Link } from '../../app/routes/router';
 import '../../features/dashboard/KpiCards.css';
 import '../../features/dashboard/Widgets.css';
 import './DashboardGestor.css';
+import { CartaoMotoristasCandidatos } from '../../features/dashboard/CartaoMotoristasCandidatos';
 import { DistribuicaoGestor } from '../../features/dashboard/DistribuicaoGestor';
 import { notifyDataChanged, onDataChanged } from '../../shared/api/dataChanges';
 
@@ -23,10 +24,11 @@ export function Dashboard() {
   const [inicio, setInicio] = useState('');
   const [fim, setFim] = useState('');
   const [intervalo, setIntervalo] = useState({ inicio: '', fim: '' });
-  const load = useCallback((signal: AbortSignal) => buscarDashboard(periodo, intervalo.inicio, intervalo.fim, signal), [periodo, intervalo]);
+  const load = useCallback((signal: AbortSignal) => buscarDashboardConsolidado(periodo, intervalo.inicio, intervalo.fim, signal), [periodo, intervalo]);
   const resumo = useRemoteData(load, null);
   const pendencias = useRemoteData(buscarPendenciasDashboard, null);
-  const dados = resumo.data;
+  const consolidado = resumo.data?.visao === 'GESTAO' ? resumo.data : null;
+  const dados = consolidado?.gestao ?? null;
   const ultimaAtualizacao = useRef(0);
   useEffect(() => {
     const atualizar = () => {
@@ -52,8 +54,13 @@ export function Dashboard() {
 
     {resumo.loading && !dados && <p className="gestor-carregando" role="status">Carregando indicadores…</p>}
     {resumo.error && <div className="gestor-aviso" role="alert"><span>{dados ? 'Não foi possível atualizar o painel. Os dados anteriores foram mantidos.' : 'Não foi possível carregar o painel agora.'}</span><button type="button" onClick={resumo.retry}>Recarregar</button></div>}
-    {dados && <div className={resumo.loading ? "gestor-resultados gestor-resultados--carregando" : "gestor-resultados"} aria-busy={resumo.loading}>
-      <section className="cards-kpis" aria-label="Indicadores"><article className="card-kpi"><span>Chamados pendentes</span><strong>{dados.indicadores.pendentes}</strong><small>Fila atual de análise</small><a href="#gestor-fila">Analisar chamados →</a></article><article className="card-kpi"><span>{periodo === 'hoje' ? 'Viagens programadas hoje' : 'Viagens programadas'}</span><strong>{dados.solicitacoesPorStatus.filter(item => item.status === 'AGENDADA' || item.status === 'PRONTA_PARA_INICIAR').reduce((total, item) => total + item.total, 0)}</strong><small>Agendadas ou prontas para iniciar no período</small><a href="#gestor-viagens">Ver programação →</a></article><article className="card-kpi"><span>Veículos disponíveis</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Livres no período · frota administrativa</small><Link para={ROTAS.veiculosGestor}>Consultar frota →</Link></article><article className="card-kpi"><span>Motoristas disponíveis</span><strong>{dados.motoristasDisponiveis ?? '—'}</strong><small>{dados.motoristasDisponiveisMotivo ?? 'Nenhum motorista cadastrado'}</small><Link para={ROTAS.motoristasGestor}>Consultar motoristas →</Link></article></section>
+    {dados && consolidado && <div className={resumo.loading ? "gestor-resultados gestor-resultados--carregando" : "gestor-resultados"} aria-busy={resumo.loading}>
+      <section className="cards-kpis" aria-label="Indicadores">
+        <article className="card-kpi"><span>Chamados pendentes</span><strong>{dados.indicadores.pendentes}</strong><small>Fila atual de análise</small><a href="#gestor-fila">Analisar chamados →</a></article>
+        <article className="card-kpi"><span>{periodo === 'hoje' ? 'Viagens programadas hoje' : 'Viagens programadas'}</span><strong>{dados.solicitacoesPorStatus.filter(item => item.status === 'AGENDADA' || item.status === 'PRONTA_PARA_INICIAR').reduce((total, item) => total + item.total, 0)}</strong><small>Agendadas ou prontas para iniciar no período</small><a href="#gestor-viagens">Ver programação →</a></article>
+        <article className="card-kpi"><span>Veículos disponíveis</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Livres no período · frota administrativa</small><Link para={ROTAS.veiculosGestor}>Consultar frota →</Link></article>
+        <CartaoMotoristasCandidatos {...consolidado.disponibilidadeMotoristas} />
+      </section>
       <div className="dashboard-modulos">
         <section className="painel-operacional gestor-painel"><h2>Visão geral dos chamados</h2><p>Acompanhe as solicitações previstas para o período.</p><DistribuicaoGestor itens={dados.solicitacoesPorStatus} /><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>
         <section className="painel-operacional gestor-painel"><h2>Atividade recente</h2><p>Últimas movimentações das solicitações do período.</p><ul className="dashboard-lista">{dados.indicadores.atividadeRecente.length ? dados.indicadores.atividadeRecente.map(item => <li key={item.id}><span>{dataCivil(item.dataHora)} · {item.descricao}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.solicitacaoId))}>Ver</Link></li>) : <li>Nenhuma atividade recente neste período.</li>}</ul></section>
