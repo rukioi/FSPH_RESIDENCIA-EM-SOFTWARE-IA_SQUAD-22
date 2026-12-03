@@ -1,4 +1,5 @@
-import {afterAll,beforeAll,expect,test} from 'vitest';
+import * as controller from '../../src/modules/dashboard/dashboard.controller.js';
+import {afterAll,beforeAll,expect,test,vi} from 'vitest';
 import type {AddressInfo} from 'node:net';
 import {verifiedSql} from '../../src/database/scripts/verify-test-db.js';
 import {createApp} from '../../src/app.js';
@@ -149,4 +150,29 @@ test.each([
 ])('dashboard recusa intervalo inválido na precisão persistida: %s / %s',async(inicio,fim)=>{
   const response=await call('?'+new URLSearchParams({periodo:'personalizado',inicio,fim}));
   expect(response.status).toBe(400);expect((await response.json()).error.code).toBe('DADOS_INVALIDOS');
+});
+
+
+test.each([
+  ['graficos','dashboardGraficosController',dashboardSchemas.GraficosPeriodo],
+  ['gestor','dashboardGestorController',dashboardSchemas.DashboardGestorIndicadores],
+  ['pendencias','pendenciasController',dashboardSchemas.PendenciasDashboard],
+] as const)('dashboard %s conserva DTO, perfis e falha sanitizada',async(path,handler,schema)=>{
+  const denied=await criarJwt({id:'-27003',perfil:'SOLICITANTE_INTERNO'});
+  const gestor=await criarJwt({id:'-27002',perfil:'GESTOR_FROTA'});
+  expect((await call('',path,'')).status).toBe(401);
+  expect((await call('',path,denied)).status).toBe(403);
+  const resposta=await call(path==='pendencias'?'':period,path,gestor);
+  expect(resposta.status).toBe(200);
+  const dto=await resposta.json();
+  expect(schema.parse(dto)).toEqual(dto);
+  const metodo=await fetch(base+'/api/dashboard/'+path,{method:'OPTIONS'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('GET');
+  const falha=vi.spyOn(controller,handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await call('',path);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
 });

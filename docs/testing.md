@@ -22,6 +22,27 @@ npm run test:e2e  # quando alterar telas, rotas ou fluxos
 
 Para preparar o navegador uma vez: `npx playwright install chromium`. O E2E inicia os serviços; mantenha 3000 e 5173 livres.
 
+## Perfis locais da Sprint 11
+
+Use `s11-backend` na worktree `FSPH-sprint11-backend` e `s11-frontend` na
+worktree `FSPH-sprint11-frontend`. Os perfis usam componentes Docker separados
+e PostgreSQL publicado apenas em loopback, nas portas 55529 e 55530,
+respectivamente. O harness recusa troca de worktree ou de destino.
+
+Em um terminal de testes sem configuração de homologação, selecione o perfil
+da worktree. Para o primeiro provisionamento, use:
+
+```powershell
+npm.cmd run db:test:s9-full:provision -- --s11-only
+npm.cmd run db:test:start
+npm.cmd run db:test:prepare
+```
+
+Defina `FSPH_TEST_PROFILE` como `s11-backend` ou `s11-frontend` antes dos
+comandos. O provisionador cria e verifica o banco vazio. Execute
+`db:test:prepare` para aplicar migrations e fixtures. As suítes que usam
+as portas 3000 e 5173 devem rodar uma por vez.
+
 ## Onde e o que testar
 
 | Tipo | Local | Cobertura mínima |

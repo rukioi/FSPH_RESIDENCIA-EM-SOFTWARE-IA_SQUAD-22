@@ -38,9 +38,10 @@ test('lembretes falha com mensagem sanitizada e registra erro sem detalhes', asy
   const erro = new Error('sentinela privada');
   mocks.lembretes.mockRejectedValue(erro);
 
-  await expect(executarLoteLembretesAgendado()).rejects.toThrow(
-    'Scheduled travel reminder execution failed.',
-  );
+  await expect(executarLoteLembretesAgendado()).rejects.toMatchObject({
+    message: 'Scheduled travel reminder execution failed.',
+    cause: 'TRAVEL_REMINDER_JOB_FAILED',
+  });
   expect(mocks.falha).toHaveBeenCalledWith('travel_reminders', erro);
 });
 
@@ -71,4 +72,16 @@ test('execução parcial de manutenção fica registrada e sinalizada como falha
     'Scheduled maintenance alert execution was partial.',
   );
   expect(mocks.execucao).toHaveBeenCalledWith('maintenance_alerts', 'partial', resultado);
+});
+
+
+test('manutenção preserva a mensagem pública e encadeia somente a causa sanitizada', async () => {
+  vi.stubEnv('MANUTENCAO_ALERTAS_ATIVOS', 'true');
+  const erro = new Error('sentinela privada');
+  mocks.manutencao.mockRejectedValue(erro);
+  await expect(executarAlertasManutencaoAgendados()).rejects.toMatchObject({
+    message: 'Scheduled maintenance alert execution failed.',
+    cause: 'MAINTENANCE_ALERT_JOB_FAILED',
+  });
+  expect(mocks.falha).toHaveBeenCalledWith('maintenance_alerts', erro);
 });

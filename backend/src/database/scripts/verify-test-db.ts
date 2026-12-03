@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { homedir } from 'node:os';
 import postgres from 'postgres';
 
 export const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -15,16 +16,31 @@ const s10Profiles = {
   's10-clean': '55510', 's10-upgrade': '55511', 's10-rollback': '55512',
   's10-integracao-clean': '55520', 's10-integracao-upgrade': '55521', 's10-integracao-rollback': '55522', 's10-integracao-fresh': '55523',
 } as const;
+const s11Profiles = {
+  's11-backend': '55529',
+  's11-frontend': '55530',
+  's11-backend-integracao': '55531',
+  's11-frontend-integracao': '55532',
+} as const;
+export const isS11 = Object.hasOwn(s11Profiles, selectedProfile);
 export const isS10 = Object.hasOwn(s10Profiles, selectedProfile);
-if (!isS10 && selectedProfile !== 't1' && selectedProfile !== 's9' && selectedProfile !== 's9-full' && selectedProfile !== 's9-full-repro' && selectedProfile !== 's9-mig-v3' && selectedProfile !== 's9-integracao-segura' && selectedProfile !== 's9-conciliacao-final') throw new Error('Perfil de teste desconhecido.');
+export const usesStrictDedicatedProfile = isS10 || isS11;
+if (isS11) {
+  const worktree = selectedProfile === 's11-backend' || selectedProfile === 's11-backend-integracao' ? 'FSPH-sprint11-backend' : 'FSPH-sprint11-frontend';
+  const expected = resolve(homedir(), 'AppData', 'Local', worktree).toLowerCase();
+  if (process.platform !== 'win32' || realpathSync(root).toLowerCase() !== expected) {
+    throw new Error('Perfil Sprint 11 pertence a outra worktree.');
+  }
+}
+if (!usesStrictDedicatedProfile && selectedProfile !== 't1' && selectedProfile !== 's9' && selectedProfile !== 's9-full' && selectedProfile !== 's9-full-repro' && selectedProfile !== 's9-mig-v3' && selectedProfile !== 's9-integracao-segura' && selectedProfile !== 's9-conciliacao-final') throw new Error('Perfil de teste desconhecido.');
 export const testProfile = selectedProfile;
 const usesDedicatedContainer = testProfile !== 't1';
-export const testPort = isS10 ? s10Profiles[testProfile as keyof typeof s10Profiles] : testProfile === 's9-conciliacao-final' ? '55501' : testProfile === 's9-integracao-segura' ? '55499' : testProfile === 's9-mig-v3' ? '55498' : testProfile === 's9-full-repro' ? '55496' : testProfile === 's9-full' ? '55495' : usesDedicatedContainer ? '55494' : '55432';
-export const project = isS10 ? 'fsph-' + testProfile + '-2026' : testProfile === 's9-conciliacao-final' ? 'fsph-s9-conciliacao-final-2026' : testProfile === 's9-integracao-segura' ? 'fsph-s9-integracao-segura-2026' : testProfile === 's9-mig-v3' ? 'fsph-s9-mig-v3-2026' : testProfile === 's9-full-repro' ? 'fsph-s9-full-repro-2026' : testProfile === 's9-full' ? 'fsph-s9-full-2026' : usesDedicatedContainer ? 'fsph-s9-conciliacao-2026' : 'fsph-t1-isolated-2026';
+export const testPort = isS11 ? s11Profiles[testProfile as keyof typeof s11Profiles] : isS10 ? s10Profiles[testProfile as keyof typeof s10Profiles] : testProfile === 's9-conciliacao-final' ? '55501' : testProfile === 's9-integracao-segura' ? '55499' : testProfile === 's9-mig-v3' ? '55498' : testProfile === 's9-full-repro' ? '55496' : testProfile === 's9-full' ? '55495' : usesDedicatedContainer ? '55494' : '55432';
+export const project = usesStrictDedicatedProfile ? 'fsph-' + testProfile + '-2026' : testProfile === 's9-conciliacao-final' ? 'fsph-s9-conciliacao-final-2026' : testProfile === 's9-integracao-segura' ? 'fsph-s9-integracao-segura-2026' : testProfile === 's9-mig-v3' ? 'fsph-s9-mig-v3-2026' : testProfile === 's9-full-repro' ? 'fsph-s9-full-repro-2026' : testProfile === 's9-full' ? 'fsph-s9-full-2026' : usesDedicatedContainer ? 'fsph-s9-conciliacao-2026' : 'fsph-t1-isolated-2026';
 export const container = usesDedicatedContainer ? project : 'supabase_db_' + project;
-export const database = isS10 ? 'fsph_' + testProfile.replaceAll('-', '_') : testProfile === 's9-conciliacao-final' ? 'fsph_s9_conciliacao_final' : testProfile === 's9-integracao-segura' ? 'fsph_s9_integracao_segura' : testProfile === 's9-mig-v3' ? 'fsph_s9_mig_v3' : testProfile === 's9-full-repro' ? 'fsph_s9_full_repro' : testProfile === 's9-full' ? 'fsph_s9_full' : usesDedicatedContainer ? 'fsph_s9_conciliacao' : 'fsph_t1_baseline';
+export const database = usesStrictDedicatedProfile ? 'fsph_' + testProfile.replaceAll('-', '_') : testProfile === 's9-conciliacao-final' ? 'fsph_s9_conciliacao_final' : testProfile === 's9-integracao-segura' ? 'fsph_s9_integracao_segura' : testProfile === 's9-mig-v3' ? 'fsph_s9_mig_v3' : testProfile === 's9-full-repro' ? 'fsph_s9_full_repro' : testProfile === 's9-full' ? 'fsph_s9_full' : usesDedicatedContainer ? 'fsph_s9_conciliacao' : 'fsph_t1_baseline';
 export const testUrl = 'postgresql://postgres:postgres@127.0.0.1:' + testPort + '/' + database;
-export const manifestPath = resolve(root, isS10 ? '.test-db/' + testProfile + '.json' : testProfile === 's9-conciliacao-final' ? '.test-db/s9-conciliacao-final.json' : testProfile === 's9-integracao-segura' ? '.test-db/s9-integracao-segura.json' : testProfile === 's9-mig-v3' ? '.test-db/s9-mig-v3.json' : testProfile === 's9-full-repro' ? '.test-db/s9-full-repro.json' : testProfile === 's9-full' ? '.test-db/s9-full.json' : usesDedicatedContainer ? '.test-db/s9-conciliacao.json' : '.test-db/provision.json');
+export const manifestPath = resolve(root, usesStrictDedicatedProfile ? '.test-db/' + testProfile + '.json' : testProfile === 's9-conciliacao-final' ? '.test-db/s9-conciliacao-final.json' : testProfile === 's9-integracao-segura' ? '.test-db/s9-integracao-segura.json' : testProfile === 's9-mig-v3' ? '.test-db/s9-mig-v3.json' : testProfile === 's9-full-repro' ? '.test-db/s9-full-repro.json' : testProfile === 's9-full' ? '.test-db/s9-full.json' : usesDedicatedContainer ? '.test-db/s9-conciliacao.json' : '.test-db/provision.json');
 interface Manifest { workspace: string; containerId: string; nonce: string }
 interface Inspection {
   Id: string; Name: string; Running: boolean;
@@ -40,7 +56,7 @@ export function command(file: string, args: string[], input?: string) {
     if (/^(DATABASE_URL|PG|SUPABASE_)/i.test(key)) delete env[key];
   }
   const options = { cwd: root, encoding: 'utf8', env, input, stdio: 'pipe' } as const;
-  if (isS10 && file === 'docker') {
+  if (usesStrictDedicatedProfile && file === 'docker') {
     if (process.env.DOCKER_HOST) throw new Error('DOCKER_HOST externo ao contexto recusado para a Sprint 10.');
     if (!localDockerHost) {
       const context = execFileSync(file, ['context', 'show'], options).trim();
@@ -84,12 +100,12 @@ interface S9Volume {Name:string; Driver:string; Scope:string; Labels:Record<stri
 
 /** Confere container, volume e manifesto dedicados antes de conectar. */
 function verifyDedicatedContainer(manifest: S9Manifest): Manifest {
-  const info = isS10
+  const info = usesStrictDedicatedProfile
     ? JSON.parse(command('docker', ['inspect', '--format',
       '{"Id":{{json .Id}},"Name":{{json .Name}},"Image":{{json .Image}},"State":{"Running":{{json .State.Running}}},"Config":{"Labels":{{json .Config.Labels}}},"Mounts":{{json .Mounts}},"NetworkSettings":{{json .NetworkSettings}}}',
       container])) as S9Container
     : JSON.parse(command('docker',['inspect',container]))[0] as S9Container;
-  if (isS10) {
+  if (usesStrictDedicatedProfile) {
     const networks = JSON.parse(command('docker', ['inspect', '--format', '{{json .NetworkSettings.Networks}}', container])) as Record<string, { NetworkID: string }>;
     const [network] = JSON.parse(command('docker', ['network', 'inspect', project]));
     if (Object.keys(networks).length !== 1 || networks[project]?.NetworkID !== network.Id ||

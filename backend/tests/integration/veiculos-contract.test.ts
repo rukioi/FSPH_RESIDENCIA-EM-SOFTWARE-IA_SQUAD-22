@@ -3,6 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { verifiedSql } from '../../src/database/scripts/verify-test-db.js';
 import { criarJwt } from '../../src/security/jwt.js';
 import { createApp } from '../../src/app.js';
+import * as veiculosController from '../../src/modules/veiculos/veiculos.controller.js';
+import * as veiculosService from '../../src/modules/veiculos/veiculos.service.js';
+import * as consultasSvo from '../../src/modules/svo/svo.consultas.repository.js';
+import * as dashboardSvo from '../../src/modules/svo/svo.dashboard.repository.js';
 import { operations, schemas } from '../../src/shared/contract/registry.js';
 import { veiculo, listaVeiculos, respostaVeiculo } from '../../src/modules/veiculos/veiculos.schemas.js';
 
@@ -108,16 +112,27 @@ test('SCRUM-146 consulta detalhes e históricos persistidos com autorização e 
   });
   try {
     const casos = [
-      ['/api/svo/solicitacoes/32010','DetalheSolicitacaoSvo'],
-      ['/api/svo/solicitacoes/32010/historico','HistoricoSvo'],
-      ['/api/svo/ordens-coleta/32011','DetalheOrdemSvo'],
-      ['/api/svo/ordens-coleta/32011/historico','HistoricoSvo'],
+      ['/api/svo/solicitacoes/32010','DetalheSolicitacaoSvo','consultarSolicitacaoDetalhada'],
+      ['/api/svo/solicitacoes/32010/historico','HistoricoSvo','consultarHistoricoSvo'],
+      ['/api/svo/ordens-coleta/32011','DetalheOrdemSvo','consultarOrdemDetalhada'],
+      ['/api/svo/ordens-coleta/32011/historico','HistoricoSvo','consultarHistoricoSvo'],
     ] as const;
-    for (const [path,nomeSchema] of casos) {
+    for (const [path,nomeSchema,funcao] of casos) {
       const response = await call(path,'GET',undefined,svo);
       expect(response.status,path).toBe(200);
       const json = await response.json();
-      expect(schemas[nomeSchema].safeParse(json).success,path).toBe(true);
+      expect(schemas[nomeSchema].parse(json),path).toEqual(json);
+      expect((await call(path+'?naoPrevisto=1','GET',undefined,svo)).status,path).toBe(400);
+      expect((await call(path.replace(/3201[01]/,'9223372036854775807'),'GET',undefined,svo)).status,path).toBe(404);
+      const metodo=await call(path,'DELETE',undefined,svo);
+      expect(metodo.status,path).toBe(405);
+      expect(metodo.headers.get('allow'),path).toBe('GET');
+      const falha=vi.spyOn(consultasSvo,funcao).mockRejectedValueOnce(new Error('fixture privada'));
+      try{
+        const erro=await call(path,'GET',undefined,svo);
+        expect(erro.status,path).toBe(500);
+        expect(await erro.text()).not.toContain('fixture privada');
+      }finally{falha.mockRestore();}
       if (path === '/api/svo/solicitacoes/32010') {
         expect(json.criadoEm).toBe('2026-11-05T14:30:00.123456');
         expect(json.triadoEm).toBe('2026-11-05T16:30:00.654321');
@@ -125,10 +140,7 @@ test('SCRUM-146 consulta detalhes e históricos persistidos com autorização e 
       expect((await call(path,'GET',undefined,negado)).status,path).toBe(403);
       expect((await fetch(base+path)).status,path).toBe(401);
     }
-    for (const path of ['/api/svo/solicitacoes/9223372036854775807',
-                        '/api/svo/ordens-coleta/9223372036854775807']) {
-      expect((await call(path,'GET',undefined,svo)).status,path).toBe(404);
-    }
+
   } finally {
     await sql`DELETE FROM public.ordem_coleta WHERE id=${ordemId}`;
     await sql`DELETE FROM public.solicitacao_obito WHERE id=${solicitacaoId}`;
@@ -146,7 +158,24 @@ test('SCRUM-146/149: listas e dashboard validam HTTP, perfil efetivo e parâmetr
   for (const [path,nomeSchema] of caminhos) {
     const ok = await call(path,'GET',undefined,svo);
     expect(ok.status,path).toBe(200);
-    expect(schemas[nomeSchema].safeParse(await ok.json()).success,path).toBe(true);
+    const dto = await ok.json();
+    expect(schemas[nomeSchema].parse(dto),path).toEqual(dto);
+    const metodo = await call(path,'DELETE',undefined,svo);
+    expect(metodo.status,path).toBe(405);
+    expect(metodo.headers.get('allow'),path).toBe('GET');
+    const erroSimulado = new Error('fixture privada');
+    const falha = nomeSchema==='ListaSolicitacoesSvoPaginada'
+      ? vi.spyOn(consultasSvo,'consultarSolicitacoesPaginadas')
+      : nomeSchema==='ListaOrdensSvoPaginada' ? vi.spyOn(consultasSvo,'consultarOrdensPaginadas')
+      : nomeSchema==='DashboardOperacionalSvo' ? vi.spyOn(dashboardSvo,'consultarDashboardSvo')
+      : nomeSchema==='FilasOperacionaisSvo' ? vi.spyOn(dashboardSvo,'consultarFilasSvo')
+      : vi.spyOn(dashboardSvo,'consultarAtividadesSvo');
+    falha.mockRejectedValueOnce(erroSimulado);
+    try{
+      const erro=await call(path,'GET',undefined,svo);
+      expect(erro.status,path).toBe(500);
+      expect(await erro.text()).not.toContain('fixture privada');
+    }finally{falha.mockRestore();}
     expect((await call(path,'GET',undefined,negado)).status,path).toBe(403);
     expect((await fetch(base+path)).status,path).toBe(401);
   }
@@ -180,4 +209,85 @@ test('consultas legadas reais correspondem aos schemas sem exigir migração de 
   }
   const paged = await call('/api/admin/auditoria/logs?page=1&limit=2');
   expect(schemas.Auditoria.safeParse(await paged.json()).success).toBe(true);
+});
+
+test('listagem de veículos prova DTO exato com fixture, perfis e falha segura', async () => {
+  const cadastro=await call('/api/veiculos','POST',{...input,placa:'T32LISTA'});
+  expect(cadastro.status).toBe(201);
+  const {data:veiculoCriado}=respostaVeiculo.parse(await cadastro.json());
+  for(const token of [admin,svo]){
+    const response=await call('/api/veiculos','GET',undefined,token);
+    expect(response.status).toBe(200);
+    const corpo=await response.json();
+    const dto=listaVeiculos.parse(corpo);
+    expect(dto).toEqual(corpo);
+    expect(dto.data.find(row=>row.id===veiculoCriado.id)).toEqual(veiculoCriado);
+  }
+  const falha=vi.spyOn(veiculosController,'listarVeiculos').mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const response=await call('/api/veiculos');
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('fixture privada');
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+  }finally{falha.mockRestore();}
+  expect((await call('/api/veiculos')).status).toBe(200);
+});
+
+test.each([
+  {method:'POST',handler:'criar',sucesso:201},
+  {method:'PUT',handler:'editar',sucesso:200},
+  {method:'PATCH',handler:'editar',sucesso:200},
+  {method:'DELETE',handler:'remover',sucesso:200},
+] as const)('$method veículo classifica os erros próprios e mantém estado após rejeição', async caso=>{
+  const placa='T32'+caso.method;
+  const [fixture]=await sql`INSERT INTO public.veiculo(placa,marca,modelo,ano,tipo)
+    VALUES(${placa},'Fixture','Paridade',2026,'PASSEIO') RETURNING id::text`;
+  const [conflito]=await sql`INSERT INTO public.veiculo(placa,marca,modelo,ano,tipo)
+    VALUES(${placa+'X'},'Fixture','Paridade',2026,'PASSEIO') RETURNING id::text`;
+  const cadastro=caso.method==='POST';
+  const exclusao=caso.method==='DELETE';
+  const path=cadastro?'/api/veiculos':'/api/veiculos/'+fixture.id;
+  const entrada=cadastro?{...input,placa:placa+'N'}:exclusao?undefined:{marca:'Editada'};
+  const estado=()=>sql`SELECT id::text,placa,marca,status FROM public.veiculo
+    WHERE id IN (${fixture.id},${conflito.id}) OR placa=${placa+'N'} ORDER BY id`;
+  const antes=await estado();
+  expect((await fetch(base+path,{method:caso.method})).status).toBe(401);
+  expect((await call(path,caso.method,entrada,svo)).status).toBe(403);
+  const metodo=await fetch(base+path,{method:'OPTIONS'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort())
+    .toEqual(cadastro?['GET','POST']:['DELETE','PATCH','PUT']);
+  if(!cadastro)expect((await call('/api/veiculos/9223372036854775807',caso.method,entrada)).status).toBe(404);
+  if(!exclusao){
+    expect((await call(path,caso.method,{...entrada,vinculo:'OUTRO'})).status).toBe(400);
+    expect((await call(path,caso.method,{...entrada,placa:placa+'X'})).status).toBe(409);
+    for(const [tipo,body,status] of [
+      ['text/plain','fixture',415],
+      ['application/json',JSON.stringify({marca:'x'.repeat(66*1024)}),413],
+    ] as const){
+      const erro=await fetch(base+path,{method:caso.method,headers:{Authorization:'Bearer '+admin,'Content-Type':tipo},body});
+      expect(erro.status).toBe(status);
+    }
+  }
+  const falha=vi.spyOn(veiculosService,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await call(path,caso.method,entrada);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+  expect(await estado()).toEqual(antes);
+
+  const resposta=await call(path,caso.method,entrada);
+  expect(resposta.status).toBe(caso.sucesso);
+  const corpo=await resposta.json();
+  const depois=await estado();
+  if(exclusao){
+    expect(schemas.ExclusaoVeiculo.parse(corpo)).toEqual(corpo);
+    expect(depois.map(x=>x.id)).toEqual([conflito.id]);
+  }else{
+    expect(respostaVeiculo.parse(corpo)).toEqual(corpo);
+    const row=depois.find(x=>x.id===corpo.data.id);
+    expect(row).toMatchObject({placa:cadastro?placa+'N':placa,marca:cadastro?input.marca:'Editada'});
+    expect(depois.find(x=>x.id===conflito.id)).toEqual(antes.find(x=>x.id===conflito.id));
+  }
 });

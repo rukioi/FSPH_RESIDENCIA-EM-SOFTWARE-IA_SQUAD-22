@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ReservedSql } from 'postgres';
-import { root, verifiedSql, isS10, testProfile } from './verify-test-db.js';
+import { root, verifiedSql, usesStrictDedicatedProfile, testProfile } from './verify-test-db.js';
 
 async function transaction(connection: ReservedSql, operation: () => Promise<unknown>) {
   await connection`begin`;
@@ -46,7 +46,7 @@ export async function prepare(options:{seed?:boolean; through?:string}={}) {
           history.some(row => String(row.name).split('_')[0] > through))) {
         throw new Error('Versão de corte não é única ou o banco já avançou além dela.');
       }
-      if (isS10) {
+      if (usesStrictDedicatedProfile) {
         await connection`GRANT USAGE ON SCHEMA fsph_test_harness TO postgres`;
         await connection`GRANT SELECT ON fsph_test_harness.migrations TO postgres`;
       }
