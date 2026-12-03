@@ -263,9 +263,9 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
     op('abastecimentos','post','/api/abastecimentos','RespostaAbastecimento',gestor,{body:'CriarAbastecimento',errors:[400,401,403,404,409,413,415,500]}),
     op('anotacoes','post','/api/anotacoes','RespostaAnotacao',['ADM','GESTOR_FROTA','ATENDENTE_SVO','SOLICITANTE_INTERNO','MOTORISTA'],{
       body:'CriarAnotacao',runtimeValidation:true,errors:[400,401,403,404,413,415,500],
-      notes:'RF48: texto privado de 1–2000 caracteres, vínculo único autorizado, autoria/instante do servidor e auditoria atômica. Texto simples, nunca HTML; não altera decisão/status e não tem edição/exclusão.'}),
+      notes:'RF48/SCRUM-268: texto simples de 1–2000 caracteres, vínculo único autorizado, autoria/instante do servidor e auditoria atômica. Comentários de SOLICITACAO_VIAGEM são compartilhados entre solicitante proprietário e ADM/GESTOR_FROTA; demais vínculos seguem sua matriz. Retorna nome do autor, sem email; não altera decisão/status e não tem edição/exclusão.'}),
     op('anotacoes','get','/api/anotacoes','ListaAnotacoes',['ADM','GESTOR_FROTA','ATENDENTE_SVO','SOLICITANTE_INTERNO','MOTORISTA'],{
-      runtimeValidation:true,errors:[400,401,403,404,500],notes:'Somente registro autorizado, mesma matriz dos anexos; solicitante/equipe só recursos próprios. Query estrita; total e página consistentes.',
+      runtimeValidation:true,errors:[400,401,403,404,500],notes:'Somente registro autorizado, mesma matriz dos anexos; comentários de SOLICITACAO_VIAGEM são compartilhados entre solicitante proprietário e ADM/GESTOR_FROTA. Retorna nome do autor, sem email. Query estrita; total e página consistentes.',
       query:[{name:'tipoRegistro',required:true,schema:tipoNota},{name:'registroId',required:true,schema:registroId},
         {name:'page',required:false,schema:z.string().regex(/^[1-9]\d*$/)},{name:'limit',required:false,schema:z.string().regex(/^[1-9]\d*$/)}]}),
     op('anexos','post','/api/anexos','RespostaAnexo',['ADM','GESTOR_FROTA','ATENDENTE_SVO','SOLICITANTE_INTERNO','MOTORISTA'],{

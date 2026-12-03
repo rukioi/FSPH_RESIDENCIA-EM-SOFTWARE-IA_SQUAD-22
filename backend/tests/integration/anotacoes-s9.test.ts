@@ -22,6 +22,7 @@ test.each([
   const corpo=await response.json();
   expect(anotacoesSchemas.RespostaAnotacao.parse(corpo)).toEqual(corpo);
   const {data}=anotacoesSchemas.RespostaAnotacao.parse(corpo);
+  expect(data.autorNome).toBe(tipoRegistro==='SOLICITACAO_VIAGEM'?'Fixture anexos S9':undefined);
   const rows = await fixture.sql`SELECT texto,autor_id,criado_em FROM anotacao WHERE id=${data.id}`;
   expect(rows).toEqual([{texto:entrada.texto,autor_id:data.autorId,criado_em:new Date(data.criadoEm)}]);
   for(let reload=0;reload<2;reload++)expect(anotacoesSchemas.ListaAnotacoes.parse(await(await get(tipoRegistro,'92194',ator)).json()).data).toEqual([data]);
@@ -30,6 +31,25 @@ test.each([
     status: response.status, registro: data.registroId, notasPersistidas: rows.length,
   });
   expect((await(await get(tipoRegistro,'92195',ator==='MOTORISTA'?'outroMotorista':ator==='SOLICITANTE_INTERNO'?'outroSolicitante':ator)).json()).data).toEqual([]);
+});
+
+test('comentários da solicitação são compartilhados por solicitante e gestor com autoria nominal',async()=>{
+  const vinculo={tipoRegistro:'SOLICITACAO_VIAGEM',registroId:'92194'};
+  const comentarioSolicitante=await post({...vinculo,texto:'Mensagem do solicitante'},'SOLICITANTE_INTERNO');
+  expect(comentarioSolicitante.status).toBe(201);
+  const primeiro=(await comentarioSolicitante.json()).data;
+  expect(primeiro.autorNome).toBe('Fixture anexos S9');
+  const lidoPeloGestor=await get('SOLICITACAO_VIAGEM','92194','GESTOR_FROTA');
+  expect((await lidoPeloGestor.json()).data).toContainEqual(primeiro);
+
+  const comentarioGestor=await post({...vinculo,texto:'Resposta do gestor'},'GESTOR_FROTA');
+  expect(comentarioGestor.status).toBe(201);
+  const segundo=(await comentarioGestor.json()).data;
+  const lidoPeloSolicitante=await get('SOLICITACAO_VIAGEM','92194','SOLICITANTE_INTERNO');
+  expect((await lidoPeloSolicitante.json()).data).toEqual([segundo,primeiro]);
+  const lidoPeloAdm=await get('SOLICITACAO_VIAGEM','92194','ADM');
+  expect((await lidoPeloAdm.json()).data).toEqual([segundo,primeiro]);
+  expect((await get('SOLICITACAO_VIAGEM','92194','outroSolicitante')).status).toBe(404);
 });
 
 test('401/403/404 protegem lista e inclusão; não há edição/exclusão',async()=>{
