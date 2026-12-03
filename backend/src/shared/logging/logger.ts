@@ -3,6 +3,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export const contextoRequisicao = new AsyncLocalStorage<{ requestId: string }>();
 type Evento = 'request_failed' | 'server_started' | 'server_stopped' | 'startup_failed';
 const codigosSeguros = new Set(['23503', '23505', '23514', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']);
+type TrabalhoAgendado = 'travel_reminders' | 'maintenance_alerts';
+type ResultadoAgendado = 'completed' | 'partial' | 'disabled';
+type MetricasAgendadas = { emitidas?: number; falhas?: number; adiadas?: number; restantes?: boolean };
 
 /** Allowlist estrita: nunca serializa mensagem, detail, cause ou objetos recebidos. */
 export function registrarFalha(_erro?: unknown): void {
@@ -26,4 +29,43 @@ export function registrarExecucaoParcialManutencao(
   { emitidas, falhas, adiadas, restantes }: { emitidas: number; falhas: number; adiadas: number; restantes: boolean },
 ): void {
   console.error(JSON.stringify({ event: 'maintenance_alerts_partial', emitidas, falhas, adiadas, restantes }));
+}
+
+/** Registra somente estado, horários e contadores agregados de uma função agendada. */
+export function registrarExecucaoAgendada(
+  job: TrabalhoAgendado,
+  outcome: ResultadoAgendado,
+  metricas: MetricasAgendadas = {},
+): void {
+  const agora = new Date();
+  console.error(JSON.stringify({
+    event: 'scheduled_job_execution',
+    job,
+    outcome,
+    atUtc: agora.toISOString(),
+    atAmericaMaceio: agora.toLocaleString('pt-BR', {
+      timeZone: 'America/Maceio',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZoneName: 'short',
+    }),
+    ...metricas,
+  }));
+}
+
+/** Registra falha sem serializar a mensagem, SQL, stack ou dados do erro. */
+export function registrarFalhaAgendada(job: TrabalhoAgendado, erro: unknown): void {
+  registrarFalha(erro);
+  const agora = new Date();
+  console.error(JSON.stringify({
+    event: 'scheduled_job_failed',
+    job,
+    atUtc: agora.toISOString(),
+    atAmericaMaceio: agora.toLocaleString('pt-BR', {
+      timeZone: 'America/Maceio',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZoneName: 'short',
+    }),
+  }));
 }
