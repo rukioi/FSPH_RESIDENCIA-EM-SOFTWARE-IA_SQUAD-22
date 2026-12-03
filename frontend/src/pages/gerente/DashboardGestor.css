@@ -139,7 +139,7 @@
 @media (max-width: 640px) {
   .gestor-dashboard .dashboard-modulos { grid-template-columns: minmax(0, 1fr); }
   .gestor-dashboard .gestor-painel { padding: 18px; }
-  .gestor-dashboard .cards-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gestor-dashboard .cards-kpis { gap: 10px; }
   .gestor-dashboard .card-kpi { padding: 14px; }
   .gestor-dashboard .card-kpi span { font-size: 13px; }
   .gestor-dashboard .card-kpi strong { font-size: 30px; }

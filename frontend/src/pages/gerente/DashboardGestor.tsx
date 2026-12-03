@@ -59,7 +59,7 @@ export function Dashboard() {
         <article className="card-kpi"><span>Chamados pendentes</span><strong>{dados.indicadores.pendentes}</strong><small>Fila atual de análise</small><a href="#gestor-fila">Analisar chamados →</a></article>
         <article className="card-kpi"><span>{periodo === 'hoje' ? 'Viagens programadas hoje' : 'Viagens programadas'}</span><strong>{dados.solicitacoesPorStatus.filter(item => item.status === 'AGENDADA' || item.status === 'PRONTA_PARA_INICIAR').reduce((total, item) => total + item.total, 0)}</strong><small>Agendadas ou prontas para iniciar no período</small><a href="#gestor-viagens">Ver programação →</a></article>
         <article className="card-kpi"><span>Veículos disponíveis</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Livres no período · frota administrativa</small><Link para={ROTAS.veiculosGestor}>Consultar frota →</Link></article>
-        <CartaoMotoristasCandidatos {...consolidado.disponibilidadeMotoristas} />
+        <CartaoMotoristasCandidatos disponibilidade={consolidado.disponibilidadeMotoristas} carregando={resumo.loading} falhou={Boolean(resumo.error)} />
       </section>
       <div className="dashboard-modulos">
         <section className="painel-operacional gestor-painel"><h2>Visão geral dos chamados</h2><p>Acompanhe as solicitações previstas para o período.</p><DistribuicaoGestor itens={dados.solicitacoesPorStatus} /><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>

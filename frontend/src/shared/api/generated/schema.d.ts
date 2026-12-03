@@ -786,7 +786,7 @@ export interface DashboardConsolidado {
           };
         };
         /**
-         * Contagem indicativa de candidatos para consulta da gestão. Zero com semEscalaIntegral=0 é zero real pelos critérios conhecidos; aptidão por veículo não é avaliada.
+         * Contagem provisória de gestão. Sem cadastroAusente, zero com cobertura sem lacunas representa ausência de candidatos pelos critérios conhecidos. A aptidão por veículo não é avaliada.
          */
         disponibilidadeMotoristas: {
           estado: 'PROVISORIA';
@@ -809,6 +809,10 @@ export interface DashboardConsolidado {
              */
             impedidos: number;
           };
+          /**
+           * Presente quando a consulta confirma que não há cadastro de motoristas. O contador zero acompanha o formato legado e não representa avaliação de elegibilidade.
+           */
+          cadastroAusente?: true;
         };
       }
     | {

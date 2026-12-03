@@ -26,8 +26,7 @@ const gestaoComCandidatos = gestao.extend({
   }).describe('Contagem indicativa de candidatos para consulta da gestão, sem confirmação de escala ou aptidão por veículo.'),
 });
 export const dashboardConsolidadoAntesDeCobertura = dados(z.discriminatedUnion('visao', [gestaoComCandidatos, svoComPeriodoPersonalizado]));
-// SCRUM-241: aditivo. Campos anteriores mantêm tipo; motivo ganha SEM_MATRIZ_CNH quando há
-// candidatos e a escala cobre a janela de todos eles. A matriz segue inaplicável: estado continua PROVISORIA.
+// Forma anterior, usada pelo gate na transição para o indicador explícito de cadastro ausente.
 const gestaoComCobertura = gestao.extend({
   disponibilidadeMotoristas: z.object({
     estado: z.literal('PROVISORIA'),
@@ -40,9 +39,21 @@ const gestaoComCobertura = gestao.extend({
     }),
   }).describe('Contagem indicativa de candidatos para consulta da gestão. Zero com semEscalaIntegral=0 é zero real pelos critérios conhecidos; aptidão por veículo não é avaliada.'),
 });
+export const dashboardConsolidadoAntesDeCadastroAusente = dados(z.discriminatedUnion('visao', [gestaoComCobertura, svoComPeriodoPersonalizado]));
+
+const disponibilidadeMotoristas = gestaoComCobertura.shape.disponibilidadeMotoristas.extend({
+  cadastroAusente: z.literal(true).optional().describe('Presente quando a consulta confirma que não há cadastro de motoristas. O contador zero acompanha o formato legado e não representa avaliação de elegibilidade.'),
+}).describe('Contagem provisória de gestão. Sem cadastroAusente, zero com cobertura sem lacunas representa ausência de candidatos pelos critérios conhecidos. A aptidão por veículo não é avaliada.');
+const gestaoAtual = gestaoComCobertura.extend({ disponibilidadeMotoristas });
 export const dashboardConsolidadoSchemas = {
-  DashboardConsolidado: dados(z.discriminatedUnion('visao', [gestaoComCobertura, svoComPeriodoPersonalizado])),
+  DashboardConsolidado: dados(z.discriminatedUnion('visao', [gestaoAtual, svoComPeriodoPersonalizado])),
 };
+
+// O painel pode receber um resumo anterior à adoção do indicador. Um indicador presente continua validado.
+export const dashboardConsolidadoParaLeitura = dados(z.discriminatedUnion('visao', [
+  gestaoAtual.extend({ disponibilidadeMotoristas: disponibilidadeMotoristas.nullish() }),
+  svoComPeriodoPersonalizado,
+]));
 // Forma anterior, usada apenas pelo gate para reconhecer a troca exata da fonte de abastecimentos.
 const gestaoAntesDeConsumo = gestao.extend({ abastecimentos: indicadoresAbastecimentosAntesDeConsumo.shape.data });
 export const dashboardConsolidadoAntesDeConsumo = dados(z.discriminatedUnion('visao', [gestaoAntesDeConsumo, svo]));
