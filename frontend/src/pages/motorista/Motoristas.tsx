@@ -223,6 +223,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
   const [busca, setBusca] = useState("");
   const [filtroDisponibilidade, setFiltroDisponibilidade] = useState("TODOS");
   const [filtroCnh, setFiltroCnh] = useState("TODOS");
+  const [filtroGrupo, setFiltroGrupo] = useState("TODOS");
   const motoristaSelecionado = motoristaId ? motoristas.find(item => item.id === motoristaId) : undefined;
   const [motoristaEmEdicao, setMotoristaEmEdicao] =
     useState<Motorista | null>(null);
@@ -428,11 +429,11 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
       const combinaCnh =
         filtroCnh === "TODOS" || categoriaCnh(motorista) === filtroCnh;
 
-      return (
-        texto.includes(termo) && combinaDisponibilidade && combinaCnh
-      );
+      const combinaGrupo = filtroGrupo === "TODOS"
+        || (motorista.grupo_operacional ?? "SEM_GRUPO") === filtroGrupo;
+      return texto.includes(termo) && combinaDisponibilidade && combinaCnh && combinaGrupo;
     });
-  }, [busca, filtroDisponibilidade, filtroCnh, motoristas]);
+  }, [busca, filtroDisponibilidade, filtroCnh, filtroGrupo, motoristas]);
 
   const disponiveis = motoristas.filter(
     (motorista) => normalizar(motorista.status) === "DISPONIVEL",
@@ -988,8 +989,19 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
           </Select>
         </label>
 
-        {(busca || filtroDisponibilidade !== "TODOS" || filtroCnh !== "TODOS") && (
-          <button type="button" className="motoristas-limpar" onClick={() => { setBusca(""); setFiltroDisponibilidade("TODOS"); setFiltroCnh("TODOS"); }}>Limpar filtros</button>
+        <label>
+          <span className="motoristas-somente-leitor">Filtrar grupo operacional</span>
+          <Select value={filtroGrupo} onChange={(evento) => setFiltroGrupo(evento.target.value)}>
+            <option value="TODOS">Todos os grupos</option>
+            <option value="ADMINISTRATIVO">Administrativo</option>
+            <option value="SVO">SVO</option>
+            <option value="AMBOS">Ambos</option>
+            <option value="SEM_GRUPO">Sem grupo informado</option>
+          </Select>
+        </label>
+
+        {(busca || filtroDisponibilidade !== "TODOS" || filtroCnh !== "TODOS" || filtroGrupo !== "TODOS") && (
+          <button type="button" className="motoristas-limpar" onClick={() => { setBusca(""); setFiltroDisponibilidade("TODOS"); setFiltroCnh("TODOS"); setFiltroGrupo("TODOS"); }}>Limpar filtros</button>
         )}
         <span className="motoristas-resultado">
           {motoristasFiltrados.length} de {motoristas.length} motoristas

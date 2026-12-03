@@ -12,6 +12,7 @@ export const veiculo = z.object({
   capacidade_obitos: z.number().int().nullable(), quilometragem_atual: z.number().int().nullable(),
   status: statusVeiculo.nullable(), is_svo: z.boolean().nullable(), criado_em: timestamp.nullable(),
   capacidade_passageiros: z.number().int().nullable(), vinculo, fornecedor_locacao: z.string().nullable(),
+  ativo: z.boolean().nullable().optional(),
 });
 const baseCriacao = z.object({
   placa: texto, modelo: texto, marca: texto, ano: z.number().int().min(1900).max(2100),
