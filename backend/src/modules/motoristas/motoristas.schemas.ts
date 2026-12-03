@@ -28,6 +28,7 @@ const motorista = z
     validade_cnh: date,
     status: statusMotorista.nullable(),
     criado_em: timestamp.nullable(),
+    grupo_operacional: z.enum(['SVO', 'ADMINISTRATIVO', 'AMBOS']).nullable().optional(),
     cpf: z.string().nullable().optional(),
     telefone: z.string().nullable().optional(),
     email: z.string().nullable().optional(),

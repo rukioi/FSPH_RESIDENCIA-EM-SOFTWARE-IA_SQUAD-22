@@ -17059,6 +17059,10 @@ components:
           type:
             - string
             - "null"
+        ativo:
+          type:
+            - boolean
+            - "null"
       required:
         - id
         - placa
@@ -17283,6 +17287,10 @@ components:
               type:
                 - string
                 - "null"
+            ativo:
+              type:
+                - boolean
+                - "null"
           required:
             - id
             - placa
@@ -17377,6 +17385,10 @@ components:
               fornecedor_locacao:
                 type:
                   - string
+                  - "null"
+              ativo:
+                type:
+                  - boolean
                   - "null"
             required:
               - id
@@ -17807,6 +17819,14 @@ components:
             - type: string
               description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
             - type: "null"
+        grupo_operacional:
+          anyOf:
+            - type: string
+              enum:
+                - SVO
+                - ADMINISTRATIVO
+                - AMBOS
+            - type: "null"
         cpf:
           type:
             - string
@@ -17870,6 +17890,14 @@ components:
                   - type: string
                     description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
                   - type: "null"
+              grupo_operacional:
+                anyOf:
+                  - type: string
+                    enum:
+                      - SVO
+                      - ADMINISTRATIVO
+                      - AMBOS
+                  - type: "null"
               cpf:
                 type:
                   - string
@@ -17932,6 +17960,14 @@ components:
               anyOf:
                 - type: string
                   description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+                - type: "null"
+            grupo_operacional:
+              anyOf:
+                - type: string
+                  enum:
+                    - SVO
+                    - ADMINISTRATIVO
+                    - AMBOS
                 - type: "null"
             cpf:
               type:

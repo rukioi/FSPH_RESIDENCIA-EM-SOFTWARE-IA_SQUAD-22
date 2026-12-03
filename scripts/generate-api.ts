@@ -422,6 +422,30 @@ export function checkCompatibility(previous: Document, current: Document) {
         }
       }
     }
+    // SCRUM-280: campos de leitura opcionais para os filtros cadastrais.
+    const filtro = ['Motorista', 'Motoristas', 'RespostaMotorista'].includes(name)
+      ? { campo: 'grupo_operacional', validator: z.enum(['SVO', 'ADMINISTRATIVO', 'AMBOS']).nullable() }
+      : ['Veiculo', 'ListaVeiculos', 'RespostaVeiculo'].includes(name)
+        ? { campo: 'ativo', validator: z.boolean().nullable() }
+        : undefined;
+    if (candidate && filtro) {
+      type NoCadastro = { properties?: Record<string, NoCadastro>; items?: NoCadastro; required?: string[] };
+      const cadastro = (value: unknown) => {
+        const node = value as NoCadastro;
+        const data = node.properties?.data;
+        if (name === 'Motorista' || name === 'Veiculo') return node;
+        return name === 'Motoristas' || name === 'ListaVeiculos' ? data?.items : data;
+      };
+      const original = cadastro(schema);
+      const atual = cadastro(candidate);
+      const { $schema: dialect, ...expected } = z.toJSONSchema(filtro.validator, { io: 'input' });
+      void dialect;
+      if (original?.properties && atual?.properties && !Object.hasOwn(original.properties, filtro.campo)
+          && !atual.required?.includes(filtro.campo)
+          && JSON.stringify(atual.properties[filtro.campo]) === JSON.stringify(expected)) {
+        delete atual.properties[filtro.campo];
+      }
+    }
     if (name === 'IndicadoresManutencao' && candidate) {
       // SCRUM-234: o runtime já limitava esses dois arrays a 20 itens.
       type NoIndicadores = { properties?: Record<string, NoIndicadores>; maxItems?: number };

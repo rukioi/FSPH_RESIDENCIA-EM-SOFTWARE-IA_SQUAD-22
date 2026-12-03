@@ -1299,6 +1299,7 @@ export interface Veiculo {
   capacidade_passageiros: number | null;
   vinculo: 'PROPRIO' | 'LOCADO';
   fornecedor_locacao: string | null;
+  ativo?: boolean | null;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -1323,6 +1324,7 @@ export interface RespostaVeiculo {
     capacidade_passageiros: number | null;
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
+    ativo?: boolean | null;
   };
 }
 /**
@@ -1348,6 +1350,7 @@ export interface ListaVeiculos {
     capacidade_passageiros: number | null;
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
+    ativo?: boolean | null;
   }[];
 }
 /**
@@ -1495,6 +1498,7 @@ export interface Motorista {
   validade_cnh: string;
   status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
   criado_em: string | null;
+  grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
   cpf?: string | null;
   telefone?: string | null;
   email?: string | null;
@@ -1522,6 +1526,7 @@ export interface Motoristas {
     validade_cnh: string;
     status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
     criado_em: string | null;
+    grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
     cpf?: string | null;
     telefone?: string | null;
     email?: string | null;
@@ -1550,6 +1555,7 @@ export interface RespostaMotorista {
     validade_cnh: string;
     status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
     criado_em: string | null;
+    grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
     cpf?: string | null;
     telefone?: string | null;
     email?: string | null;
