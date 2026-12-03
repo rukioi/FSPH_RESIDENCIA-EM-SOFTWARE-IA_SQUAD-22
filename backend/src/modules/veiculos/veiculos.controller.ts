@@ -15,8 +15,8 @@ function tratarErro(res: ServerResponse, err: unknown, mensagem: string) {
   enviarErro(res,500,'ERRO_INTERNO',mensagem);
 }
 /** Lista o DTO do piloto mantendo data e ordenação atuais. */
-export async function listarVeiculos(_req: IncomingMessage,res: ServerResponse) {
-  try { enviarDados(res,200,await service.listar()); }
+export async function listarVeiculos(res: ServerResponse, incluirFornecedor: boolean) {
+  try { enviarDados(res,200,await service.listar(incluirFornecedor)); }
   catch (err) { tratarErro(res,err,'Falha ao listar veículos.'); }
 }
 /** Lê JSON limitado e delega as regras existentes ao serviço responsável. */

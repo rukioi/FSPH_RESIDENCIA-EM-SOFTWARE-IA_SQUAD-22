@@ -1,4 +1,5 @@
 import { manutencoesSchemas, consultaIndicadoresManutencao, consultaManutencao, consultaManutencaoVeiculo, consultaHistoricoManutencao } from '../../modules/manutencoes/manutencoes.schemas.js';
+import { consultaFornecedores, fornecedoresSchemas } from '../../modules/fornecedores/fornecedores.schemas.js';
   import { evidenciaMetadadosSchema } from '../../modules/viagens/viagens.evidencias.schemas.js';
   import { anexosSchemas, registroId, tipoRegistro } from '../../modules/anexos/anexos.schemas.js';
   import { anotacoesSchemas, tipoNota } from '../../modules/anotacoes/anotacoes.schemas.js';
@@ -26,12 +27,12 @@ import { manutencoesSchemas, consultaIndicadoresManutencao, consultaManutencao, 
   import { solicitacoesSchemas, statusSolicitacao, idRecursoSchema, perfisCriacaoSolicitacao } from '../../modules/solicitacoes/solicitacoes.schemas.js';
   import { dataHoraInstitucionalSchema } from '../../modules/solicitacoes/solicitacoes.datas.js';
 
-  export const schemas = { ...dashboardConsolidadoSchemas, ...anotacoesSchemas, ...anexosSchemas, ListaEvidenciasViagem:z.object({data:z.array(evidenciaMetadadosSchema),meta:schemasMeta}), EvidenciaArquivo:z.string(), ...viagensSchemas, ...relatoriosSchemas, ...notificacoesSchemas, Erro: erro, ErroString: erroString, ErroSvo: erroSvo,
+  export const schemas = { ...fornecedoresSchemas, ...dashboardConsolidadoSchemas, ...anotacoesSchemas, ...anexosSchemas, ListaEvidenciasViagem:z.object({data:z.array(evidenciaMetadadosSchema),meta:schemasMeta}), EvidenciaArquivo:z.string(), ...viagensSchemas, ...relatoriosSchemas, ...notificacoesSchemas, Erro: erro, ErroString: erroString, ErroSvo: erroSvo,
     ErroUsuario: z.union([erro, erroString]), ErroOperacionalSvo: z.union([erro, erroSvo]), Exclusao: sucessoExclusao,
     ...veiculosSchemas, ...authSchemas, ...usuariosSchemas, ...auditoriaSchemas, ...motoristasSchemas, ...motoristasDisponibilidadeSchemas,
     ...abastecimentosSchemas, ...documentosSchemas, ...gestaoDocumentalSchemas, AlertasDocumentais: alertasDocumentais, ...dashboardSchemas, ...svoSchemas, ...svoConsultasSchemas, ...svoDashboardSchemas, ...svoOperacionalSchemas, ...solicitacoesSchemas, ...manutencoesSchemas };
   export type SchemaName = keyof typeof schemas;
-  export type Modulo = 'manutencoes' | 'anotacoes'| 'anexos'| 'viagens'|'relatorios'|'notificacoes'|'auth'|'usuarios'|'auditoria'|'dashboard'|'svo'|'veiculos'|'motoristas'|'abastecimentos'|'documentos'|'solicitacoes';
+  export type Modulo = 'fornecedores' | 'manutencoes' | 'anotacoes'| 'anexos'| 'viagens'|'relatorios'|'notificacoes'|'auth'|'usuarios'|'auditoria'|'dashboard'|'svo'|'veiculos'|'motoristas'|'abastecimentos'|'documentos'|'solicitacoes';
   export interface Operacao {
     id: string; modulo: Modulo; method: 'get'|'post'|'put'|'patch'|'delete'; path: string;
     perfis: string[]; response: SchemaName; status: number; body?: SchemaName;
@@ -50,6 +51,18 @@ const parametrosManutencao = (schema: typeof consultaIndicadoresManutencao | typ
   Object.entries(schema.shape).map(([name, value]) => ({ name, required: false, schema: value }));
 const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
   export const operations: Operacao[] = [
+    op('fornecedores','get','/api/fornecedores','ListaFornecedores',gestor,{
+      runtimeValidation:true, errors:[400,401,403,500],
+      query:Object.entries(consultaFornecedores.shape).map(([name,schema])=>({name,required:false,schema})),
+      notes:'Busca por razão social, nome fantasia ou CNPJ. Situação opcional. Paginação por razão social e ID com total filtrado.'}),
+    op('fornecedores','get','/api/fornecedores/{id}','DetalheFornecedor',gestor,{
+      runtimeValidation:true, errors:[400,401,403,404,500], notes:'Fornecedor com lista e total dos veículos locados vinculados.'}),
+    op('fornecedores','post','/api/fornecedores','RespostaFornecedor',gestor,{
+      body:'CriarFornecedor', runtimeValidation:true, errors:[400,401,403,409,413,415,500],
+      notes:'CNPJ numérico ou alfanumérico validado e normalizado. Ativo por padrão. Autor da sessão.'}),
+    op('fornecedores','patch','/api/fornecedores/{id}','RespostaFornecedor',gestor,{
+      body:'EditarFornecedor', runtimeValidation:true, errors:[400,401,403,404,409,413,415,500],
+      notes:'Edição parcial, incluindo situação cadastral. Preserva veículos vinculados. Autor da sessão.'}),
     op('viagens','post','/api/viagens','DetalheViagem',gestor,{status:200,body:'CriarViagem',runtimeValidation:true,errors:[400,401,403,404,409,413,415,500],notes:'Retorna viagem criada no agendamento; pedido sem viagem exige analise manual.'}),
     op('viagens','get','/api/viagens/pendentes-validacao','ListaViagens',gestor,{runtimeValidation:true,errors:[400,401,403,500],notes:'Viagens concluidas ainda nao validadas, com paginacao.',query:[{name:'pagina',required:false,schema:z.string().regex(/^[1-9]\d*$/)},{name:'limit',required:false,schema:z.string().regex(/^[1-9]\d*$/)}]}),
     op('viagens','patch','/api/viagens/{id}/encerrar','RespostaExecucaoViagem',['MOTORISTA'],{body:'ExecutarViagem',runtimeValidation:true,errors:[400,401,403,404,409,413,415,500],notes:'Encerra a viagem com quilometragem e foto obrigatorias.'}),
@@ -209,7 +222,7 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
     op('veiculos','get','/api/veiculos/{id}/foto','FotoVeiculoResposta',consultaFrota,{errors:[401,403,404,500,503],notes:'Foto privada JPEG ou PNG, ou null quando ausente.'}),
     op('veiculos','put','/api/veiculos/{id}/foto','FotoVeiculoResposta',gestor,{body:'FotoVeiculoEntrada',errors:[400,401,403,404,413,415,500,503],notes:'Substitui foto privada; máximo 1 MiB.'}),
     op('veiculos','get','/api/veiculos','ListaVeiculos',consultaFrota,{notes:'Lista completa id DESC, sem paginação. Piloto validado em runtime.'}),
-    op('veiculos','post','/api/veiculos','RespostaVeiculo',gestor,{body:'CriarVeiculo',errors:[400,401,403,409,413,415,500]}),
+    op('veiculos','post','/api/veiculos','RespostaVeiculo',gestor,{body:'CriarVeiculo',errors:[400,401,403,404,409,413,415,500]}),
     ...(['put','patch'] as const).map(method=>op('veiculos',method,'/api/veiculos/{id}','RespostaVeiculo',gestor,
       {body:'EditarVeiculo',errors:[400,401,403,404,409,413,415,500],notes:'Alteração parcial; campos não suportados ignorados. Sem mudança de estados/disponibilidade.'})),
     op('veiculos','delete','/api/veiculos/{id}','ExclusaoVeiculo',gestor,{errors:[401,403,404,500],notes:'200 com data.success; FK 23503 ainda recebe 500 legado, não 409.'}),

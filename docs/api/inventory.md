@@ -1,9 +1,13 @@
 # Inventário da API atual — #32
 
-Gerado por api:generate; não editar manualmente. 119 operações.
+Gerado por api:generate; não editar manualmente. 123 operações.
 
 | Método | Caminho | Perfis | Entrada | Sucesso | Erros | Runtime | Observações |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| GET | /api/fornecedores | ADM, GESTOR_FROTA | sem corpo | 200 ListaFornecedores | 400, 401, 403, 500, 405 | validado | Busca por razão social, nome fantasia ou CNPJ. Situação opcional. Paginação por razão social e ID com total filtrado. |
+| GET | /api/fornecedores/{id} | ADM, GESTOR_FROTA | sem corpo | 200 DetalheFornecedor | 400, 401, 403, 404, 500, 405 | validado | Fornecedor com lista e total dos veículos locados vinculados. |
+| POST | /api/fornecedores | ADM, GESTOR_FROTA | CriarFornecedor | 201 RespostaFornecedor | 400, 401, 403, 409, 413, 415, 500, 405 | validado | CNPJ numérico ou alfanumérico validado e normalizado. Ativo por padrão. Autor da sessão. |
+| PATCH | /api/fornecedores/{id} | ADM, GESTOR_FROTA | EditarFornecedor | 200 RespostaFornecedor | 400, 401, 403, 404, 409, 413, 415, 500, 405 | validado | Edição parcial, incluindo situação cadastral. Preserva veículos vinculados. Autor da sessão. |
 | POST | /api/viagens | ADM, GESTOR_FROTA | CriarViagem | 200 DetalheViagem | 400, 401, 403, 404, 409, 413, 415, 500, 405 | validado | Retorna viagem criada no agendamento; pedido sem viagem exige analise manual. |
 | GET | /api/viagens/pendentes-validacao | ADM, GESTOR_FROTA | sem corpo | 200 ListaViagens | 400, 401, 403, 500, 405 | validado | Viagens concluidas ainda nao validadas, com paginacao. |
 | PATCH | /api/viagens/{id}/encerrar | MOTORISTA | ExecutarViagem | 200 RespostaExecucaoViagem | 400, 401, 403, 404, 409, 413, 415, 500, 405 | validado | Encerra a viagem com quilometragem e foto obrigatorias. |
@@ -77,7 +81,7 @@ Gerado por api:generate; não editar manualmente. 119 operações.
 | GET | /api/veiculos/{id}/foto | ADM, GESTOR_FROTA, ATENDENTE_SVO | sem corpo | 200 FotoVeiculoResposta | 401, 403, 404, 500, 503, 405 | piloto | Foto privada JPEG ou PNG, ou null quando ausente. |
 | PUT | /api/veiculos/{id}/foto | ADM, GESTOR_FROTA | FotoVeiculoEntrada | 200 FotoVeiculoResposta | 400, 401, 403, 404, 413, 415, 500, 503, 405 | piloto | Substitui foto privada; máximo 1 MiB. |
 | GET | /api/veiculos | ADM, GESTOR_FROTA, ATENDENTE_SVO | sem corpo | 200 ListaVeiculos | 401, 403, 500, 405 | piloto | Lista completa id DESC, sem paginação. Piloto validado em runtime. |
-| POST | /api/veiculos | ADM, GESTOR_FROTA | CriarVeiculo | 201 RespostaVeiculo | 400, 401, 403, 409, 413, 415, 500, 405 | piloto | Formato atual preservado; query params não declarados são ignorados. |
+| POST | /api/veiculos | ADM, GESTOR_FROTA | CriarVeiculo | 201 RespostaVeiculo | 400, 401, 403, 404, 409, 413, 415, 500, 405 | piloto | Formato atual preservado; query params não declarados são ignorados. |
 | PUT | /api/veiculos/{id} | ADM, GESTOR_FROTA | EditarVeiculo | 200 RespostaVeiculo | 400, 401, 403, 404, 409, 413, 415, 500, 405 | piloto | Alteração parcial; campos não suportados ignorados. Sem mudança de estados/disponibilidade. |
 | PATCH | /api/veiculos/{id} | ADM, GESTOR_FROTA | EditarVeiculo | 200 RespostaVeiculo | 400, 401, 403, 404, 409, 413, 415, 500, 405 | piloto | Alteração parcial; campos não suportados ignorados. Sem mudança de estados/disponibilidade. |
 | DELETE | /api/veiculos/{id} | ADM, GESTOR_FROTA | sem corpo | 200 ExclusaoVeiculo | 401, 403, 404, 500, 405 | piloto | 200 com data.success; FK 23503 ainda recebe 500 legado, não 409. |

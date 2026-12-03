@@ -2,12 +2,14 @@ import { criarVeiculoSchema, editarVeiculoSchema, erroValidacaoVeiculo, veiculo 
 import { consultarVeiculos, placaExistente, inserirVeiculo, alterarVeiculo, removerVeiculo } from './veiculos.repository.js';
 import { ErroHttp } from '../../shared/http/errors.js';
 
-function dto(row: unknown) {
+function dto(row: unknown, incluirFornecedor = true) {
   // A conversão é a mesma serialização HTTP de Date do driver, sem converter ID/decimal.
-  return veiculo.parse(JSON.parse(JSON.stringify(row)));
+  const resultado = veiculo.parse(JSON.parse(JSON.stringify(row)));
+  if (!incluirFornecedor || !resultado.fornecedor_locacao_id) delete resultado.fornecedor_locacao_id;
+  return resultado;
 }
 /** Lista DTOs explícitos validados pela mesma fonte usada na geração. */
-export async function listar() { return (await consultarVeiculos()).map(dto); }
+export async function listar(incluirFornecedor: boolean) { return (await consultarVeiculos()).map(row => dto(row, incluirFornecedor)); }
 /** Valida e aplica somente as regras de cadastro já existentes. */
 export async function criar(body: unknown) {
   const result = criarVeiculoSchema.safeParse(body);

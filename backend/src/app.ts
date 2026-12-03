@@ -7,6 +7,7 @@ import { notificacoesRoute } from './modules/notificacoes/notificacoes.routes.js
 import { dashboardRoute } from './modules/dashboard/dashboard.routes.js';
 import { svoRoute } from './modules/svo/svo.routes.js';
 import { veiculosRoute } from './modules/veiculos/veiculos.routes.js';
+import { fornecedoresRoute } from './modules/fornecedores/fornecedores.routes.js';
 import { motoristasRoute } from './modules/motoristas/motoristas.routes.js';
 import { abastecimentosRoute } from './modules/abastecimentos/abastecimentos.routes.js';
 import { documentosRoute } from './modules/documentos/documentos.routes.js';
@@ -29,7 +30,7 @@ export function isolarFalhaDaRequisicao(response: ServerResponse, operacao: Prom
 }
 
 const handlers = { manutencoes: criarRotaManutencoes(guardarDisponibilidadeManutencao), anotacoes: anotacoesRoute, anexos: anexosRoute, relatorios: relatoriosRoute, notificacoes: notificacoesRoute, auth: authRoute, usuarios: usuariosRoute, auditoria: auditoriaRoute,
-  dashboard: dashboardRoute, svo: svoRoute, veiculos: veiculosRoute, motoristas: motoristasRoute,
+  dashboard: dashboardRoute, svo: svoRoute, veiculos: veiculosRoute, fornecedores: fornecedoresRoute, motoristas: motoristasRoute,
   abastecimentos: abastecimentosRoute, documentos: documentosRoute, solicitacoes: solicitacoesRoute, viagens: viagensRoute };
 const rotas = operations.map(operation => ({ path: routePattern(operation),
   methods: operations.filter(item => item.path === operation.path).map(item => item.method.toUpperCase()),
