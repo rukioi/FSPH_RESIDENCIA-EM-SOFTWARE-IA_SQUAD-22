@@ -34,6 +34,8 @@ CREATE SEQUENCE public."documento_veiculo_id_seq" AS bigint INCREMENT BY 1 MINVA
 ALTER SEQUENCE public."documento_veiculo_id_seq" OWNER TO "postgres";
 CREATE SEQUENCE public."escala_motorista_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 ALTER SEQUENCE public."escala_motorista_id_seq" OWNER TO "supabase_admin";
+CREATE SEQUENCE public."fornecedor_locacao_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
+ALTER SEQUENCE public."fornecedor_locacao_id_seq" OWNER TO "supabase_admin";
 CREATE SEQUENCE public."habilitacao_categoria_veiculo_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 ALTER SEQUENCE public."habilitacao_categoria_veiculo_id_seq" OWNER TO "supabase_admin";
 CREATE SEQUENCE public."indisponibilidade_motorista_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
@@ -159,6 +161,19 @@ CREATE TABLE public."escala_motorista" (
   "motivo_cancelamento" text
 );
 ALTER TABLE public."escala_motorista" OWNER TO "supabase_admin";
+CREATE TABLE public."fornecedor_locacao" (
+  "id" bigint DEFAULT nextval('fornecedor_locacao_id_seq'::regclass) NOT NULL,
+  "razao_social" character varying(255) NOT NULL,
+  "nome_fantasia" character varying(255) NOT NULL,
+  "cnpj" character varying(14) NOT NULL,
+  "telefone" character varying(32) NOT NULL,
+  "email" character varying(254) NOT NULL,
+  "endereco" character varying(500) NOT NULL,
+  "ativo" boolean DEFAULT true NOT NULL,
+  "criado_em" timestamp with time zone DEFAULT now() NOT NULL,
+  "atualizado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE public."fornecedor_locacao" OWNER TO "supabase_admin";
 CREATE TABLE public."habilitacao_categoria_veiculo" (
   "id" bigint DEFAULT nextval('habilitacao_categoria_veiculo_id_seq'::regclass) NOT NULL,
   "categoria_cnh" character varying(5) NOT NULL,
@@ -358,7 +373,8 @@ CREATE TABLE public."veiculo" (
   "vinculo" character varying(10) DEFAULT 'PROPRIO'::character varying NOT NULL,
   "fornecedor_locacao" character varying(255),
   "ativo" boolean,
-  "capacidade_tanque" numeric
+  "capacidade_tanque" numeric,
+  "fornecedor_locacao_id" bigint
 );
 ALTER TABLE public."veiculo" OWNER TO "postgres";
 CREATE TABLE public."viagem" (
@@ -410,6 +426,7 @@ ALTER SEQUENCE public."anotacao_id_seq" OWNED BY public."anotacao"."id";
 ALTER SEQUENCE public."documento_historico_id_seq" OWNED BY public."documento_historico"."id";
 ALTER SEQUENCE public."documento_veiculo_id_seq" OWNED BY public."documento_veiculo"."id";
 ALTER SEQUENCE public."escala_motorista_id_seq" OWNED BY public."escala_motorista"."id";
+ALTER SEQUENCE public."fornecedor_locacao_id_seq" OWNED BY public."fornecedor_locacao"."id";
 ALTER SEQUENCE public."habilitacao_categoria_veiculo_id_seq" OWNED BY public."habilitacao_categoria_veiculo"."id";
 ALTER SEQUENCE public."indisponibilidade_motorista_id_seq" OWNED BY public."indisponibilidade_motorista"."id";
 ALTER SEQUENCE public."log_atividade_id_seq" OWNED BY public."log_atividade"."id";
@@ -459,6 +476,10 @@ ALTER TABLE public."escala_motorista" ADD CONSTRAINT "escala_motorista_intervalo
 ALTER TABLE public."escala_motorista" ADD CONSTRAINT "escala_motorista_pkey" PRIMARY KEY (id);
 ALTER TABLE public."escala_motorista" ADD CONSTRAINT "escala_motorista_sem_sobreposicao" EXCLUDE USING gist (int8range(motorista_id, motorista_id, '[]'::text) WITH =, tstzrange(inicio, fim, '[)'::text) WITH &&) WHERE (estado = 'VIGENTE'::text);
 ALTER TABLE public."escala_motorista" ADD CONSTRAINT "escala_motorista_situacao_check" CHECK (situacao = ANY (ARRAY['EM_ESCALA'::text, 'FORA_DE_ESCALA'::text]));
+ALTER TABLE public."fornecedor_locacao" ADD CONSTRAINT "fornecedor_locacao_campos_preenchidos_check" CHECK (razao_social::text ~ '[^[:space:]]'::text AND nome_fantasia::text ~ '[^[:space:]]'::text AND telefone::text ~ '[^[:space:]]'::text AND email::text ~ '[^[:space:]]'::text AND endereco::text ~ '[^[:space:]]'::text);
+ALTER TABLE public."fornecedor_locacao" ADD CONSTRAINT "fornecedor_locacao_cnpj_formato_check" CHECK (cnpj::text ~ '^[A-Z0-9]{12}[0-9]{2}$'::text);
+ALTER TABLE public."fornecedor_locacao" ADD CONSTRAINT "fornecedor_locacao_cnpj_key" UNIQUE (cnpj);
+ALTER TABLE public."fornecedor_locacao" ADD CONSTRAINT "fornecedor_locacao_pkey" PRIMARY KEY (id);
 ALTER TABLE public."habilitacao_categoria_veiculo" ADD CONSTRAINT "habilitacao_categoria_veiculo_categoria_cnh_check" CHECK (categoria_cnh::text = ANY (ARRAY['A'::text, 'B'::text, 'C'::text, 'D'::text, 'E'::text]));
 ALTER TABLE public."habilitacao_categoria_veiculo" ADD CONSTRAINT "habilitacao_categoria_veiculo_classe_veicular_check" CHECK (char_length(btrim(classe_veicular)) >= 1 AND char_length(btrim(classe_veicular)) <= 100);
 ALTER TABLE public."habilitacao_categoria_veiculo" ADD CONSTRAINT "habilitacao_categoria_veiculo_fonte_normativa_check" CHECK (char_length(btrim(fonte_normativa)) >= 1 AND char_length(btrim(fonte_normativa)) <= 500);
@@ -531,6 +552,7 @@ ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "solicitacao_viagem_retor
 ALTER TABLE public."usuario" ADD CONSTRAINT "usuario_email_key" UNIQUE (email);
 ALTER TABLE public."usuario" ADD CONSTRAINT "usuario_pkey" PRIMARY KEY (id);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_capacidade_tanque_check" CHECK (capacidade_tanque IS NULL OR capacidade_tanque > 0::numeric);
+ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_fornecedor_locacao_vinculo_check" CHECK (fornecedor_locacao_id IS NULL OR vinculo::text = 'LOCADO'::text);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_pkey" PRIMARY KEY (id);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_placa_key" UNIQUE (placa);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_vinculo_check" CHECK (vinculo IN ('PROPRIO', 'LOCADO'));
@@ -609,6 +631,7 @@ ALTER TABLE public."solicitacao_obito" ADD CONSTRAINT "solicitacao_obito_triador
 ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "fk_solicitacao_viagem_motorista" FOREIGN KEY (motorista_id) REFERENCES motorista(id) ON DELETE SET NULL;
 ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "fk_solicitacao_viagem_veiculo" FOREIGN KEY (veiculo_id) REFERENCES veiculo(id) ON DELETE SET NULL;
 ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "solicitacao_viagem_solicitante_id_fkey" FOREIGN KEY (solicitante_id) REFERENCES usuario(id);
+ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_fornecedor_locacao_fk" FOREIGN KEY (fornecedor_locacao_id) REFERENCES fornecedor_locacao(id) ON DELETE RESTRICT;
 ALTER TABLE public."viagem" ADD CONSTRAINT "viagem_motorista_id_fkey" FOREIGN KEY (motorista_id) REFERENCES motorista(id);
 ALTER TABLE public."viagem" ADD CONSTRAINT "viagem_solicitacao_id_fkey" FOREIGN KEY (solicitacao_id) REFERENCES solicitacao_viagem(id);
 ALTER TABLE public."viagem" ADD CONSTRAINT "viagem_validada_por_fk" FOREIGN KEY (validada_por_id) REFERENCES usuario(id);
@@ -653,6 +676,7 @@ CREATE INDEX solicitacao_viagem_fila_pendente_idx ON public.solicitacao_viagem U
 CREATE INDEX solicitacao_viagem_motorista_reserva_idx ON public.solicitacao_viagem USING btree (motorista_id, data_hora_saida) INCLUDE (data_hora_retorno_previsto) WHERE (status = ANY (ARRAY['AGENDADA'::status_solicitacao, 'PRONTA_PARA_INICIAR'::status_solicitacao, 'EM_ANDAMENTO'::status_solicitacao]));
 CREATE INDEX solicitacao_viagem_saida_status_idx ON public.solicitacao_viagem USING btree (data_hora_saida, status, id);
 CREATE INDEX solicitacao_viagem_veiculo_reserva_idx ON public.solicitacao_viagem USING btree (veiculo_id, data_hora_saida) INCLUDE (data_hora_retorno_previsto) WHERE (status = ANY (ARRAY['AGENDADA'::status_solicitacao, 'PRONTA_PARA_INICIAR'::status_solicitacao, 'EM_ANDAMENTO'::status_solicitacao]));
+CREATE INDEX veiculo_fornecedor_locacao_idx ON public.veiculo USING btree (fornecedor_locacao_id) WHERE (fornecedor_locacao_id IS NOT NULL);
 CREATE INDEX viagem_motorista_status_idx ON public.viagem USING btree (motorista_id, status, data_inicio DESC);
 CREATE INDEX viagem_status_periodo_idx ON public.viagem USING btree (status, data_inicio DESC);
 ALTER TABLE public."abastecimento" DISABLE ROW LEVEL SECURITY;
@@ -836,6 +860,20 @@ GRANT TRUNCATE ON TABLE public."escala_motorista" TO "supabase_admin";
 GRANT REFERENCES ON TABLE public."escala_motorista" TO "supabase_admin";
 GRANT TRIGGER ON TABLE public."escala_motorista" TO "supabase_admin";
 GRANT MAINTAIN ON TABLE public."escala_motorista" TO "supabase_admin";
+ALTER TABLE public."fornecedor_locacao" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."fornecedor_locacao" NO FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."fornecedor_locacao" FROM PUBLIC, postgres, anon, authenticated, service_role;
+GRANT INSERT ON TABLE public."fornecedor_locacao" TO "postgres";
+GRANT SELECT ON TABLE public."fornecedor_locacao" TO "postgres";
+GRANT UPDATE ON TABLE public."fornecedor_locacao" TO "postgres";
+GRANT INSERT ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT SELECT ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT UPDATE ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT DELETE ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT TRUNCATE ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT REFERENCES ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT TRIGGER ON TABLE public."fornecedor_locacao" TO "supabase_admin";
+GRANT MAINTAIN ON TABLE public."fornecedor_locacao" TO "supabase_admin";
 ALTER TABLE public."habilitacao_categoria_veiculo" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."habilitacao_categoria_veiculo" NO FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public."habilitacao_categoria_veiculo" FROM PUBLIC, postgres, anon, authenticated, service_role;
@@ -1355,6 +1393,11 @@ GRANT USAGE ON SEQUENCE public."escala_motorista_id_seq" TO "service_role";
 GRANT SELECT ON SEQUENCE public."escala_motorista_id_seq" TO "supabase_admin";
 GRANT UPDATE ON SEQUENCE public."escala_motorista_id_seq" TO "supabase_admin";
 GRANT USAGE ON SEQUENCE public."escala_motorista_id_seq" TO "supabase_admin";
+REVOKE ALL ON SEQUENCE public."fornecedor_locacao_id_seq" FROM PUBLIC, postgres, anon, authenticated, service_role;
+GRANT USAGE ON SEQUENCE public."fornecedor_locacao_id_seq" TO "postgres";
+GRANT SELECT ON SEQUENCE public."fornecedor_locacao_id_seq" TO "supabase_admin";
+GRANT UPDATE ON SEQUENCE public."fornecedor_locacao_id_seq" TO "supabase_admin";
+GRANT USAGE ON SEQUENCE public."fornecedor_locacao_id_seq" TO "supabase_admin";
 REVOKE ALL ON SEQUENCE public."habilitacao_categoria_veiculo_id_seq" FROM PUBLIC, postgres, anon, authenticated, service_role;
 GRANT SELECT ON SEQUENCE public."habilitacao_categoria_veiculo_id_seq" TO "postgres";
 GRANT UPDATE ON SEQUENCE public."habilitacao_categoria_veiculo_id_seq" TO "postgres";
