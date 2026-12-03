@@ -1,5 +1,6 @@
 import { Link } from '../../app/routes/router';
 import { ROTAS } from '../../app/routes/rotas';
+import { Icone } from '../../shared/components/Icone';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import "./Viagens.css";
@@ -1138,6 +1139,9 @@ function BottomNavigation({ active = "home", onHome, onTrips, onNotifications, o
         {notificationCount > 0 && <span className="notification-count-badge" aria-label={`${notificationCount} mensagens`}>{notificationCount > 99 ? "99+" : notificationCount}</span>}
         <span>Notificações</span>
       </button>
+      <Link className="nav-item" para={ROTAS.svoMinhasOrdens}>
+        <Icone nome="solicitacoes" /><span>Minhas Ordens</span>
+      </Link>
       <button className={`nav-item ${active === "profile" ? "active" : ""}`} type="button" onClick={onProfile} aria-label="Ir para Perfil"><UserIcon /><span>Perfil</span></button>
     </nav>
   );

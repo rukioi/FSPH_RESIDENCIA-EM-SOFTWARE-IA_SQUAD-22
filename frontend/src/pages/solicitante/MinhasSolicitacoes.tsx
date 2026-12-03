@@ -112,7 +112,7 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
 
           return {
             id: String(item.id),
-            codigo: item.codigoExibicao || item.codigo,
+            codigo: item.codigoExibicao || `#${item.codigo}`,
             solicitante: item.solicitante?.nome ?? usuario.nome ?? '',
             instituicao: '',
             data,
@@ -183,10 +183,10 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
   }
 
   return (
-    <>
+    <div className="sol-tabela--solicitante">
       <div className="pagina__topo">
         <div>
-          <h1 className="pagina__titulo">Minhas Solicitações</h1>
+          <h1 id="minhas-solicitacoes-titulo" className="pagina__titulo">Minhas Solicitações</h1>
           <p className="pagina__descricao">
             Acompanhe suas solicitações de transporte.
           </p>
@@ -307,35 +307,37 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
             </p>
 
             <div className="sol-tabela-wrap">
-              <table className="sol-tabela">
-                <thead>
-                  <tr>
-                    <th>Ticket</th>
-                    <th>Solicitada em</th>
-                    <th>Origem → Destino</th>
-                    <th>Data prevista</th>
-                    <th>Status</th>
-                    <th>
-                      <span className="sr-only">Ações</span>
-                    </th>
+              <table className="sol-tabela" role="table" aria-labelledby="minhas-solicitacoes-titulo">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Ticket</th>
+                    <th role="columnheader" scope="col">Solicitada em</th>
+                    <th role="columnheader" scope="col">Origem → Destino</th>
+                    <th role="columnheader" scope="col">Data prevista</th>
+                    <th role="columnheader" scope="col">Status</th>
+                    <th role="columnheader" scope="col">Ações</th>
                   </tr>
                 </thead>
 
-                <tbody>
+                <tbody role="rowgroup">
                   {pag.visiveis.map((s) => (
-                    <tr key={s.id}>
-                      <td className="sol-tabela__ticket">#{s.codigo}</td>
-                      <td>{s.criadaEm ? s.criadaEm.slice(0, 10) : '—'}</td>
-                      <td>
+                    <tr key={s.id} role="row">
+                      <td role="cell" className="sol-tabela__ticket">{s.codigo}</td>
+                      <td role="cell" className="sol-tabela__solicitada">
+                        <span className="sol-tabela__rotulo-movel" aria-hidden="true">Solicitada em </span>
+                        {s.criadaEm ? s.criadaEm.slice(0, 10) : '—'}
+                      </td>
+                      <td role="cell" className="sol-tabela__trajeto">
                         {s.origem} → {s.destino}
                       </td>
-                      <td>
+                      <td role="cell" className="sol-tabela__prevista">
+                        <span className="sol-tabela__rotulo-movel" aria-hidden="true">Data prevista </span>
                         {formatarData(s.data)} · {s.horario}
                       </td>
-                      <td>
+                      <td role="cell" className="sol-tabela__status">
                         <StatusSolicitacao status={s.status} />
                       </td>
-                      <td>
+                      <td role="cell" className="sol-tabela__detalhe">
                         <button
                           type="button"
                           className="sol-link"
@@ -361,6 +363,6 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
           </>
         )}
       </section>
-    </>
+    </div>
   )
 }

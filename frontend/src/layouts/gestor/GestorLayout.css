@@ -327,8 +327,8 @@ button:focus-visible {
   .shell--gestor:not(.shell--aberto) .menu__item { justify-content: center; padding: 0; }
 }
 @media (max-width: 900px) {
-  .shell--gestor .cabecalho__caminho { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .shell--gestor .cabecalho__direita { flex-shrink: 0; }
+  :is(.shell--gestor, .shell--solicitante) .cabecalho__caminho { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(.shell--gestor, .shell--solicitante) .cabecalho__direita { flex-shrink: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell--gestor, .shell--gestor .menu { transition: none; }

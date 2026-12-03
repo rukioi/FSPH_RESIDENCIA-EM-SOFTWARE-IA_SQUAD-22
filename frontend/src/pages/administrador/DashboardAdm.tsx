@@ -2,6 +2,7 @@ import { DatePicker } from '../../shared/components/DatePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRemoteData } from '../../shared/api/useRemoteData';
 import { buscarDashboardConsolidado, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
+import { buscarDetalheSolicitacao } from '../../shared/services/solicitacoes.service';
 import { ROTAS, rotaSolicitacao } from '../../app/routes/rotas';
 import { Link } from '../../app/routes/router';
 import { DistribuicaoGestor } from '../../features/dashboard/DistribuicaoGestor';
@@ -30,6 +31,24 @@ export function DashboardAdmin() {
   // O ADM sempre recebe a visão GESTAO; qualquer outra resposta é tratada como ausência de dados.
   const consolidado = resumo.data && resumo.data.visao === 'GESTAO' ? resumo.data : null;
   const dados = consolidado?.gestao ?? null;
+  const carregarDetalhesDasViagens = useCallback(async (signal: AbortSignal) => {
+    if (!consolidado) return null;
+    const idsResumidos = new Set(consolidado.gestao.proximasViagens.map(item => String(item.id)));
+    const idsFuturos = new Set(consolidado.viagens.proximas.map(viagem => viagem.solicitacaoId));
+    const idsSemDetalhe = [...idsFuturos].filter(id => !idsResumidos.has(id));
+    const respostas = await Promise.allSettled(idsSemDetalhe.map(id => buscarDetalheSolicitacao(id)));
+    signal.throwIfAborted();
+    const detalhes = new Map(respostas.flatMap((resposta, indice) => {
+      const id = idsSemDetalhe[indice];
+      return resposta.status === 'fulfilled' && String(resposta.value.id) === id
+        ? [[id, resposta.value] as const]
+        : [];
+    }));
+    return { consolidado, detalhes };
+  }, [consolidado]);
+  const detalhesDasViagens = useRemoteData(carregarDetalhesDasViagens, null);
+  const detalhesAtuais = detalhesDasViagens.data?.consolidado === consolidado
+    ? detalhesDasViagens.data.detalhes : null;
   const ultimaAtualizacao = useRef(0);
 
   useEffect(() => {
@@ -70,7 +89,26 @@ export function DashboardAdmin() {
         <section className="painel-operacional gestor-painel"><h2>Visão geral dos chamados</h2><p>Acompanhe as solicitações previstas para o período.</p><DistribuicaoGestor itens={dados.solicitacoesPorStatus} /><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>
         <section className="painel-operacional gestor-painel"><h2>Atividade recente</h2><p>Últimas movimentações das solicitações do período.</p><ul className="dashboard-lista">{dados.indicadores.atividadeRecente.length ? dados.indicadores.atividadeRecente.map(item => <li key={item.id}><span>{dataCivil(item.dataHora)} · {item.descricao}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.solicitacaoId))}>Ver</Link></li>) : <li>Nenhuma atividade recente neste período.</li>}</ul></section>
         <section className="painel-operacional gestor-painel"><h2 id="adm-frota">Situação da frota</h2><p>Acompanhe a situação atual dos veículos.</p><DistribuicaoGestor itens={dados.veiculosPorStatus} frota /><Link para={ROTAS.veiculosGestor}>Ver veículos →</Link></section>
-        <section className="painel-operacional gestor-painel"><h2 id="adm-viagens">Próximas viagens</h2><p>Agendadas ou prontas no período selecionado.</p><ul className="dashboard-lista">{dados.proximasViagens.length ? dados.proximasViagens.map(item => <li key={item.id}><span>{dataCivil(item.data_hora_saida)} · {item.codigo}<br />{item.origem} → {item.destino}<br />{nomeStatus(item.status)}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.id))}>Ver</Link></li>) : <li>Nenhuma viagem programada para este período.</li>}</ul></section>
+        <section className="painel-operacional gestor-painel"><h2 id="adm-viagens">Próximas viagens</h2>
+          <p>Saídas futuras de viagens agendadas dentro do período selecionado.</p>
+          <ul className="dashboard-lista">
+            {consolidado.viagens.proximas.length ? consolidado.viagens.proximas.map(viagem => {
+              const solicitacao = dados.proximasViagens.find(item => String(item.id) === viagem.solicitacaoId)
+                ?? detalhesAtuais?.get(viagem.solicitacaoId);
+              return <li key={viagem.id}>
+                <span>{dataCivil(viagem.saida)}
+                  {solicitacao ? <> · {solicitacao.codigo}<br />{solicitacao.origem} → {solicitacao.destino}
+                    <br />{nomeStatus(solicitacao.status)}</> : <><br />
+                    {detalhesAtuais || detalhesDasViagens.error
+                      ? <span role="alert">Detalhes indisponíveis.</span>
+                      : <span role="status">Carregando detalhes…</span>}
+                  </>}
+                </span>
+                <Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, viagem.solicitacaoId)}>Ver</Link>
+              </li>;
+            }) : <li>Nenhuma viagem futura agendada para este período.</li>}
+          </ul>
+        </section>
         <section className="painel-operacional gestor-painel"><h2>Pendências documentais</h2><p>Documentos vencidos ou com vencimento nos próximos 30 dias.</p>{pendencias.loading && !pendencias.data ? <p role="status">Carregando pendências…</p> : <>{pendencias.error && <div className="gestor-aviso" role="alert"><span>Não foi possível atualizar as pendências.</span><button type="button" onClick={pendencias.retry}>Recarregar</button></div>}{pendencias.data && <ul className="dashboard-lista">{pendencias.data.motoristas.length + pendencias.data.documentos.length === 0 && <li>Nenhuma pendência encontrada.</li>}{pendencias.data.motoristas.map(item => <li className={item.situacao === 'VENCIDO' ? 'pendencia--critica' : 'pendencia--atencao'} key={`m${item.id}`}><span>CNH · {item.nome}<br />{item.situacao === 'VENCIDO' ? 'Vencida' : 'Próxima do vencimento'} · {dataCivil(item.vencimento)}</span><Link para={ROTAS.motoristasGestor}>Motoristas</Link></li>)}{pendencias.data.documentos.map(item => <li className={item.situacao === 'VENCIDO' ? 'pendencia--critica' : 'pendencia--atencao'} key={`d${item.id}`}><span>{item.tipo_documento} · {item.placa}<br />{item.situacao === 'VENCIDO' ? 'Vencido' : 'Próximo do vencimento'} · {dataCivil(item.vencimento)}</span><Link para={ROTAS.veiculosGestor}>Veículos</Link></li>)}</ul>}</>}<Link para={ROTAS.documentosAdm}>Ver documentos →</Link></section>
         <section className="painel-operacional gestor-painel"><h2 id="adm-fila">Aguardando análise</h2><p>Solicitações que aguardam decisão do Gestor.</p><ul className="dashboard-lista">{dados.indicadores.filaAguardandoAnalise.length ? dados.indicadores.filaAguardandoAnalise.map(item => <li key={item.id}><span>{item.codigoExibicao}<br />{item.origem} → {item.destino}<br />Criado em {dataCivil(item.criadoEm)}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.id))}>Analisar</Link></li>) : <li>Nenhum chamado aguardando análise.</li>}</ul><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>
       </div>

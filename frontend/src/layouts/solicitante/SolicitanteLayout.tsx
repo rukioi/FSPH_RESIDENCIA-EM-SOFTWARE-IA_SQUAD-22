@@ -33,7 +33,7 @@ export function SolicitanteLayout({ children, usuario: sessao }: { children: Rea
     itemClicado
 
   return (
-    <div className={menuAberto ? 'shell shell--aberto' : 'shell'}>
+    <div className={menuAberto ? 'shell shell--solicitante shell--aberto' : 'shell shell--solicitante'}>
       <aside id="menu-solicitante" className="menu" inert={menuMovel && !menuAberto}>
         <div className="menu__marca">
           <MarcaInstitucional />
