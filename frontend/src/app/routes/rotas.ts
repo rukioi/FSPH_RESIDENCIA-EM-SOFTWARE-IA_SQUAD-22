@@ -3,6 +3,7 @@ import { idValido } from '../../shared/api/bigint';
 export const ROTAS = {
   manutencoesAdm: '/admin/manutencoes',
   manutencoesGestor: '/gestor/manutencoes',
+  fornecedoresGestor: '/gestor/fornecedores',
   notificacoes: "/notificacoes",
   login: "/login",
   loginMotorista: "/motorista/login",
@@ -53,9 +54,8 @@ export function rotaOrdemSvo(id: string | number): string {
   return `/svo/ordens/${encodeURIComponent(String(id))}`;
 }
 
-/** Monta a URL para preparar o despacho de uma ordem SVO. */
 export function rotaDespachoSvo(id: string | number): string {
-  return `/svo/ordens/${encodeURIComponent(String(id))}/despacho`;
+  return `${rotaOrdemSvo(id)}/despacho`;
 }
 
 export function rotaExecucaoOrdemSvo(id: string | number): string {
@@ -76,7 +76,12 @@ export function lerDetalheSvo(caminho: string) {
     };
   }
   const ordem = /^\/svo\/ordens\/([1-9]\d*)(?:\/(despacho))?$/.exec(caminho);
-  if (ordem) return { id: ordem[1], tela: ordem[2] ? "despacho" as const : "ordem" as const };
+  if (ordem) {
+    return {
+      id: ordem[1],
+      tela: ordem[2] === "despacho" ? ("despacho" as const) : ("ordem" as const),
+    };
+  }
   const equipe = /^\/svo\/equipe\/ordens\/([1-9]\d*)\/execucao$/.exec(caminho);
   return equipe ? { id: equipe[1], tela: "execucao" as const } : null;
 }
@@ -184,6 +189,15 @@ export function rotaDetalheVeiculo(id: string) {
 
 export function lerRotaDetalheVeiculo(caminho: string) {
   return lerId(caminho, ROTAS.veiculosGestor);
+}
+
+export function rotaDetalheFornecedor(id: string) {
+  return `${ROTAS.fornecedoresGestor}/${encodeURIComponent(id)}`;
+}
+
+export function lerRotaDetalheFornecedor(caminho: string) {
+  const id = lerId(caminho, ROTAS.fornecedoresGestor);
+  return id && /^[1-9]\d{0,18}$/.test(id) ? id : null;
 }
 
 /** Lê o identificador BIGINT da rota de detalhe sem convertê-lo em Number. */
