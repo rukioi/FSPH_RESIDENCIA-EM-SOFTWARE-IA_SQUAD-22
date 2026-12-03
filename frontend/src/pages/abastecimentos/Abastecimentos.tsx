@@ -14,7 +14,7 @@ import { IconeGestor } from "../../shared/components/IconeGestor";
 import "./Abastecimentos.css";
 import { Link } from "../../app/routes/router";
 import {
-  rotaHistoricoAbastecimentosVeiculo,
+  ROTAS, rotaHistoricoAbastecimentosVeiculo,
 } from "../../app/routes/rotas";
 
 const carregar = async (signal: AbortSignal) => {
@@ -191,18 +191,21 @@ export function Abastecimentos() {
           <h1>Abastecimentos</h1>
           <p>Registre e acompanhe os abastecimentos da frota.</p>
         </div>
-        <button
-          ref={abrir}
-          className="abastecimentos__primario"
-          type="button"
-          onClick={() => {
-            setErro("");
-            setAviso("");
-            dialogo.current?.showModal();
-          }}
-        >
-          <IconeGestor nome="mais" /> Registrar abastecimento
-        </button>
+        <div className="abastecimentos__cabecalho-acoes">
+          <Link className="btn btn--secundario" para={ROTAS.indicadoresAbastecimentosGestor}>Indicadores de abastecimento</Link>
+          <button
+            ref={abrir}
+            className="abastecimentos__primario"
+            type="button"
+            onClick={() => {
+              setErro("");
+              setAviso("");
+              dialogo.current?.showModal();
+            }}
+          >
+            <IconeGestor nome="mais" /> Registrar abastecimento
+          </button>
+        </div>
       </header>
       {erroDownload && (
         <p role="alert" className="abastecimentos__aviso">
