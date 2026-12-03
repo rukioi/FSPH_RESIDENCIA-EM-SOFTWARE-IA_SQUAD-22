@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ApiError } from '../../shared/api/errors'
 import './NovaSolicitacaoPreview.css'
 
 export type NovaSolicitacaoDados = {
@@ -12,23 +13,34 @@ export type NovaSolicitacaoDados = {
 export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
   onVoltar?: () => void; onConfirmar?: (dados: NovaSolicitacaoDados) => void | Promise<void>
 }) {
-  const enviandoRef = useRef(false)
+  const envioBloqueado = useRef(false)
   const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState('')
+  const [falha, setFalha] = useState<{ mensagem: string; resultadoIncerto: boolean } | null>(null)
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (!onConfirmar || enviandoRef.current) return
+    if (!onConfirmar || envioBloqueado.current) return
+    if (!navigator.onLine) {
+      setFalha({ mensagem: 'Sem conexão. Reconecte-se e tente novamente.', resultadoIncerto: false })
+      return
+    }
     const campos = new FormData(evento.currentTarget)
     const texto = (nome: string) => String(campos.get(nome) ?? '').trim()
-    enviandoRef.current = true
-    setEnviando(true); setErro('')
+    envioBloqueado.current = true
+    setEnviando(true)
+    setFalha(null)
     try {
       await onConfirmar({ nomeFalecido: texto('nomeFalecido'), localFalecimento: texto('localFalecimento'),
         endereco: texto('endereco'), nomeSolicitante: texto('nomeSolicitante'), telefoneSolicitante: texto('telefoneSolicitante'),
         parentesco: texto('parentesco'), pontoReferencia: texto('pontoReferencia'), observacoesMedicas: texto('observacoesMedicas') })
     } catch (error) {
-      setErro(error instanceof Error ? error.message : 'Não foi possível registrar a solicitação.')
-    } finally { enviandoRef.current = false; setEnviando(false) }
+      const resultadoIncerto = error instanceof ApiError
+        && (error.status === 0 || (error.status >= 500 && error.status < 600) || error.code === 'RESPOSTA_INVALIDA')
+      const mensagem = resultadoIncerto
+        ? 'Não foi possível confirmar o registro. Consulte as solicitações antes de fazer um novo cadastro.'
+        : error instanceof Error ? error.message : 'Não foi possível registrar a solicitação.'
+      envioBloqueado.current = resultadoIncerto
+      setFalha({ mensagem, resultadoIncerto })
+    } finally { setEnviando(false) }
   }
   return (
     <div className="nova-svo">
@@ -174,7 +186,7 @@ export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
 
           </fieldset>
           {enviando && <p role="status">Registrando solicitação...</p>}
-          {erro && <p role="alert">{erro}</p>}
+          {falha && <p id="nova-svo-falha" role="alert">{falha.mensagem}</p>}
           {!onConfirmar && <p className="nova-svo__nota" id="confirmacao-preview">O envio da solicitação está indisponível nesta prévia.</p>}
           <div className="nova-svo__acoes">
             <button
@@ -182,14 +194,14 @@ export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
               className="nova-svo__botao nova-svo__botao--secundario"
               onClick={onVoltar} disabled={enviando}
             >
-              {onConfirmar ? "← Voltar" : "Cancelar"}
+              {falha?.resultadoIncerto ? 'Consultar solicitações' : onConfirmar ? '← Voltar' : 'Cancelar'}
             </button>
 
             <button
               type="submit"
               className="nova-svo__botao nova-svo__botao--primario"
-              disabled={!onConfirmar || enviando}
-              aria-describedby={onConfirmar ? undefined : "confirmacao-preview"}
+              disabled={!onConfirmar || enviando || falha?.resultadoIncerto}
+              aria-describedby={falha?.resultadoIncerto ? 'nova-svo-falha' : onConfirmar ? undefined : 'confirmacao-preview'}
             >
               {onConfirmar ? (enviando ? "Registrando..." : "Registrar") : "Confirmar solicitação"}
             </button>

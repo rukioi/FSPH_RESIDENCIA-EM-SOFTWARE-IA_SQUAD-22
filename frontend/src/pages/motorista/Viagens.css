@@ -396,6 +396,13 @@ button, input { font: inherit; }
 .nav-item svg { width: 21px; height: 21px; }
 .nav-item.active { color: #075ce5; }
 
+.bottom-navigation a.nav-item {
+  min-width: 40px;
+  min-height: 40px;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .bottom-navigation .nav-item:nth-child(3)::after {
   content: none !important;
   display: none !important;

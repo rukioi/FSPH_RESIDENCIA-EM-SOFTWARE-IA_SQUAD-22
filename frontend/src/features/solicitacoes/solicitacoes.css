@@ -179,6 +179,9 @@
 .sol-tabela__ticket {
   font-weight: 900;
 }
+.sol-tabela--solicitante .sol-tabela__rotulo-movel {
+  display: none;
+}
 
 .sol-acoes {
   display: flex;
@@ -243,6 +246,24 @@
 }
 
 /* ---------- Responsivo ---------- */
+.shell--gestor .sol-tabela .sol-acao {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (min-width: 1280px) {
+  .shell--gestor .sol-tabela :is(th, td) {
+    padding-inline: 12px;
+  }
+  .shell--gestor .sol-tabela td:is(:first-child, :nth-child(3), :nth-child(4), :nth-child(5)) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 1101px) {
+  .sol-tabela--solicitante .sol-filtros {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(10.5rem, 1fr)) minmax(9rem, 1fr) auto;
+  }
+}
 @media (max-width: 1100px) {
   .sol-filtros {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -254,6 +275,13 @@
 @media (max-width: 900px) {
   .sol-grade--3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shell--gestor .sol-tabela :is(th, td):last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    padding-inline: 12px;
+    background: var(--branco);
+    box-shadow: -1px 0 var(--borda);
   }
 }
 @media (max-width: 640px) {
@@ -268,5 +296,75 @@
   }
   .sol-acoes-form .btn {
     flex: 1;
+  }
+
+  .sol-tabela--solicitante .pagina__topo > .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .sol-tabela--solicitante .sol-tabela {
+    display: block;
+    padding: 12px 16px;
+    background: var(--fundo);
+  }
+  .sol-tabela--solicitante thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sol-tabela--solicitante tbody {
+    display: grid;
+    gap: 12px;
+  }
+  .sol-tabela--solicitante tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ticket status"
+      "trajeto trajeto"
+      "solicitada solicitada"
+      "prevista prevista"
+      "detalhe detalhe";
+    gap: 8px 12px;
+    align-items: start;
+    padding: 12px;
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    background: var(--branco);
+  }
+  .sol-tabela--solicitante .sol-tabela td {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sol-tabela--solicitante .sol-tabela__ticket { grid-area: ticket; }
+  .sol-tabela--solicitante .sol-tabela__status { grid-area: status; }
+  .sol-tabela--solicitante .sol-tabela__trajeto { grid-area: trajeto; }
+  .sol-tabela--solicitante .sol-tabela__solicitada {
+    grid-area: solicitada;
+    color: var(--texto-suave);
+    font-size: 13px;
+  }
+  .sol-tabela--solicitante .sol-tabela__prevista {
+    grid-area: prevista;
+    color: var(--texto-suave);
+    font-size: 13px;
+  }
+  .sol-tabela--solicitante .sol-tabela__rotulo-movel {
+    display: inline;
+  }
+  .sol-tabela--solicitante .sol-tabela__detalhe {
+    grid-area: detalhe;
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid var(--borda);
+  }
+  .sol-tabela--solicitante .sol-link {
+    min-height: 40px;
   }
 }

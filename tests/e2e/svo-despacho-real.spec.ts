@@ -39,6 +39,114 @@ async function login(page: Page, email: string = emailAtendente) {
   if (!atendimento) await page.goto('/svo/equipe/minhas-ordens');
 }
 
+const falhasNaResposta = [
+  ['cadastro SVO orienta consulta quando a resposta de um registro gravado se perde', null],
+  ['cadastro SVO impede reenvio após HTTP 500 recebido depois da gravação', 500],
+  ['cadastro SVO impede reenvio após HTTP 503 recebido depois da gravação', 503],
+] as const;
+for (const [titulo, erroHttp] of falhasNaResposta) test(titulo, async ({ page, cenario }, info) => {
+  test.setTimeout(60_000);
+  const padrao = '**/api/svo/solicitacoes';
+  await login(page);
+  for (const width of [390, 768, 1280, 1397]) {
+    await page.setViewportSize({ width, height: 900 });
+    const nome = `Fixture SVO pós-gravação ${erroHttp ?? 'sem resposta'} ${width}`;
+    const painel = page.getByRole('main');
+    const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
+    if (width < 901) await menu.press('Enter');
+    await page.getByRole('link', { name: 'Nova Solicitação', exact: true }).press('Enter');
+    const solicitante = painel.getByLabel(/Nome do solicitante/);
+    await solicitante.fill(nome);
+    await painel.getByLabel(/Local do falecimento/).fill('Local sintético');
+    await painel.getByLabel(/Endereço de remoção/).fill('Rua de teste, 10');
+
+    let status = 0;
+    let envios = 0;
+    let gravadosAntesDaFalha = 0;
+    const consultarGravados = () => cenario.sql`SELECT codigo, status_triagem::text FROM public.solicitacao_obito
+      WHERE solicitante_nome=${nome}`;
+    await page.route(padrao, async rota => {
+      if (rota.request().method() !== 'POST') return rota.continue();
+      envios++;
+      status = (await rota.fetch()).status();
+      gravadosAntesDaFalha = (await consultarGravados()).length;
+      // O POST já passou pelo backend real. A falha é injetada apenas na entrega da resposta.
+      if (erroHttp === null) return rota.abort('failed');
+      if (erroHttp === 500) return rota.fulfill({ status: erroHttp, json: {
+        error: { code: 'ERRO_INTERNO', message: 'Não foi possível criar a solicitação de óbito.' },
+      } });
+      return rota.fulfill({ status: erroHttp, contentType: 'text/html', body: '<h1>Service unavailable</h1>' });
+    });
+    const erroRecebido = erroHttp === null ? null : resposta(page, '/api/svo/solicitacoes', 'POST');
+    const registrar = painel.getByRole('button', { name: 'Registrar', exact: true });
+    await registrar.press('Enter');
+    if (erroRecebido) expect((await erroRecebido).status()).toBe(erroHttp);
+    await expect(painel.getByRole('alert')).toContainText('Não foi possível confirmar o registro');
+    expect(status).toBe(201);
+    expect(gravadosAntesDaFalha).toBe(1);
+    await expect(solicitante).toHaveValue(nome);
+    await expect(registrar).toBeDisabled();
+    await solicitante.press('Enter');
+    await painel.locator('form').evaluate(formulario => (formulario as HTMLFormElement).requestSubmit());
+    await expect(registrar).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: info.outputPath(`cadastro-confirmacao-incerta-${width}.png`) });
+    await painel.getByRole('alert').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`cadastro-alerta-confirmacao-incerta-${width}.png`) });
+    const registros = await consultarGravados();
+    expect(registros).toHaveLength(1);
+    expect(registros[0].status_triagem).toBe('AGUARDANDO_TRIAGEM');
+    const consulta = page.getByRole('button', { name: 'Consultar solicitações', exact: true });
+    const [lista] = await Promise.all([resposta(page, '/api/svo/solicitacoes/paginadas'), consulta.press('Enter')]);
+    expect(lista.status()).toBe(200);
+    await expect(page).toHaveURL(/\/svo\/solicitacoes$/);
+    const protocolo = page.getByRole('link', { name: registros[0].codigo, exact: true });
+    await expect(protocolo).toBeVisible();
+    await page.reload();
+    await expect(protocolo).toBeVisible();
+    expect(envios).toBe(1);
+    expect([...(await consultarGravados())]).toEqual([...registros]);
+    await page.unroute(padrao);
+    if (width < 901) await menu.press('Enter');
+    await page.getByRole('link', { name: 'Dashboard SVO', exact: true }).press('Enter');
+    await expect(page).toHaveURL(/\/svo\/dashboard$/);
+  }
+});
+
+test('cadastro SVO preserva o formulário se o navegador está offline antes do envio', async ({ page, cenario }) => {
+  await login(page);
+  await page.getByRole('link', { name: 'Nova Solicitação', exact: true }).press('Enter');
+  const painel = page.getByRole('main');
+  const nome = 'Fixture SVO offline antes de enviar';
+  const solicitante = painel.getByLabel(/Nome do solicitante/);
+  await solicitante.fill(nome);
+  await painel.getByLabel(/Local do falecimento/).fill('Local sintético');
+  await painel.getByLabel(/Endereço de remoção/).fill('Rua de teste, 10');
+  let envios = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/svo/solicitacoes') envios++;
+  });
+
+  const registrar = painel.getByRole('button', { name: 'Registrar', exact: true });
+  await page.context().setOffline(true);
+  try {
+    await registrar.press('Enter');
+    await expect(painel.getByRole('alert')).toContainText('Sem conexão.');
+    await expect(solicitante).toHaveValue(nome);
+    await expect(registrar).toBeEnabled();
+    expect(envios).toBe(0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+
+  const [registro] = await Promise.all([resposta(page, '/api/svo/solicitacoes', 'POST'), registrar.press('Enter')]);
+  expect(registro.status()).toBe(201);
+  await expect(painel.getByRole('heading', { name: 'Solicitação registrada' })).toBeVisible();
+  const gravados = await cenario.sql`SELECT status_triagem::text FROM public.solicitacao_obito WHERE solicitante_nome=${nome}`;
+  expect([...gravados]).toEqual([{ status_triagem: 'AGUARDANDO_TRIAGEM' }]);
+  expect(envios).toBe(1);
+});
+
 async function preparar(page: Page, ordemId: number, motoristaId: number, uso: number) {
   const linha = page.getByRole('region', { name: 'Aguardando despacho' })
     .getByRole('listitem').filter({ hasText: `#OC-${ordemId}` });
@@ -205,6 +313,71 @@ async function verificarPermissao(page: Page, path: string, status: number, init
     return (await fetchAutenticada(path, init)).status;
   }, { path, init });
   expect(recebido, path).toBe(status);
+}
+
+for (const width of [390, 768, 1280, 1397]) {
+  test(`SCRUM-153: portal do motorista abre Minhas Ordens em ${width}px`, async ({ page, context, cenario }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Entrar como motorista', exact: true }).click();
+    const atalho = page.getByRole('navigation', { name: 'Navegação principal' })
+      .getByRole('link', { name: 'Minhas Ordens', exact: true });
+    await expect(page).toHaveURL('/motorista/login');
+    await expect(atalho).toHaveCount(0);
+    await page.getByLabel('E-mail', { exact: true }).fill('s7-a@example.invalid');
+    await page.getByLabel('Senha', { exact: true }).fill(senhaFixture);
+    const [autenticacao, sessao] = await Promise.all([
+      resposta(page, '/api/auth/login', 'POST'),
+      resposta(page, '/api/auth/sessao'),
+      page.getByRole('button', { name: 'Entrar', exact: true }).press('Enter'),
+    ]);
+    expect(autenticacao.status()).toBe(200);
+    expect((await sessao.json()).data.perfil).toBe('MOTORISTA');
+    await expect(atalho).toBeVisible();
+    await expect(atalho).toHaveAttribute('href', '/svo/equipe/minhas-ordens');
+    const caixa = await atalho.boundingBox();
+    expect(caixa?.width).toBeGreaterThanOrEqual(40);
+    expect(caixa?.height).toBeGreaterThanOrEqual(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await atalho.focus();
+    await expect(atalho).toBeFocused();
+    await page.screenshot({ path: info.outputPath(`menu-motorista-${width}.png`) });
+
+    const atendimento = await context.newPage();
+    try {
+      await login(atendimento);
+      for (const [indice, ordem] of ordens.slice(0, 2).entries()) {
+        await verificarPermissao(atendimento, `${apiOrdens}/${ordem}/despachar`, 200, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ motoristaId: motoristas[indice], veiculoId: veiculo }),
+        });
+      }
+    } finally {
+      await atendimento.close();
+    }
+    const alocacoes = await cenario.sql`
+      SELECT id::int, motorista_id::int, status::text FROM public.ordem_coleta
+      WHERE id IN ${cenario.sql(ordens.slice(0, 2))} ORDER BY id`;
+    expect([...alocacoes]).toEqual([
+      { id: ordens[0], motorista_id: motoristas[0], status: 'EM_DESLOCAMENTO' },
+      { id: ordens[1], motorista_id: motoristas[1], status: 'EM_DESLOCAMENTO' },
+    ]);
+
+    const minhas = apiOrdens + '/minhas';
+    const [lista] = await Promise.all([resposta(page, minhas), atalho.press('Enter')]);
+    expect(lista.status()).toBe(200);
+    expect((await lista.json()).data).toEqual([expect.objectContaining({ id: String(ordens[0]) })]);
+    await expect(page).toHaveURL('/svo/equipe/minhas-ordens');
+    await expect(page.getByRole('heading', { name: 'Minhas Ordens', exact: true })).toBeVisible();
+    const [reconsulta] = await Promise.all([resposta(page, minhas), page.reload()]);
+    expect(reconsulta.status()).toBe(200);
+    await expect(page.getByRole('link', { name: `Abrir execução #OC-${ordens[0]}` })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Abrir execução #OC-${ordens[1]}` })).toHaveCount(0);
+    await verificarPermissao(page, minhas + '/' + ordens[1], 404);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`minhas-ordens-apos-f5-${width}.png`) });
+  });
 }
 
 async function abrirComando(page: Page, nome: string) {
