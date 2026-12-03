@@ -1,8 +1,11 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { verifiedSql } from '../../src/database/scripts/verify-test-db.js';
 import { criarJwt, type PerfilUsuario } from '../../src/security/jwt.js';
 import { createApp } from '../../src/app.js';
+import * as disponibilidade from '../../src/modules/motoristas/motoristas.disponibilidade.service.js';
+import * as motoristas from '../../src/modules/motoristas/motoristas.controller.js';
+import { schemas as contratos } from '../../src/shared/contract/registry.js';
 import { fecharBanco } from '../../src/database/connection.js';
 import { motoristasDisponibilidadeSchemas as schemas } from '../../src/modules/motoristas/motoristas.disponibilidade.schemas.js';
 import { dashboardConsolidadoSchemas } from '../../src/modules/dashboard/dashboard.consolidado.schemas.js';
@@ -247,4 +250,244 @@ test('DELETE preserva motorista com trilha de disponibilidade', async () => {
   expect([r.status, (await r.json()).error.code]).toEqual([409, 'HISTORICO_DISPONIBILIDADE_EXISTENTE']);
   expect(await sql`SELECT id::text FROM public.motorista WHERE id=${MSVO}`).toEqual([{ id: MSVO }]);
   await limparTrilhas();
+});
+
+test('listagem de motoristas entrega DTO do contrato e projeção SVO sem CPF ou telefone',async()=>{
+  for(const ator of ['adm','gestor','svo']){
+    const response=await call('/api/motoristas','GET',undefined,ator);
+    expect(response.status).toBe(200);
+    const corpo=await response.json();
+    expect(contratos.Motoristas.parse(corpo)).toEqual(corpo);
+    const registro=corpo.data.find((row:{id:string})=>row.id===M);
+    expect(registro).toBeDefined();
+    if(ator==='svo'){
+      expect(registro).not.toHaveProperty('cpf');
+      expect(registro).not.toHaveProperty('telefone');
+      expect(registro).not.toHaveProperty('email');
+    }
+  }
+  expect((await call('/api/motoristas','GET',undefined,null)).status).toBe(401);
+  expect((await call('/api/motoristas','GET',undefined,'condutor')).status).toBe(403);
+  const metodo=await call('/api/motoristas','OPTIONS');
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual(['GET','POST']);
+  const falha=vi.spyOn(motoristas,'listarMotoristas').mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const response=await call('/api/motoristas');
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+test.each([
+  {recurso:'escalas',schema:schemas.ListaEscalasMotorista,handler:'listarPeriodos',allow:['GET','POST']},
+  {recurso:'impedimentos',schema:schemas.ListaImpedimentosMotorista,handler:'listarPeriodos',allow:['GET','POST']},
+  {recurso:'transicoes',schema:schemas.ListaTransicoesMotorista,handler:'listarTransicoes',allow:['GET']},
+] as const)('GET $recurso valida cadastro real, DTO e erros da consulta',async caso=>{
+  const path=rota(caso.recurso);
+  const resposta=await call(path);
+  expect(resposta.status).toBe(200);
+  const corpo=await resposta.json();
+  expect(caso.schema.parse(corpo)).toEqual(corpo);
+  expect((await call(path+'?limit=0')).status).toBe(400);
+  expect((await call(path,'GET',undefined,null)).status).toBe(401);
+  expect((await call(path,'GET',undefined,'svo')).status).toBe(403);
+  expect((await call(rota(caso.recurso,'7220999'))).status).toBe(404);
+  const metodo=await call(path,'OPTIONS');
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual(caso.allow);
+  const falha=vi.spyOn(disponibilidade,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await call(path);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+const periodoProva={inicio:'2099-09-22T08:00:00-03:00',fim:'2099-09-22T18:00:00-03:00'};
+const escalaProva={...periodoProva,situacao:'EM_ESCALA'};
+const impedimentoProva={...periodoProva,tipo:'FOLGA'};
+const motivoProva={motivo:'Validação sintética'};
+const mutacoesDisponibilidade = [
+  {recurso:'escalas',modo:'criar',tabela:'escala_motorista',schema:schemas.RespostaEscalaMotorista,handler:'registrarPeriodo',body:escalaProva},
+  {recurso:'impedimentos',modo:'criar',tabela:'indisponibilidade_motorista',schema:schemas.RespostaImpedimentoMotorista,handler:'registrarPeriodo',body:impedimentoProva},
+  {recurso:'escalas',modo:'cancelar',tabela:'escala_motorista',schema:schemas.RespostaEscalaMotorista,handler:'cancelarPeriodo',body:motivoProva},
+  {recurso:'impedimentos',modo:'cancelar',tabela:'indisponibilidade_motorista',schema:schemas.RespostaImpedimentoMotorista,handler:'cancelarPeriodo',body:motivoProva},
+  {recurso:'inativacao',modo:'transicao',tabela:'motorista_transicao_profissional',schema:schemas.RespostaTransicaoMotorista,handler:'registrarTransicao',body:motivoProva},
+  {recurso:'reativacao',modo:'transicao',tabela:'motorista_transicao_profissional',schema:schemas.RespostaTransicaoMotorista,handler:'registrarTransicao',body:motivoProva},
+] as const;
+
+test.each(mutacoesDisponibilidade)('POST $recurso ($modo) preserva contrato, autoria e pós-estado',async caso=>{
+  await limparTrilhas();
+  try{
+    let sufixo='';
+    if(caso.modo==='cancelar'){
+      const inicial=await call(rota(caso.recurso),'POST',caso.recurso==='escalas'?escalaProva:impedimentoProva);
+      expect(inicial.status).toBe(201);
+      sufixo='/'+(await inicial.json()).data.id+'/cancelamento';
+    }
+    if(caso.recurso==='reativacao')expect((await call(rota('inativacao'),'POST',motivoProva)).status).toBe(201);
+    const path=rota(caso.recurso)+sufixo;
+    const estado=()=>sql`SELECT (SELECT md5(to_jsonb(m)::text) FROM motorista m WHERE id=${M}) AS motorista,
+      (SELECT count(*)::int FROM log_atividade WHERE usuario_id=7220002) AS auditoria,
+      (SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id),'[]'::jsonb)
+        FROM ${sql('public.'+caso.tabela)} t WHERE motorista_id=${M}) AS trilha`;
+    const antes=await estado();
+    expect((await call(path,'POST',caso.body,null)).status).toBe(401);
+    expect((await call(path,'POST',caso.body,'svo')).status).toBe(403);
+    expect((await call(path,'POST',{...caso.body,autorId:'7220001'})).status).toBe(400);
+    expect((await call(rota(caso.recurso,'7220999')+sufixo,'POST',caso.body)).status).toBe(404);
+    const metodo=await call(path,'OPTIONS');
+    expect(metodo.status).toBe(405);
+    expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort())
+      .toEqual(caso.modo==='criar'?['GET','POST']:['POST']);
+    for(const [tipo,body,status] of [
+      ['text/plain','fixture',415],
+      ['application/json',JSON.stringify({motivo:'x'.repeat(66*1024)}),413],
+    ] as const){
+      const erro=await fetch(base+path,{method:'POST',headers:{Authorization:'Bearer '+tokens.gestor,'Content-Type':tipo},body});
+      expect(erro.status).toBe(status);
+    }
+    const falha=vi.spyOn(disponibilidade,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+    try{
+      const erro=await call(path,'POST',caso.body);
+      expect(erro.status).toBe(500);
+      expect(await erro.text()).not.toContain('fixture privada');
+    }finally{falha.mockRestore();}
+    expect(await estado()).toEqual(antes);
+
+    const sucesso=await call(path,'POST',caso.body);
+    expect(sucesso.status).toBe(caso.modo==='cancelar'?200:201);
+    const corpo=await sucesso.json();
+    expect(caso.schema.parse(corpo)).toEqual(corpo);
+    const [depois]=await estado();
+    expect(depois.motorista).toBe(antes[0].motorista);
+    expect(depois.auditoria).toBe(antes[0].auditoria+1);
+    expect(depois.trilha).toHaveLength(antes[0].trilha.length+(caso.modo==='cancelar'?0:1));
+    if(caso.modo==='cancelar')expect(corpo.data.cancelamento.autorId).toBe('7220002');
+    else expect(corpo.data.autorId).toBe('7220002');
+    expect((await call(path,'POST',caso.body)).status).toBe(409);
+    expect(await estado()).toEqual([depois]);
+  }finally{await limparTrilhas();}
+});
+
+test('cadastro com conta de motorista inexistente retorna 404 legado e não altera os dados',async()=>{
+  const cnh='S11-CONTA-AUSENTE';
+  const antes=await sql`SELECT count(*)::int AS total FROM log_atividade WHERE usuario_id=7220002`;
+  const r=await call('/api/motoristas','POST',{nome:'Fixture sem conta',cnh,categoria_cnh:'D',
+    validade_cnh:'2099-12-31',email:'conta-ausente-s11@example.invalid'});
+  expect(r.status).toBe(404);
+  expect((await r.json()).error.code).toBe('USUARIO_NAO_ENCONTRADO');
+  expect(await sql`SELECT id FROM motorista WHERE cnh=${cnh}`).toHaveLength(0);
+  expect(await sql`SELECT count(*)::int AS total FROM log_atividade WHERE usuario_id=7220002`).toEqual(antes);
+});
+
+test.each(['PUT','PATCH','DELETE'] as const)('%s motorista valida perfil, falhas e pós-estado do cadastro',async method=>{
+  const remove=method==='DELETE';
+  const id='7220103';
+  const path='/api/motoristas/'+id;
+  await sql`INSERT INTO public.motorista(id,nome,cnh,categoria_cnh,validade_cnh,status)
+    VALUES(${id},'Fixture motorista CRUD','S11-CRUD','D','2099-12-31','DISPONIVEL')`;
+  const body=remove?undefined:{nome:'Fixture motorista atualizado'};
+  const estado=()=>sql`SELECT id::text,nome,cnh,status FROM public.motorista WHERE id IN (${id},${M}) ORDER BY id`;
+  try{
+    const antes=await estado();
+    expect((await call(path,method,body,null)).status).toBe(401);
+    expect((await call(path,method,body,'svo')).status).toBe(403);
+    expect((await call('/api/motoristas/7220999',method,body)).status).toBe(404);
+    const metodo=await call(path,'OPTIONS');
+    expect(metodo.status).toBe(405);
+    expect(metodo.headers.get('allow')?.split(',').map(item=>item.trim()).sort()).toEqual(['DELETE','PATCH','PUT']);
+    if(!remove){
+      expect((await call(path,method,{categoria_cnh:'OUTRA'})).status).toBe(400);
+      expect((await call(path,method,{cnh:'S10-DISP-7220101'})).status).toBe(409);
+      for(const [tipo,conteudo,status] of [
+        ['text/plain','fixture',415],
+        ['application/json',JSON.stringify({nome:'x'.repeat(66*1024)}),413],
+      ] as const){
+        const erro=await fetch(base+path,{method,headers:{Authorization:'Bearer '+tokens.gestor,'Content-Type':tipo},body:conteudo});
+        expect(erro.status).toBe(status);
+      }
+    }
+    const handler=remove?'deletarMotorista':'atualizarMotorista';
+    const falha=vi.spyOn(motoristas,handler).mockRejectedValueOnce(new Error('fixture privada'));
+    try{
+      const erro=await call(path,method,body);
+      expect(erro.status).toBe(500);
+      expect(await erro.text()).not.toContain('fixture privada');
+    }finally{falha.mockRestore();}
+    expect(await estado()).toEqual(antes);
+
+    const r=await call(path,method,body);
+    expect(r.status).toBe(200);
+    const corpo=await r.json();
+    const depois=await estado();
+    if(remove){
+      expect(contratos.Exclusao.parse(corpo)).toEqual({data:{success:true}});
+      expect(depois.map(x=>x.id)).toEqual([M]);
+    }else{
+      expect(contratos.RespostaMotorista.parse(corpo)).toEqual(corpo);
+      expect(depois.find(x=>x.id===id)).toMatchObject({nome:'Fixture motorista atualizado',cnh:'S11-CRUD',status:'DISPONIVEL'});
+    }
+    expect(depois.find(x=>x.id===M)).toEqual(antes.find(x=>x.id===M));
+  }finally{
+    await sql`DELETE FROM public.motorista WHERE id=${id} AND cnh='S11-CRUD'`;
+  }
+});
+
+
+test('cadastro vincula conta ativa, registra autoria e preserva estado nas rejeições', async () => {
+  const usuarioId = 7220007;
+  const email = 'scrum206-motorista-conta@example.invalid';
+  const cnh = 'S11-CADASTRO-7220007';
+  const path = '/api/motoristas';
+  const body = { nome: 'Fixture cadastro Scrum 206', cnh, categoria_cnh: 'D',
+    validade_cnh: '2099-12-31', email };
+  await sql`INSERT INTO public.usuario (id,nome,email,senha_hash,perfil,ativo)
+    VALUES (${usuarioId},'Fixture cadastro Scrum 206',${email},'sem-login','MOTORISTA',true)`;
+  const estado = () => sql`SELECT id::text, usuario_id::text, cnh FROM public.motorista
+    WHERE cnh=${cnh} AND usuario_id=${usuarioId}`;
+  try {
+    expect((await call(path, 'POST', body, null)).status).toBe(401);
+    expect((await call(path, 'POST', body, 'svo')).status).toBe(403);
+    expect((await call(path, 'POST', {...body, cnh:''})).status).toBe(400);
+    expect(await estado()).toHaveLength(0);
+
+    const metodo = await call(path, 'OPTIONS');
+    expect(metodo.status).toBe(405);
+    expect(metodo.headers.get('allow')).toContain('POST');
+    for (const [tipo, dados, status] of [
+      ['text/plain', 'fixture', 415],
+      ['application/json', JSON.stringify({ nome: 'x'.repeat(66 * 1024) }), 413],
+    ] as const) {
+      expect((await fetch(base + path, { method: 'POST', body: dados,
+        headers: { Authorization: 'Bearer ' + tokens.gestor, 'Content-Type': tipo } })).status).toBe(status);
+    }
+    const falha = vi.spyOn(motoristas, 'criarMotorista').mockRejectedValueOnce(new Error('fixture privada'));
+    try {
+      const erro = await call(path, 'POST', body);
+      expect(erro.status).toBe(500);
+      expect(await erro.text()).not.toContain('fixture privada');
+    } finally { falha.mockRestore(); }
+    expect(await estado()).toHaveLength(0);
+
+    const criado = await call(path, 'POST', body);
+    expect(criado.status).toBe(201);
+    const dto = await criado.json();
+    expect(contratos.RespostaMotorista.parse(dto)).toEqual(dto);
+    expect(dto.data).toMatchObject({ usuario_id: String(usuarioId), cnh, email });
+    const persistido = await estado();
+    expect(persistido).toEqual([{ id: dto.data.id, usuario_id: String(usuarioId), cnh }]);
+    expect(await sql`SELECT versao, autor_id::text FROM public.documento_historico
+      WHERE motorista_id=${dto.data.id}`).toEqual([{ versao: 1, autor_id: '7220002' }]);
+    expect((await call(path, 'POST', body)).status).toBe(409);
+    expect(await estado()).toEqual(persistido);
+  } finally {
+    await admin.begin(async tx => {
+      await tx`DELETE FROM public.documento_historico WHERE motorista_id IN
+        (SELECT id FROM public.motorista WHERE cnh=${cnh} AND usuario_id=${usuarioId})`;
+      await tx`DELETE FROM public.motorista WHERE cnh=${cnh} AND usuario_id=${usuarioId}`;
+      await tx`DELETE FROM public.usuario WHERE id=${usuarioId} AND email=${email}`;
+    });
+  }
 });

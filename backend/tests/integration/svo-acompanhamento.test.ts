@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
+import * as repositorioSvo from '../../src/modules/svo/svo.consultas.repository.js';
 import { createApp } from '../../src/app.js';
 import { fecharBanco } from '../../src/database/connection.js';
 import { verifiedSql } from '../../src/database/scripts/verify-test-db.js';
@@ -118,4 +119,15 @@ test('rejeita paginação ambígua ou fora dos limites', async () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: 'DADOS_INVALIDOS' } });
   }
+});
+
+test('acompanhamento preserva erro de fonte sanitizado e permite nova consulta', async () => {
+  const falha = vi.spyOn(repositorioSvo,'consultarAcompanhamentoSvo').mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const resposta=await consultar(rota,'adm');
+    expect(resposta.status).toBe(500);
+    expect(await resposta.text()).not.toContain('fixture privada');
+    expect(resposta.headers.get('x-request-id')).toBeTruthy();
+  }finally{falha.mockRestore();}
+  expect((await consultar(rota,'adm')).status).toBe(200);
 });

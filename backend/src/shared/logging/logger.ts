@@ -31,6 +31,17 @@ export function registrarExecucaoParcialManutencao(
   console.error(JSON.stringify({ event: 'maintenance_alerts_partial', emitidas, falhas, adiadas, restantes }));
 }
 
+const horarioAgendadoMaceio = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Maceio',
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZoneName: 'shortOffset',
+});
+
 /** Registra somente estado, horários e contadores agregados de uma função agendada. */
 export function registrarExecucaoAgendada(
   job: TrabalhoAgendado,
@@ -43,12 +54,7 @@ export function registrarExecucaoAgendada(
     job,
     outcome,
     atUtc: agora.toISOString(),
-    atAmericaMaceio: agora.toLocaleString('pt-BR', {
-      timeZone: 'America/Maceio',
-      dateStyle: 'short',
-      timeStyle: 'medium',
-      timeZoneName: 'short',
-    }),
+    atAmericaMaceio: horarioAgendadoMaceio.format(agora),
     ...metricas,
   }));
 }
@@ -61,11 +67,6 @@ export function registrarFalhaAgendada(job: TrabalhoAgendado, erro: unknown): vo
     event: 'scheduled_job_failed',
     job,
     atUtc: agora.toISOString(),
-    atAmericaMaceio: agora.toLocaleString('pt-BR', {
-      timeZone: 'America/Maceio',
-      dateStyle: 'short',
-      timeStyle: 'medium',
-      timeZoneName: 'short',
-    }),
+    atAmericaMaceio: horarioAgendadoMaceio.format(agora),
   }));
 }

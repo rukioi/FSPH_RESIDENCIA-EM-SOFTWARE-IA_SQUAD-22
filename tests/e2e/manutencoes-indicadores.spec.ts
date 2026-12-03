@@ -6,7 +6,7 @@ const emails = {ADM:'t1-adm@example.invalid', GESTOR:'t1-gestor_frota@example.in
 const test = base.extend<{cenario:{veiculo:string; placa:string; hoje:string; amanha:string; reserva:string; db:Awaited<ReturnType<typeof verifiedSql>>}}>({
   cenario: async ({browserName}, use, info) => {
     expect(browserName).toBe('chromium');
-    expect(['s10-integracao-clean', 's10-integracao-fk-final', 's10-consolidada-clean', 's10-candidata-e2e']).toContain(testProfile);
+    expect(['s10-integracao-clean', 's10-integracao-fk-final', 's10-consolidada-clean', 's10-candidata-e2e', 's11-backend', 's11-frontend']).toContain(testProfile);
     const db = await verifiedSql(true);
     const veiculo = String(-23600000 - info.workerIndex * 1000);
     const placa = 'S36' + String(info.workerIndex).padStart(4,'0');

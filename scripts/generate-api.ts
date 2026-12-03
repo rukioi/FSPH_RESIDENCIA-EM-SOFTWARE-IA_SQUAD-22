@@ -283,6 +283,27 @@ export function checkCompatibility(previous: Document, current: Document) {
         if (index >= 0) atual[index] = anterior;
       }
     }
+    // SCRUM-206: documenta somente o 404 já retornado ao vincular uma conta ausente.
+    if (path === '/api/motoristas' && method === 'post' && candidate) {
+      const before = (definition as { responses: Record<string, object> }).responses;
+      const after = (candidate as { responses: Record<string, object> }).responses;
+      const esperado = { ...before[500], description: 'Falha atual HTTP 404' };
+      if (!before[404] && before[500] && JSON.stringify(after[404]) === JSON.stringify(esperado)) {
+        delete after[404];
+      }
+    }
+    // SCRUM-206: transicao aprovada dos erros indevidos nas duas rotas literais.
+    if (candidate && method === 'post' && ['/api/notificacoes/ler-todas', '/api/notificacoes/sincronizar'].includes(path)) {
+      const before = (definition as { responses: Record<string, object> }).responses;
+      const after = (candidate as { responses: Record<string, object> }).responses;
+      if (before[500] && before[400] && before[404]
+          && !Object.hasOwn(after, '400') && !Object.hasOwn(after, '404')
+          && JSON.stringify(before[400]) === JSON.stringify({ ...before[500], description: 'Falha atual HTTP 400' })
+          && JSON.stringify(before[404]) === JSON.stringify({ ...before[500], description: 'Falha atual HTTP 404' })) {
+        after[400] = before[400];
+        after[404] = before[404];
+      }
+    }
     if (JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
