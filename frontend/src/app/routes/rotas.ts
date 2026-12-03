@@ -3,6 +3,7 @@ import { idValido } from '../../shared/api/bigint';
 export const ROTAS = {
   manutencoesAdm: '/admin/manutencoes',
   manutencoesGestor: '/gestor/manutencoes',
+  fornecedoresGestor: '/gestor/fornecedores',
   notificacoes: "/notificacoes",
   login: "/login",
   loginMotorista: "/motorista/login",
@@ -179,6 +180,15 @@ export function rotaDetalheVeiculo(id: string) {
 
 export function lerRotaDetalheVeiculo(caminho: string) {
   return lerId(caminho, ROTAS.veiculosGestor);
+}
+
+export function rotaDetalheFornecedor(id: string) {
+  return `${ROTAS.fornecedoresGestor}/${encodeURIComponent(id)}`;
+}
+
+export function lerRotaDetalheFornecedor(caminho: string) {
+  const id = lerId(caminho, ROTAS.fornecedoresGestor);
+  return id && /^[1-9]\d{0,18}$/.test(id) ? id : null;
 }
 
 /** Lê o identificador BIGINT da rota de detalhe sem convertê-lo em Number. */

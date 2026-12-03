@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import * as consultas from '../../src/modules/abastecimentos/abastecimentos.consultas.js';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
 import { abastecimentosSchemas } from '../../src/modules/abastecimentos/abastecimentos.schemas.js';
@@ -63,4 +64,31 @@ test('401/403 protegem detalhe e histórico; 404 distingue recurso inexistente',
   for (const path of ['/api/abastecimentos/999999999', '/api/veiculos/999999999/abastecimentos',
     '/api/abastecimentos?veiculoId=999999999']) expect((await get(path)).status).toBe(404);
   expect((await get('/api/veiculos/92194/abastecimentos?veiculoId=92195')).status).toBe(400);
+});
+
+
+test.each([
+  ['/api/abastecimentos','listarAbastecimentos'],
+  ['/api/abastecimentos/92194','detalharAbastecimento'],
+  ['/api/veiculos/92194/abastecimentos','listarAbastecimentos'],
+] as const)('GET %s protege a consulta e sanitiza falhas',async(path,handler)=>{
+  expect((await get(path,null)).status).toBe(401);
+  expect((await get(path,'MOTORISTA')).status).toBe(403);
+  const metodo=await fetch(base+path,{method:'OPTIONS'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain('GET');
+  const falha=vi.spyOn(consultas,handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const response=await get(path);
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+test('listagem aplica o schema publicado e detalhe recusa identificador fora do BIGINT',async()=>{
+  const lista=await get('/api/abastecimentos?veiculoId=92194');
+  expect(lista.status).toBe(200);
+  const dto=await lista.json();
+  expect(abastecimentosSchemas.ListaAbastecimentos.parse(dto)).toEqual(dto);
+  expect((await get('/api/abastecimentos/9223372036854775808')).status).toBe(400);
 });

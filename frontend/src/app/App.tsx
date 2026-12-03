@@ -15,6 +15,7 @@ import {
   lerRotaMotorista,
   lerRotaManutencao,
   lerRotaDetalheVeiculo,
+  lerRotaDetalheFornecedor,
   baseManutencoes,
 } from "./routes/rotas";
 import { AuthSkeleton } from "./AuthSkeleton";
@@ -83,6 +84,9 @@ const DocumentosGestor = lazy(() =>
 
 const Manutencoes = lazy(() => import("../pages/manutencoes/Manutencoes").then(module => ({
   default: module.Manutencoes,
+})));
+const Fornecedores = lazy(() => import("../pages/fornecedores/Fornecedores").then(module => ({
+  default: module.Fornecedores,
 })));
 
 const Veiculos = lazy(() =>
@@ -469,6 +473,13 @@ function AppContent({
       </LayoutOperacional>
     );
   }
+  const fornecedorId = lerRotaDetalheFornecedor(caminho);
+  if (caminho === ROTAS.fornecedoresGestor || fornecedorId !== null) {
+    return <LayoutOperacional usuario={sessao}>
+      <Fornecedores key={JSON.stringify([caminho, sessao.id, sessao.perfil])} id={fornecedorId ?? undefined} />
+    </LayoutOperacional>;
+  }
+
   // Veículos
   const manutencao = lerRotaManutencao(caminho);
   if (manutencao) {

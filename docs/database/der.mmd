@@ -86,6 +86,18 @@ erDiagram
     timestamp_with_time_zone cancelado_em "nullable"
     text motivo_cancelamento "nullable"
   }
+  fornecedor_locacao {
+    bigint id PK "NOT NULL"
+    character_varying_255_ razao_social "NOT NULL"
+    character_varying_255_ nome_fantasia "NOT NULL"
+    character_varying_14_ cnpj UK "NOT NULL"
+    character_varying_32_ telefone "NOT NULL"
+    character_varying_254_ email "NOT NULL"
+    character_varying_500_ endereco "NOT NULL"
+    boolean ativo "NOT NULL"
+    timestamp_with_time_zone criado_em "NOT NULL"
+    timestamp_with_time_zone atualizado_em "NOT NULL"
+  }
   habilitacao_categoria_veiculo {
     bigint id PK "NOT NULL"
     character_varying_5_ categoria_cnh UK "NOT NULL"
@@ -273,6 +285,7 @@ erDiagram
     character_varying_255_ fornecedor_locacao "nullable"
     boolean ativo "nullable"
     numeric capacidade_tanque "nullable"
+    bigint fornecedor_locacao_id FK "nullable"
   }
   viagem {
     bigint id PK "NOT NULL"
@@ -369,6 +382,7 @@ erDiagram
   motorista |o--o{ solicitacao_viagem : "fk_solicitacao_viagem_motorista DELETE SET NULL"
   veiculo |o--o{ solicitacao_viagem : "fk_solicitacao_viagem_veiculo DELETE SET NULL"
   usuario |o--o{ solicitacao_viagem : "solicitacao_viagem_solicitante_id_fkey DELETE NO ACTION"
+  fornecedor_locacao |o--o{ veiculo : "veiculo_fornecedor_locacao_fk DELETE RESTRICT"
   motorista |o--o{ viagem : "viagem_motorista_id_fkey DELETE NO ACTION"
   solicitacao_viagem |o--o| viagem : "viagem_solicitacao_id_fkey DELETE NO ACTION"
   usuario |o--o{ viagem : "viagem_validada_por_fk DELETE NO ACTION"

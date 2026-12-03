@@ -79,8 +79,8 @@ test('migração #30 permite somente 404 comum de abastecimento e sua descriçã
   expect(independent("import {openapi} from './backend/src/shared/contract/openapi.ts'; import {checkCompatibility} from './scripts/generate-api.ts'; const current=openapi();const previous=structuredClone(current);delete previous.paths['/api/abastecimentos'].post.responses[404];previous.components.schemas.CriarAbastecimento.description='legado';checkCompatibility(previous,current);for(const mutation of [doc=>doc.paths['/api/abastecimentos'].post.responses[404].content['application/json'].schema.$ref='#/components/schemas/Usuario',doc=>doc.components.schemas.CriarAbastecimento.properties.veiculo_id={type:'boolean'},doc=>delete doc.paths['/api/abastecimentos'].post.responses[201]]){const doc=structuredClone(current);mutation(doc);try{checkCompatibility(previous,doc);throw Error('aceitou');}catch(e){if(e.message==='aceitou')throw e;}}console.log('ok');")).toContain('ok');
 });
 
-test('inventory preserves 119 operations and pathname limits',()=>{
-  expect(operations).toHaveLength(119);
+test('inventory preserves 123 operations and pathname limits',()=>{
+  expect(operations).toHaveLength(123);
   for (const method of ['patch','post'] as const) {
     expect(operations.filter(o => o.method === method && o.path === '/api/svo/solicitacoes/{id}/triagem')).toHaveLength(1);
   }
@@ -111,6 +111,8 @@ test('inventory preserves previous operations and includes document and attachme
     "get /api/documentos/pendencias",
     "get /api/documentos/{id}",
     "get /api/documentos/{id}/historico",
+    "get /api/fornecedores",
+    "get /api/fornecedores/{id}",
     "get /api/motoristas",
     "get /api/motoristas/{id}/escalas",
     "get /api/motoristas/{id}/impedimentos",
@@ -146,6 +148,7 @@ test('inventory preserves previous operations and includes document and attachme
     "get /api/veiculos/{id}/foto",
     "patch /api/admin/usuarios/{id}/status",
     "patch /api/documentos/{id}",
+    "patch /api/fornecedores/{id}",
     "patch /api/motoristas/{id}",
     "patch /api/solicitacoes-viagem/{id}",
     "patch /api/svo/ordens-coleta/{id}/cancelar",
@@ -162,6 +165,7 @@ test('inventory preserves previous operations and includes document and attachme
     "post /api/anotacoes",
     "post /api/auth/login",
     "post /api/documentos",
+    "post /api/fornecedores",
     "post /api/motoristas",
     "post /api/motoristas/{id}/escalas",
     "post /api/motoristas/{id}/escalas/{registroId}/cancelamento",
@@ -196,7 +200,7 @@ test('inventory preserves previous operations and includes document and attachme
     'patch /api/viagens/{id}/corrigir-quilometragem', 'patch /api/viagens/{id}/encerrar', 'patch /api/viagens/{id}/iniciar',
     'patch /api/viagens/{id}/validar', 'post /api/viagens',
   ].sort());
-  expect(operations.filter(o => o.modulo !== 'solicitacoes' && o.modulo !== 'manutencoes')).toHaveLength(100);
+  expect(operations.filter(o => o.modulo !== 'solicitacoes' && o.modulo !== 'manutencoes')).toHaveLength(104);
   expect(operations.filter(o => o.modulo === 'solicitacoes')).toHaveLength(11);
   const paths = operations.filter(o=>o.path.includes('{id}'));
   for (const operation of paths) {
@@ -542,5 +546,96 @@ test('gate de Manutenções reconhece somente a transição #26–30 a partir do
     const divergente = structuredClone(atual);
     mutar(divergente);
     expect(() => checkCompatibility(anterior, divergente)).toThrow();
+  }
+});
+
+
+test('SCRUM-206 documenta somente o 404 legado de cadastro de motorista', () => {
+  expect(independent(`
+import assert from 'node:assert/strict';
+import {openapi} from './backend/src/shared/contract/openapi.ts';
+import {checkCompatibility} from './scripts/generate-api.ts';
+const current = openapi(), previous = structuredClone(current);
+delete previous.paths['/api/motoristas'].post.responses[404];
+checkCompatibility(previous, current);
+for (const mutate of [
+  op => op.security = [],
+  op => op['x-perfis'] = [...op['x-perfis'], 'MOTORISTA'],
+  op => op.responses[404].description = 'Resposta diferente',
+  op => delete op.responses[409],
+]) {
+  const candidate = structuredClone(current);
+  mutate(candidate.paths['/api/motoristas'].post);
+  assert.throws(() => checkCompatibility(previous, candidate), error => error.message.includes('Contrato existente alterado: POST /api/motoristas'));
+}
+const removed = structuredClone(current);
+delete removed.paths['/api/motoristas'].post.responses[404];
+assert.throws(() => checkCompatibility(current, removed));
+console.log('ok');
+`)).toContain('ok');
+});
+
+
+test.each([
+  ['/api/notificacoes/{id}/ler',400],
+  ['/api/notificacoes/{id}/ler',404],
+  ['/api/motoristas',404],
+] as const)('gate histórico rejeita remover HTTP %s (%s) sem transição aprovada',(path,status)=>{
+  const anterior=openapi();
+  const candidato=structuredClone(anterior);
+  const op=candidato.paths[path].post as {responses:Record<number,unknown>};
+  delete op.responses[status];
+  expect(()=>checkCompatibility(anterior,candidato)).toThrow('Contrato existente alterado: POST '+path);
+});
+
+test.each(['rota','sucesso','perfis','autenticacao'] as const)('gate histórico protege %s fora da proposta de notificações',caso=>{
+  const anterior=openapi();
+  const candidato=structuredClone(anterior);
+  const rota='/api/notificacoes/{id}/ler';
+  const mutavel=candidato.paths as Record<string, {post:{responses:Record<number,unknown>;security?:unknown;'x-perfis'?:string[]}}>;
+  const op=mutavel[rota].post;
+  if(caso==='rota')delete mutavel[rota];
+  if(caso==='sucesso')delete op.responses[200];
+  if(caso==='perfis')op['x-perfis']=['ADM'];
+  if(caso==='autenticacao')op.security=[];
+  expect(()=>checkCompatibility(anterior,candidato)).toThrow('Contrato existente alterado: POST '+rota);
+});
+
+test.each([
+  '/api/notificacoes/ler-todas',
+  '/api/notificacoes/sincronizar',
+] as const)('SCRUM-206 autoriza somente a transicao exata de %s', path => {
+  const atual = openapi();
+  const anterior = structuredClone(atual);
+  type Operacao = {
+    responses: Record<number, object>;
+    security?: unknown;
+    'x-perfis'?: string[];
+  };
+  const antes = anterior.paths[path].post as Operacao;
+  const depois = atual.paths[path].post as Operacao;
+
+  expect(Object.keys(depois.responses).sort()).toEqual(['200','401','405','500']);
+
+  antes.responses[400] = { ...antes.responses[500], description: 'Falha atual HTTP 400' };
+  antes.responses[404] = { ...antes.responses[500], description: 'Falha atual HTTP 404' };
+
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  expect(() => checkCompatibility(atual, anterior)).toThrow();
+
+  for (const mutate of [
+    (op: Operacao) => { delete op.responses[200]; },
+    (op: Operacao) => { delete op.responses[401]; },
+    (op: Operacao) => { delete op.responses[405]; },
+    (op: Operacao) => { delete op.responses[500]; },
+    (op: Operacao) => { op.security = []; },
+    (op: Operacao) => { op['x-perfis'] = ['ADM']; },
+    (op: Operacao) => { op.responses[400] = antes.responses[400]; },
+    (op: Operacao) => { op.responses[404] = antes.responses[404]; },
+    (op: Operacao) => { op.responses[403] = antes.responses[401]; },
+  ]) {
+    const candidato = structuredClone(atual);
+    mutate(candidato.paths[path].post as Operacao);
+    expect(() => checkCompatibility(anterior, candidato)).toThrow();
   }
 });

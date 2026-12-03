@@ -1,6 +1,7 @@
-import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, test , vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
+import * as anexos from '../../src/modules/anexos/anexos.service.js';
 import { anexosSchemas } from '../../src/modules/anexos/anexos.schemas.js';
 import { falharAuditoriaAnexo, pngAnexo, prepararAnexos } from '../helpers/anexos-fixture.js';
 
@@ -38,7 +39,9 @@ test.each([
 ])('upload/listagem/download persistidos e privados: %s', async (tipo, id, ator, coluna) => {
   const response = await upload(tipo, id, ator);
   expect(response.status).toBe(201);
-  const { data } = anexosSchemas.RespostaAnexo.parse(await response.json());
+  const corpo = await response.json();
+  const { data } = anexosSchemas.RespostaAnexo.parse(corpo);
+  expect(corpo).toEqual({ data });
   expect(data).toMatchObject({ tipoRegistro: tipo, registroId: id, tamanho: pngAnexo.length });
   expect(JSON.stringify(data)).not.toMatch(/senha|chave|dados|https?:|url/i);
   const [row] = await fixture.sql`SELECT ${fixture.sql(coluna)} AS vinculo,dados,autor_id,sha256
@@ -53,7 +56,9 @@ test.each([
   for (let reload = 0; reload < 2; reload++) {
     const list = await get(consulta(tipo, id), ator);
     expect(list.status).toBe(200);
-    expect(anexosSchemas.ListaAnexos.parse(await list.json()).data).toEqual([data]);
+    const lista = await list.json();
+    expect(anexosSchemas.ListaAnexos.parse(lista)).toEqual(lista);
+    expect(lista.data).toEqual([data]);
     const download = await get('/api/anexos/' + data.id, ator);
     expect(download.status).toBe(200);
     expect(download.headers.get('cache-control')).toBe('private, no-store');
@@ -182,4 +187,28 @@ test('falha real da auditoria reverte bytes e metadados; nenhum conteúdo privad
   const { data } = await (await upload()).json();
   expect((await fetch(base + '/api/anexos/' + data.id, {method:'DELETE',headers:headers('ADM')})).status).toBe(405);
   expect((await get('/api/anexos/' + data.id)).status).toBe(200);
+});
+
+test('anexos preservam método e erro seguro em listagem e download',async()=>{
+  const gravado=await upload();
+  expect(gravado.status).toBe(201);
+  const {data}=await gravado.json();
+  const casos=[
+    {path:consulta(),handler:'listarAnexos',metodos:['GET','POST']},
+    {path:'/api/anexos/'+data.id,handler:'consultarAnexo',metodos:['GET']},
+  ] as const;
+  const estado=()=>fixture.sql`SELECT id::text,sha256,autor_id::text FROM anexo WHERE id=${data.id}`;
+  const antes=await estado();
+  for(const caso of casos){
+    const metodo=await fetch(base+caso.path,{method:'DELETE',headers:{Authorization:'Bearer '+fixture.tokens.ADM}});
+    expect(metodo.status).toBe(405);
+    expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual([...caso.metodos].sort());
+    const falha=vi.spyOn(anexos,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+    try{
+      const r=await get(caso.path);
+      expect(r.status).toBe(500);
+      expect(await r.text()).not.toContain('fixture privada');
+    }finally{falha.mockRestore();}
+  }
+  expect(await estado()).toEqual(antes);
 });

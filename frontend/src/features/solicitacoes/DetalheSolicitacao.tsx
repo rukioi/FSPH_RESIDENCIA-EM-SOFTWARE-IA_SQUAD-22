@@ -5,7 +5,6 @@ import { rotaSolicitacao } from '../../app/routes/rotas'
 import { lerRetornoAgenda, navegarComRetornoAgenda } from './retornoAgenda'
 import { Icone } from '../../shared/components/Icone'
 import { Anexos } from '../../shared/components/Anexos'
-import { Anotacoes } from '../../shared/components/Anotacoes'
 import {
   buscarDetalheSolicitacao,
   buscarHistoricoSolicitacao,
@@ -21,7 +20,6 @@ import type {
   PerfilTela,
   StatusSolicitacao as Status,
   Solicitacao,
-  Comentario,
 } from './regras'
 import { StatusSolicitacao } from './StatusSolicitacao'
 import { TimelineAcompanhamento } from './TimelineAcompanhamento'
@@ -94,7 +92,6 @@ function montarSolicitacao(dados: DadosDetalhe): Solicitacao {
     destino: dados.destino,
     passageiros: dados.qtdPassageiros ?? 0,
     finalidade: dados.finalidade ?? 'Não informada',
-    observacao: '',
     documentos: '',
     status: converterStatus(dados.status),
     criadaEm: '—',
@@ -370,7 +367,7 @@ export function DetalheSolicitacao({
         </div>
       </section>
 
-            <section className="cartao sol-cartao" aria-labelledby="anexos-titulo">
+      <section className="cartao sol-cartao" aria-labelledby="anexos-titulo">
         <div className="sol-cartao__topo">
           <h2 id="anexos-titulo">Documentos e anexos</h2>
         </div>
@@ -380,16 +377,6 @@ export function DetalheSolicitacao({
             tipoRegistro="SOLICITACAO_VIAGEM"
             registroId={id}
           />
-        </div>
-      </section>
-
-      <section className="cartao sol-cartao" aria-labelledby="anotacoes-titulo">
-        <div className="sol-cartao__topo">
-          <h2 id="anotacoes-titulo">Anotações</h2>
-        </div>
-
-        <div className="sol-cartao__corpo">
-          <Anotacoes tipoRegistro="SOLICITACAO_VIAGEM" registroId={id} />
         </div>
       </section>
 
@@ -428,11 +415,10 @@ export function DetalheSolicitacao({
         </div>
       </section>
 
-      {perfil !== 'gestor' && <ComentariosCard
-        observacao=""
-        comentariosIniciais={[] as Comentario[]}
+      <ComentariosCard
+        comentariosIniciais={[]}
         autor={autor}
-      />}
+      />
     </>
   )
 }

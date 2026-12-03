@@ -4,7 +4,6 @@ import type { Comentario } from './regras'
 import './ComentariosCard.css'
 
 type Props = {
-  observacao: string
   comentariosIniciais: Comentario[]
   autor: { nome: string; cargo: string }
 }
@@ -15,8 +14,8 @@ function agora() {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-/** Observação original do solicitante + comentários (adição apenas visual). */
-export function ComentariosCard({ observacao, comentariosIniciais, autor }: Props) {
+/** Comentários (adição apenas visual). */
+export function ComentariosCard({ comentariosIniciais, autor }: Props) {
   const [comentarios, setComentarios] = useState<Comentario[]>(comentariosIniciais)
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
@@ -38,16 +37,9 @@ export function ComentariosCard({ observacao, comentariosIniciais, autor }: Prop
   return (
     <section className="cartao sol-cartao" aria-labelledby="comentarios-titulo">
       <div className="sol-cartao__topo">
-        <h2 id="comentarios-titulo">Observações e comentários</h2>
+        <h2 id="comentarios-titulo">Comentários</h2>
       </div>
       <div className="sol-cartao__corpo comentarios">
-        <div>
-          <h3 className="comentarios__subtitulo">Observação da solicitação</h3>
-          <p className={observacao ? 'comentarios__observacao' : 'comentarios__observacao comentarios__observacao--vazia'}>
-            {observacao || 'O solicitante não informou observações.'}
-          </p>
-        </div>
-
         <div>
           <h3 className="comentarios__subtitulo">Comentários</h3>
           {comentarios.length === 0 ? (

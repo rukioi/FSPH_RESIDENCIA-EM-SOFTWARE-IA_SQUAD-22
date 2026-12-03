@@ -7,6 +7,7 @@ import { buscarAbastecimentos } from '../../shared/services/abastecimentos.servi
 import { buscarDocumentos } from '../../shared/services/documentos.service';
 import { atualizarVeiculo, type VeiculoDto } from '../../shared/services/veiculos.service';
 import { VehiclePhoto, VehiclePhotoInput } from './VehiclePhoto';
+import { FornecedorVeiculo } from './FornecedorVeiculo';
 import { salvarFotoVeiculo, type FotoVeiculo } from '../../shared/services/veiculos.service';
 import { VehicleStatusBadge, vehicleTitle, vehicleTypeLabel, formatarQuilometragem } from './VehiclePresentation';
 import { Anotacoes } from '../../shared/components/Anotacoes';
@@ -19,6 +20,14 @@ function campo(valor: string | number | null | undefined) {
 
 function data(valor: string | null) {
   return valor ? valor.slice(0, 10).split('-').reverse().join('/') : 'Não informada';
+}
+
+function formularioVeiculo(veiculo: VeiculoDto) {
+  return {
+    placa: veiculo.placa, marca: veiculo.marca ?? '', modelo: veiculo.modelo, status: veiculo.status ?? '',
+    capacidade_passageiros: veiculo.capacidade_passageiros?.toString() ?? '', vinculo: veiculo.vinculo,
+    fornecedor_locacao: veiculo.fornecedor_locacao ?? '', fornecedor_locacao_id: veiculo.fornecedor_locacao_id ?? '',
+  };
 }
 
 /** Apresenta os dados reais do veículo e as consultas disponíveis para a gestão da frota. */
@@ -40,15 +49,23 @@ export function VehicleDetails({ veiculo, aoVoltar, aoAtualizar, fotoVersao, aoS
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  const [form, setForm] = useState({ placa: veiculo.placa, marca: veiculo.marca ?? '', modelo: veiculo.modelo, status: veiculo.status ?? '', capacidade_passageiros: veiculo.capacidade_passageiros?.toString() ?? '', vinculo: veiculo.vinculo, fornecedor_locacao: veiculo.fornecedor_locacao ?? '' });
+  const [form, setForm] = useState(() => formularioVeiculo(veiculo));
+  const possuiLegado = veiculo.vinculo === 'LOCADO' && !veiculo.fornecedor_locacao_id && !!veiculo.fornecedor_locacao;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoEditar = useRef<HTMLButtonElement>(null);
   function fecharEdicao() { dialogo.current?.close(); setFoto(null); setEditando(false); requestAnimationFrame(() => botaoEditar.current?.focus()); }
   useEffect(() => { if (editando) dialogo.current?.showModal(); }, [editando]);
   async function salvar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault(); setErro(''); setSalvando(true);
+    evento.preventDefault(); setErro('');
+    if (form.vinculo === 'LOCADO' && !form.fornecedor_locacao_id && (!possuiLegado || !form.fornecedor_locacao.trim())) {
+      setErro('Selecione um fornecedor de locação.');
+      return;
+    }
+    setSalvando(true);
     try {
-      const atualizado = await atualizarVeiculo(veiculo.id, { placa: form.placa.trim(), ...(form.marca.trim() ? { marca: form.marca.trim() } : {}), modelo: form.modelo.trim(), ...(form.status ? { status: form.status } : {}), ...(form.capacidade_passageiros && Number(form.capacidade_passageiros) !== veiculo.capacidade_passageiros ? { capacidade_passageiros: Number(form.capacidade_passageiros) } : {}), vinculo: form.vinculo, ...(form.vinculo === 'LOCADO' ? { fornecedor_locacao: form.fornecedor_locacao.trim() } : {}) });
+      const fornecedor = form.fornecedor_locacao_id ? { fornecedor_locacao_id: form.fornecedor_locacao_id }
+        : { fornecedor_locacao: form.fornecedor_locacao.trim() };
+      const atualizado = await atualizarVeiculo(veiculo.id, { placa: form.placa.trim(), ...(form.marca.trim() ? { marca: form.marca.trim() } : {}), modelo: form.modelo.trim(), ...(form.status ? { status: form.status } : {}), ...(form.capacidade_passageiros && Number(form.capacidade_passageiros) !== veiculo.capacidade_passageiros ? { capacidade_passageiros: Number(form.capacidade_passageiros) } : {}), vinculo: form.vinculo, ...(form.vinculo === 'LOCADO' ? fornecedor : {}) });
       aoAtualizar?.(atualizado);
       if (foto) {
         try { await salvarFotoVeiculo(veiculo.id, foto); aoSalvarFoto(); setFoto(null); }
@@ -90,7 +107,7 @@ export function VehicleDetails({ veiculo, aoVoltar, aoAtualizar, fotoVersao, aoS
         <p className="vehicle-details__plate">{campo(veiculo.placa)}</p>
         <p className="vehicle-details__note">Status cadastral</p>
         <div className="vehicle-details__tags"><VehicleStatusBadge status={veiculo.status} /><span>{vehicleTypeLabel(veiculo.tipo)}</span><span>{veiculo.is_svo === null ? 'Não informada' : veiculo.is_svo ? 'SVO' : 'Administrativo'}</span></div>
-    {aoAtualizar && <button ref={botaoEditar} type="button" className="vehicle-details__edit" onClick={() => { setForm({ placa: veiculo.placa, marca: veiculo.marca ?? '', modelo: veiculo.modelo, status: veiculo.status ?? '', capacidade_passageiros: veiculo.capacidade_passageiros?.toString() ?? '', vinculo: veiculo.vinculo, fornecedor_locacao: veiculo.fornecedor_locacao ?? '' }); setErro(''); setEditando(true); }}>Editar veículo</button>}
+    {aoAtualizar && <button ref={botaoEditar} type="button" className="vehicle-details__edit" onClick={() => { setForm(formularioVeiculo(veiculo)); setErro(''); setEditando(true); }}>Editar veículo</button>}
       </div>
       <div className="vehicle-details__summary"><span>Quilometragem atual</span><strong>{formatarQuilometragem(veiculo.quilometragem_atual)}</strong><small>Ano {campo(veiculo.ano)}</small></div>
     </header>
@@ -101,8 +118,11 @@ export function VehicleDetails({ veiculo, aoVoltar, aoAtualizar, fotoVersao, aoS
         {(['placa', 'marca', 'modelo'] as const).map(chave => <label key={chave}>{chave[0].toUpperCase() + chave.slice(1)}<input required={chave !== 'marca' || veiculo.marca !== null} value={form[chave]} onChange={e => setForm({ ...form, [chave]: e.target.value })} /></label>)}
         <label>Status<Select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as typeof form.status })}><option value="" disabled>Não informado</option><option value="DISPONIVEL">Disponível</option><option value="EM_VIAGEM">Em viagem</option><option value="EM_MANUTENCAO">Em manutenção</option><option value="INDISPONIVEL">Indisponível</option></Select></label>
         <label>Capacidade de passageiros<input type="number" min={veiculo.capacidade_passageiros === 0 ? 0 : 1} step="1" value={form.capacidade_passageiros} onChange={e => setForm({ ...form, capacidade_passageiros: e.target.value })} /></label>
-        <label>Vínculo<Select value={form.vinculo} onChange={e => setForm({ ...form, vinculo: e.target.value as typeof form.vinculo })}><option value="PROPRIO">Próprio</option><option value="LOCADO">Locado</option></Select></label>
-        {form.vinculo === 'LOCADO' && <label>Fornecedor de locação<input required value={form.fornecedor_locacao} onChange={e => setForm({ ...form, fornecedor_locacao: e.target.value })} /></label>}
+        <label>Vínculo<Select value={form.vinculo} onChange={e => setForm({ ...form, vinculo: e.target.value as typeof form.vinculo, fornecedor_locacao_id: '' })}><option value="PROPRIO">Próprio</option><option value="LOCADO">Locado</option></Select></label>
+        {form.vinculo === 'LOCADO' && <FornecedorVeiculo valor={form.fornecedor_locacao_id}
+          alterar={id => setForm(atual => ({ ...atual, fornecedor_locacao_id: id }))}
+          atual={veiculo.fornecedor_locacao_id ? { id: veiculo.fornecedor_locacao_id, nome: veiculo.fornecedor_locacao ?? '' } : undefined}
+          legado={possuiLegado ? { valor: form.fornecedor_locacao, alterar: texto => setForm(atual => ({ ...atual, fornecedor_locacao: texto })) } : undefined} />}
       </div><VehiclePhotoInput foto={foto} onChange={setFoto} />{erro && <p role="alert">{erro}</p>}<div className="vehicle-details__actions"><button type="button" disabled={salvando} onClick={fecharEdicao}>Cancelar</button><button type="submit" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar alterações'}</button></div></form>
     </dialog>}
 

@@ -8,6 +8,7 @@ import {
   lerRotaMotorista,
   lerRotaManutencao,
   lerRotaDetalheVeiculo,
+  lerRotaDetalheFornecedor,
 } from '../../app/routes/rotas'
 
 const perfisPorRota: Record<string, string[]> = {
@@ -25,6 +26,7 @@ const perfisPorRota: Record<string, string[]> = {
 
   [ROTAS.dashboardGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.veiculosGestor]: ['ADM', 'GESTOR_FROTA'],
+  [ROTAS.fornecedoresGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.motoristasGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.abastecimentosGestor]: ['ADM', 'GESTOR_FROTA'],
   [ROTAS.indicadoresAbastecimentosGestor]: ['ADM', 'GESTOR_FROTA'],
@@ -45,7 +47,7 @@ const perfisPorRota: Record<string, string[]> = {
 
 /** Distingue uma URL inexistente de uma rota conhecida sem permissão. */
 export function rotaConhecida(caminho: string): boolean {
-  if (perfisPorRota[caminho] || lerRotaManutencao(caminho) || lerRotaDetalheVeiculo(caminho) !== null) return true
+  if (perfisPorRota[caminho] || lerRotaManutencao(caminho) || lerRotaDetalheVeiculo(caminho) !== null || lerRotaDetalheFornecedor(caminho) !== null) return true
 
   // Novo: tela de aprovação "/gestor/solicitacoes/:id/aprovar"
   if (lerRotaAprovarSolicitacao(caminho) !== null) return true
@@ -69,6 +71,7 @@ export function perfilPodeAcessar(caminho: string, perfil: string): boolean {
   const manutencao = lerRotaManutencao(caminho);
   if (manutencao) return perfil === (manutencao.base === ROTAS.manutencoesAdm ? 'ADM' : 'GESTOR_FROTA');
   if (lerRotaDetalheVeiculo(caminho) !== null) return perfisPorRota[ROTAS.veiculosGestor].includes(perfil);
+  if (lerRotaDetalheFornecedor(caminho) !== null) return perfisPorRota[ROTAS.fornecedoresGestor].includes(perfil);
   // Novo: aprovação segue as mesmas permissões da lista de solicitações do gestor
   if (lerRotaAprovarSolicitacao(caminho) !== null) {
     return perfisPorRota[ROTAS.solicitacoesGestor]?.includes(perfil) ?? false;

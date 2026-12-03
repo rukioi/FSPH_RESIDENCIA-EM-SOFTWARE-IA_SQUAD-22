@@ -121,7 +121,6 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
             destino: item.destino,
             passageiros: item.qtdPassageiros ?? 0,
             finalidade: item.finalidade ?? '',
-            observacao: '',
             documentos: '',
             status: converterStatus(item.status),
             criadaEm: '',

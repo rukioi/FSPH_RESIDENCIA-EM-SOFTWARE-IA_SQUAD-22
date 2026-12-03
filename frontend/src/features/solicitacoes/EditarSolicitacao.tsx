@@ -58,7 +58,6 @@ function montarValores(dados: DadosDetalhe): ValoresFormulario {
     destino: dados.destino,
     passageiros: String(dados.qtdPassageiros ?? ''),
     finalidade: dados.finalidade ?? '',
-    observacao: '',
     documentos: '',
   }
 }

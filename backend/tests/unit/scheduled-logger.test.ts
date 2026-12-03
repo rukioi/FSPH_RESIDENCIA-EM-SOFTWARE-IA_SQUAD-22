@@ -1,11 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { registrarExecucaoAgendada, registrarFalhaAgendada } from '../../src/shared/logging/logger.js';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 test('registra execução com UTC, horário de Maceió e somente contadores agregados', () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-03T01:02:03.000Z'));
   registrarExecucaoAgendada('travel_reminders', 'completed', { emitidas: 2 });
 
   const registro = JSON.parse(log.mock.calls[0][0] as string);
@@ -15,7 +17,8 @@ test('registra execução com UTC, horário de Maceió e somente contadores agre
     outcome: 'completed',
     emitidas: 2,
   });
-  expect(registro.atUtc).toMatch(/Z$/);
+  expect(registro.atUtc).toBe('2026-12-03T01:02:03.000Z');
+  expect(registro.atAmericaMaceio).toContain('22:02:03');
   expect(registro.atAmericaMaceio).toContain('GMT-3');
   expect(log.mock.calls[0][0]).not.toContain('usuario');
 });

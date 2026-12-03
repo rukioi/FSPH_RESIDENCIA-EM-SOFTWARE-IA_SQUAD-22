@@ -1,4 +1,5 @@
-import {afterAll,beforeAll,expect,test} from 'vitest';
+import {afterAll,beforeAll,expect,test,vi} from 'vitest';
+import * as dashboard from '../../src/modules/dashboard/dashboard.consolidado.js';
 import type {AddressInfo} from 'node:net';
 import {createApp} from '../../src/app.js';
 import {prepararAnexos} from '../helpers/anexos-fixture.js';
@@ -11,7 +12,10 @@ const get=(path='/api/dashboard',ator:string|null='ADM')=>fetch(base+path,{heade
 const periodo='?periodo=personalizado&inicio=2098-01-01T00:00:00-03:00&fim=2098-01-02T00:00:00-03:00';
 async function gestao(query=periodo){
   const response=await get('/api/dashboard'+query);expect(response.status).toBe(200);
-  const {data}=dashboardConsolidadoSchemas.DashboardConsolidado.parse(await response.json());
+  const corpo=await response.json();
+  const dto=dashboardConsolidadoSchemas.DashboardConsolidado.parse(corpo);
+  expect(dto).toEqual(corpo);
+  const {data}=dto;
   if(data.visao!=='GESTAO')throw new Error('Visão incorreta');return data;
 }
 
@@ -69,7 +73,10 @@ test('período vazio retorna zeros reais sem apagar filas/documentos atuais',asy
 
 test('SVO reutiliza SCRUM-149, não expõe gestão/documentos/CNH e não amplia outros endpoints',async()=>{
   const response=await get('/api/dashboard?periodo=30d','ATENDENTE_SVO');expect(response.status).toBe(200);
-  const {data}=dashboardConsolidadoSchemas.DashboardConsolidado.parse(await response.json());
+  const corpo=await response.json();
+  const dto=dashboardConsolidadoSchemas.DashboardConsolidado.parse(corpo);
+  expect(dto).toEqual(corpo);
+  const {data}=dto;
   expect(data.visao).toBe('SVO');if(data.visao!=='SVO')throw new Error('Visão incorreta');
   expect(data.operacional).toEqual(await(await get('/api/svo/dashboard?periodo=30d','ATENDENTE_SVO')).json());
   expect(data.filas).toEqual(await(await get('/api/svo/dashboard/filas','ATENDENTE_SVO')).json());
@@ -280,4 +287,20 @@ test('400/401/403 seguem contratos reais sem responder sucesso vazio',async()=>{
     '?periodo=personalizado&inicio=2099-02-01T11:00:00Z&fim=2099-04-01T11:00:00Z',
     '?periodo=hoje&periodo=7d', '?extra=x',
   ]) expect((await get('/api/dashboard' + query, 'ATENDENTE_SVO')).status).toBe(400);
+});
+
+test('dashboard consolidado classifica método e erro sem publicar indicadores falsos',async()=>{
+  const metodo=await fetch(base+'/api/dashboard',{method:'POST',headers:{Authorization:'Bearer '+fixture.tokens.ADM}});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('GET');
+  const falha=vi.spyOn(dashboard,'obterDashboardConsolidado').mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await get();
+    expect(erro.status).toBe(500);
+    const corpo=await erro.json();
+    expect(corpo).toHaveProperty('error');
+    expect(corpo).not.toHaveProperty('data');
+    expect(JSON.stringify(corpo)).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+  expect((await get()).status).toBe(200);
 });
