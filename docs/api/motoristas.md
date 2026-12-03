@@ -21,6 +21,8 @@ O POST também aceita e-mail opcional para vincular uma conta MOTORISTA ativa j�
 
 ## Respostas
 
+`grupo_operacional` pode trazer `ADMINISTRATIVO`, `SVO`, `AMBOS` ou `null`. É um atributo cadastral de leitura usado no filtro, independente do perfil de acesso. Respostas de versões anteriores podem omitir o campo.
+
 ### 200 — Consulta (exemplo vazio)
 
 ```json

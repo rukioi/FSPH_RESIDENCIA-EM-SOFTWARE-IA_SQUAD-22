@@ -1,12 +1,11 @@
 import { expect, type Locator, type Route } from '@playwright/test';
 
-/** Opera o Select compartilhado pelo mesmo controle e opções usados no navegador. */
+/** Seleciona o candidato usando o grupo e o identificador retornado pela API. */
 export async function selecionarRecurso(modal: Locator, rotulo: string, valor: string) {
-  const controle = modal.getByRole('combobox', { name: rotulo, exact: true });
+  const controle = modal.getByRole('group', { name: rotulo, exact: true })
+    .locator(`input[type="radio"][value="${valor}"]`);
   await expect(controle).toBeEnabled();
-  await controle.press('Enter');
-  await expect(controle).toHaveAttribute('aria-expanded', 'true');
-  await modal.locator(`[role="option"][data-value="${valor}"]`).click();
+  await controle.check();
 }
 
 /** A caixa compartilhada veio da main; respostas controladas não são evidência de integração. */

@@ -1288,8 +1288,8 @@ export interface Veiculo {
   id: string;
   placa: string;
   modelo: string;
-  marca: string;
-  ano: number;
+  marca: string | null;
+  ano: number | null;
   tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
   capacidade_obitos: number | null;
   quilometragem_atual: number | null;
@@ -1299,6 +1299,7 @@ export interface Veiculo {
   capacidade_passageiros: number | null;
   vinculo: 'PROPRIO' | 'LOCADO';
   fornecedor_locacao: string | null;
+  ativo?: boolean | null;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -1312,8 +1313,8 @@ export interface RespostaVeiculo {
     id: string;
     placa: string;
     modelo: string;
-    marca: string;
-    ano: number;
+    marca: string | null;
+    ano: number | null;
     tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
     capacidade_obitos: number | null;
     quilometragem_atual: number | null;
@@ -1323,6 +1324,7 @@ export interface RespostaVeiculo {
     capacidade_passageiros: number | null;
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
+    ativo?: boolean | null;
   };
 }
 /**
@@ -1337,8 +1339,8 @@ export interface ListaVeiculos {
     id: string;
     placa: string;
     modelo: string;
-    marca: string;
-    ano: number;
+    marca: string | null;
+    ano: number | null;
     tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
     capacidade_obitos: number | null;
     quilometragem_atual: number | null;
@@ -1348,6 +1350,7 @@ export interface ListaVeiculos {
     capacidade_passageiros: number | null;
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
+    ativo?: boolean | null;
   }[];
 }
 /**
@@ -1495,6 +1498,7 @@ export interface Motorista {
   validade_cnh: string;
   status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
   criado_em: string | null;
+  grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
   cpf?: string | null;
   telefone?: string | null;
   email?: string | null;
@@ -1522,6 +1526,7 @@ export interface Motoristas {
     validade_cnh: string;
     status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
     criado_em: string | null;
+    grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
     cpf?: string | null;
     telefone?: string | null;
     email?: string | null;
@@ -1550,6 +1555,7 @@ export interface RespostaMotorista {
     validade_cnh: string;
     status: ('DISPONIVEL' | 'EM_VIAGEM' | 'FOLGA' | 'AFASTADO') | null;
     criado_em: string | null;
+    grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
     cpf?: string | null;
     telefone?: string | null;
     email?: string | null;

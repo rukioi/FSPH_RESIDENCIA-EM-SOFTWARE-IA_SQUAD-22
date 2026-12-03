@@ -1,3 +1,5 @@
+
+
 // App do perfil Administrador e Gestor de Frota.
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { ComponentType } from "react";
@@ -177,6 +179,11 @@ const DetalheSolicitacaoSvo = lazy(() =>
 const DetalheOrdem = lazy(() =>
   import("../features/svo/DetalhesSvo").then((module) => ({
     default: module.DetalheOrdem,
+  })),
+);
+const DespachoSvo = lazy(() =>
+  import("../features/svo/DespachoSvo").then((module) => ({
+    default: module.DespachoSvo,
   })),
 );
 const Svo = lazy(() =>
@@ -411,6 +418,13 @@ function AppContent({
     sessao.perfil === "ADM" ? AdminLayout : GestorLayout;
   // Notificações
   if (caminho === ROTAS.notificacoes) {
+    if (sessao.perfil === "ATENDENTE_SVO") {
+      return (
+        <SvoLayout usuario={sessao}>
+          <Notificacoes visualSvo />
+        </SvoLayout>
+      );
+    }
     const Layout =
       sessao.perfil === "ADM"
         ? AdminLayout
@@ -695,6 +709,7 @@ function AppContent({
         )}
         {tela === "triagem" && <TriagemSvo id={id} />}
         {tela === "ordem" && <DetalheOrdem id={id} />}
+        {tela === "despacho" && <DespachoSvo id={id} />}
         {tela === "execucao" && (
           <ExecucaoSvo
             id={id}
@@ -736,3 +751,4 @@ function AppContent({
     </LayoutOperacional>
   );
 }
+

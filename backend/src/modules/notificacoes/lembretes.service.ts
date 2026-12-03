@@ -25,11 +25,24 @@ function agendarCiclo(executar: () => Promise<void>, intervalo: number) {
   };
 }
 
-/** Inicia ciclos independentes e interrompe ambos antes de drenar o trabalho em andamento. */
-export function iniciarLembretes() {
+function configuracaoLembretes() {
   const antecedencia = inteiroAmbiente('LEMBRETE_ANTECEDENCIA_MINUTOS', 30, 10080);
   const intervalo = inteiroAmbiente('LEMBRETE_INTERVALO_SEGUNDOS', 60, 3600) * 1000;
   if (intervalo >= antecedencia * 60_000) throw new Error('Intervalo de lembretes deve ser inferior à antecedência.');
+  return { antecedencia, intervalo };
+}
+
+/** Processa um lote limitado para execuções serverless com duração máxima. */
+export async function processarLoteLembretes() {
+  const { antecedencia, intervalo } = configuracaoLembretes();
+  if (intervalo !== 60_000) throw new Error('O agendamento Netlify de lembretes executa a cada 60 segundos.');
+  const emitidas = await gerarLembretes(antecedencia);
+  return { emitidas, restantes: emitidas === 100 };
+}
+
+/** Inicia ciclos independentes e interrompe ambos antes de drenar o trabalho em andamento. */
+export function iniciarLembretes() {
+  const { antecedencia, intervalo } = configuracaoLembretes();
   let parando = false;
   const pararInstitucional = agendarCiclo(async () => {
     let total: number;

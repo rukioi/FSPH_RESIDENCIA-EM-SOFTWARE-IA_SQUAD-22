@@ -46,6 +46,15 @@ for (const width of [390,768,1280]) {
     await page.getByRole('searchbox').fill(`T32E${width}`);
     const card=page.locator('.veiculo-card').filter({hasText:`T32E${width}`});
     await expect(card).toBeVisible();
+    await selecionarOpcao(page.getByLabel('Filtrar situação cadastral'), 'SEM_SITUACAO');
+    await expect(card).toBeVisible();
+    await sql`UPDATE public.veiculo SET ativo = false WHERE placa = ${`T32E${width}`}`;
+    await page.reload();
+    await page.getByRole('searchbox').fill(`T32E${width}`);
+    await selecionarOpcao(page.getByLabel('Filtrar situação cadastral'), 'ATIVO');
+    await expect(card).toHaveCount(0);
+    await selecionarOpcao(page.getByLabel('Filtrar situação cadastral'), 'INATIVO');
+    await expect(card).toBeVisible();
     await selecionarOpcao(page.getByLabel('Filtrar por status'), 'EM_VIAGEM');
     await expect(card).toHaveCount(0);
     await selecionarOpcao(page.getByLabel('Filtrar por status'), 'DISPONIVEL');

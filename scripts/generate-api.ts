@@ -287,6 +287,30 @@ export function checkCompatibility(previous: Document, current: Document) {
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
+    // SCRUM-280: campos de leitura opcionais para os filtros cadastrais.
+    const filtro = ['Motorista', 'Motoristas', 'RespostaMotorista'].includes(name)
+      ? { campo: 'grupo_operacional', validator: z.enum(['SVO', 'ADMINISTRATIVO', 'AMBOS']).nullable() }
+      : ['Veiculo', 'ListaVeiculos', 'RespostaVeiculo'].includes(name)
+        ? { campo: 'ativo', validator: z.boolean().nullable() }
+        : undefined;
+    if (candidate && filtro) {
+      type NoCadastro = { properties?: Record<string, NoCadastro>; items?: NoCadastro; required?: string[] };
+      const cadastro = (value: unknown) => {
+        const node = value as NoCadastro;
+        const data = node.properties?.data;
+        if (name === 'Motorista' || name === 'Veiculo') return node;
+        return name === 'Motoristas' || name === 'ListaVeiculos' ? data?.items : data;
+      };
+      const original = cadastro(schema);
+      const atual = cadastro(candidate);
+      const { $schema: dialect, ...expected } = z.toJSONSchema(filtro.validator, { io: 'input' });
+      void dialect;
+      if (original?.properties && atual?.properties && !Object.hasOwn(original.properties, filtro.campo)
+          && !atual.required?.includes(filtro.campo)
+          && JSON.stringify(atual.properties[filtro.campo]) === JSON.stringify(expected)) {
+        delete atual.properties[filtro.campo];
+      }
+    }
     if (candidate) transicaoSchemaManutencao(name, schema, candidate);
     const transicao = rf40Schemas[name];
     if (candidate && transicaoMotoristasAgenda(name, schema, candidate)) candidate = structuredClone(schema);
@@ -401,6 +425,26 @@ export function checkCompatibility(previous: Document, current: Document) {
         }
       };
       normalize(schema,candidate);
+    }
+    // SCRUM-276: a leitura preserva marca e ano ausentes na origem cadastral.
+    if (candidate && ['Veiculo', 'RespostaVeiculo', 'ListaVeiculos'].includes(name)) {
+      type NoVeiculo = { properties?: Record<string, NoVeiculo>; items?: NoVeiculo };
+      const campos = (value: unknown) => {
+        const node = value as NoVeiculo;
+        const data = node.properties?.data;
+        return (name === 'Veiculo' ? node : name === 'ListaVeiculos' ? data?.items : data)?.properties;
+      };
+      const anteriores = campos(schema);
+      const atuais = campos(candidate);
+      for (const [campo, validator] of Object.entries({ marca: z.string(), ano: z.number().int() })) {
+        const { $schema: antigoDialect, ...antigo } = z.toJSONSchema(validator, { io: 'input' });
+        const { $schema: novoDialect, ...novo } = z.toJSONSchema(validator.nullable(), { io: 'input' });
+        void antigoDialect; void novoDialect;
+        if (anteriores && atuais && JSON.stringify(anteriores[campo]) === JSON.stringify(antigo)
+            && JSON.stringify(atuais[campo]) === JSON.stringify(novo)) {
+          atuais[campo] = structuredClone(anteriores[campo]);
+        }
+      }
     }
     if (name === 'IndicadoresManutencao' && candidate) {
       // SCRUM-234: o runtime já limitava esses dois arrays a 20 itens.

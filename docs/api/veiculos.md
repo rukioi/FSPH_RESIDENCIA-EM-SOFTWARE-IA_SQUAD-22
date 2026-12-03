@@ -40,6 +40,10 @@ driver, sem migração de fuso. Lista usa id DESC, completa, sem page/limit/meta
 
 ## Respostas
 
+A resposta admite marca e ano nulos para veículos cuja origem cadastral não informa esses campos. O cadastro pela API continua exigindo ambos.
+
+`ativo` indica a situação cadastral: `true` para ativo, `false` para inativo e `null` quando não informado. A resposta pode omitir o campo para compatibilidade com versões anteriores. O campo é independente do status operacional e não é recebido no cadastro ou na edição por estas rotas.
+
 ### 200 — Consulta (exemplo vazio)
 
 ```json

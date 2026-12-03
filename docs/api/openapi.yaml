@@ -16998,11 +16998,15 @@ components:
         modelo:
           type: string
         marca:
-          type: string
+          type:
+            - string
+            - "null"
         ano:
-          type: integer
-          minimum: -9007199254740991
-          maximum: 9007199254740991
+          anyOf:
+            - type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+            - type: "null"
         tipo:
           type: string
           enum:
@@ -17054,6 +17058,10 @@ components:
         fornecedor_locacao:
           type:
             - string
+            - "null"
+        ativo:
+          type:
+            - boolean
             - "null"
       required:
         - id
@@ -17218,11 +17226,15 @@ components:
             modelo:
               type: string
             marca:
-              type: string
+              type:
+                - string
+                - "null"
             ano:
-              type: integer
-              minimum: -9007199254740991
-              maximum: 9007199254740991
+              anyOf:
+                - type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
+                - type: "null"
             tipo:
               type: string
               enum:
@@ -17275,6 +17287,10 @@ components:
               type:
                 - string
                 - "null"
+            ativo:
+              type:
+                - boolean
+                - "null"
           required:
             - id
             - placa
@@ -17309,11 +17325,15 @@ components:
               modelo:
                 type: string
               marca:
-                type: string
+                type:
+                  - string
+                  - "null"
               ano:
-                type: integer
-                minimum: -9007199254740991
-                maximum: 9007199254740991
+                anyOf:
+                  - type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  - type: "null"
               tipo:
                 type: string
                 enum:
@@ -17365,6 +17385,10 @@ components:
               fornecedor_locacao:
                 type:
                   - string
+                  - "null"
+              ativo:
+                type:
+                  - boolean
                   - "null"
             required:
               - id
@@ -17795,6 +17819,14 @@ components:
             - type: string
               description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
             - type: "null"
+        grupo_operacional:
+          anyOf:
+            - type: string
+              enum:
+                - SVO
+                - ADMINISTRATIVO
+                - AMBOS
+            - type: "null"
         cpf:
           type:
             - string
@@ -17858,6 +17890,14 @@ components:
                   - type: string
                     description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
                   - type: "null"
+              grupo_operacional:
+                anyOf:
+                  - type: string
+                    enum:
+                      - SVO
+                      - ADMINISTRATIVO
+                      - AMBOS
+                  - type: "null"
               cpf:
                 type:
                   - string
@@ -17920,6 +17960,14 @@ components:
               anyOf:
                 - type: string
                   description: Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+                - type: "null"
+            grupo_operacional:
+              anyOf:
+                - type: string
+                  enum:
+                    - SVO
+                    - ADMINISTRATIVO
+                    - AMBOS
                 - type: "null"
             cpf:
               type:

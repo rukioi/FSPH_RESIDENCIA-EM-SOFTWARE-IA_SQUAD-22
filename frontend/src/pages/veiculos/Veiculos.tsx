@@ -55,6 +55,7 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("TODOS");
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
+  const [filtroAtivo, setFiltroAtivo] = useState("TODOS");
   const [filtroSvo, setFiltroSvo] = useState("TODOS");
   const [veiculoSelecionado, setVeiculoSelecionado] =
     useState<Veiculo | null>(null);
@@ -112,9 +113,11 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
         (filtroSvo === "SVO" && veiculo.is_svo === true) ||
         (filtroSvo === "ADMINISTRATIVO" && veiculo.is_svo !== true);
 
-      return combinaBusca && combinaStatus && combinaTipo && combinaSvo;
+      const situacao = veiculo.ativo == null ? "SEM_SITUACAO" : veiculo.ativo ? "ATIVO" : "INATIVO";
+      const combinaAtivo = filtroAtivo === "TODOS" || situacao === filtroAtivo;
+      return combinaBusca && combinaStatus && combinaTipo && combinaSvo && combinaAtivo;
     });
-  }, [busca, filtroSvo, filtroStatus, filtroTipo, veiculos]);
+  }, [busca, filtroSvo, filtroStatus, filtroTipo, filtroAtivo, veiculos]);
 
   const totalDisponiveis = veiculos.filter(
     (veiculo) => normalizarStatus(veiculo.status) === "DISPONIVEL",
@@ -332,6 +335,16 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
           </Select>
         </label>
 
+        <label>
+          <span className="veiculos-somente-leitor">Filtrar situação cadastral</span>
+          <Select value={filtroAtivo} onChange={(evento) => setFiltroAtivo(evento.target.value)}>
+            <option value="TODOS">Todas as situações cadastrais</option>
+            <option value="ATIVO">Ativo</option>
+            <option value="INATIVO">Inativo</option>
+            <option value="SEM_SITUACAO">Sem situação informada</option>
+          </Select>
+        </label>
+
         <span className="veiculos-resultado">
           {veiculosFiltrados.length} de {veiculos.length} veículos
         </span>
@@ -352,7 +365,7 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
         <div className="veiculos-vazio">
           <h2>{veiculos.length ? "Nenhum resultado encontrado" : "Nenhum veículo cadastrado"}</h2>
           <p>{veiculos.length ? "Ajuste a busca ou os filtros para encontrar um veículo." : "Cadastre um veículo para começar a organizar a frota."}</p>
-          {(busca || filtroStatus !== "TODOS" || filtroTipo !== "TODOS" || filtroSvo !== "TODOS") && <button type="button" className="veiculos-botao-secundario" onClick={() => { setBusca(""); setFiltroStatus("TODOS"); setFiltroTipo("TODOS"); setFiltroSvo("TODOS"); }}>Limpar filtros</button>}
+          {(busca || filtroStatus !== "TODOS" || filtroTipo !== "TODOS" || filtroSvo !== "TODOS" || filtroAtivo !== "TODOS") && <button type="button" className="veiculos-botao-secundario" onClick={() => { setBusca(""); setFiltroStatus("TODOS"); setFiltroTipo("TODOS"); setFiltroSvo("TODOS"); setFiltroAtivo("TODOS"); }}>Limpar filtros</button>}
         </div>
       )}
 

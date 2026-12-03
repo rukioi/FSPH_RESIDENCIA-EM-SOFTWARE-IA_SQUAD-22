@@ -12,7 +12,7 @@ import type { DadosManutencao } from './manutencoes.repository.js';
 type Elegibilidade = Record<AlertaManutencao, boolean>;
 type EstadoAlerta = Pick<DadosManutencao, 'status' | 'tipo' | 'entrada' | 'conclusaoPrevista'>;
 const maximoPorExecucao = 100;
-const orcamentoMs = 35_000;
+const orcamentoPadraoMs = 35_000;
 const maximoRetentativas = 10;
 const esperaRetentativaMs = 250;
 
@@ -109,7 +109,7 @@ async function emitirDaOcorrencia(id: string) {
 }
 
 /** Processa lotes limitados, com uma passagem de recuperação curta para locks concorrentes. */
-export async function processarAlertasManutencao() {
+export async function processarAlertasManutencao(orcamentoMs = orcamentoPadraoMs) {
   const prazo = performance.now() + orcamentoMs;
   const resultado = { emitidas: 0, falhas: 0, adiadas: 0, restantes: false };
   const retentar: string[] = [];

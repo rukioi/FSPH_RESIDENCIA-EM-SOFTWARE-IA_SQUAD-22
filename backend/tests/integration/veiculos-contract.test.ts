@@ -78,9 +78,9 @@ test('HTTP e PostgreSQL preservam cadastro/defaults, parcialidade, vínculo, dup
 });
 test('BIGINT acima de MAX_SAFE_INTEGER e colunas nullable sobrevivem sem conversão silenciosa',async()=>{
   await sql`INSERT INTO public.veiculo (id,placa,marca,modelo,ano,tipo,status,capacidade_obitos,capacidade_passageiros,quilometragem_atual,is_svo,criado_em)
-    VALUES (9007199254740993,'T32BIG','Fixture','Precisão',2026,'PASSEIO',null,null,null,null,null,null)`;
+    VALUES (9007199254740993,'T32BIG',null,'Precisão',null,'PASSEIO',null,null,null,null,null,null)`;
   const rows = listaVeiculos.parse(await (await call('/api/veiculos')).json()).data;
-  expect(rows.find(row=>row.placa==='T32BIG')).toMatchObject({id:'9007199254740993',status:null,criado_em:null});
+  expect(rows.find(row=>row.placa==='T32BIG')).toMatchObject({id:'9007199254740993',marca:null,ano:null,status:null,criado_em:null});
 });
 test('FK de exclusão conserva 500 legado sem SQL/dado sensível',async()=>{
   const row = respostaVeiculo.parse(await (await call('/api/veiculos','POST',{...input,placa:'T32FK'})).json()).data;

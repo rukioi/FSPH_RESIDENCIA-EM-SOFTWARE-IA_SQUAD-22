@@ -11,7 +11,12 @@ async function preparar(page:Page, conflito=false) {
     const path=new URL(route.request().url()).pathname
     if(path==='/api/auth/sessao')return route.fulfill({json:{data:{id:'42',nome:'Fixture',email:'fixture@example.invalid',perfil:'ATENDENTE_SVO'}}})
     if(path==='/api/svo/dashboard')return route.fulfill({json:{periodo:'hoje',inicio:'2026-11-05',fim:'2026-11-05',indicadores:{aguardandoTriagem:0,confirmadasSvo:2,ordensColeta:2,encaminhadasIml:0},visaoGeral:{aguardandoTriagem:0,confirmadasSvo:2,encaminhadasIml:0,semClassificacao:0}}})
-    if(path==='/api/svo/dashboard/filas')return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:0,itens:[]}}})
+    if(path==='/api/svo/dashboard/filas'){
+      const itens = (state.despachada ? ['8'] : ['7', '8']).map(id => ({
+        id, codigo: '#OC-' + id, solicitacaoCodigo: '#SVO-' + id, quantidadeCorpos: 1,
+      }))
+      return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:itens.length,itens}}})
+    }
     if(path==='/api/svo/dashboard/atividades')return route.fulfill({json:{data:[]}})
     if(['/api/motoristas','/api/veiculos'].includes(path)){state.legadas++;return route.fulfill({json:{data:[]}})}
     if(path==='/api/svo/recursos-disponiveis'){
@@ -22,7 +27,6 @@ async function preparar(page:Page, conflito=false) {
         {id:'4',placa:'TESTE04',modelo:'S10 inelegível',ocupacao:0,capacidade:4,disponivel:false},
       ]}})
     }
-    if(path==='/api/svo/ordens-coleta')return route.fulfill({json:(state.despachada?['8']:['7','8']).map(id=>({id,status:'PENDENTE_ALOCACAO',solicitacao_obito_id:id,solicitacao_codigo:'#SVO-'+id,nome_falecido:null,endereco_remocao:'Endereço de teste'}))})
     if(path==='/api/svo/ordens-coleta/paginadas') return route.fulfill({json:{
       data:['8','7'].map(id=>({id,codigo:'#OC-'+id,solicitacaoId:id,solicitacaoCodigo:'#SVO-'+id,
         quantidadeCorpos:1,status:id==='7'&&state.despachada?'EM_DESLOCAMENTO':'PENDENTE_ALOCACAO'})),
@@ -30,6 +34,8 @@ async function preparar(page:Page, conflito=false) {
     }})
     const detalhe=path.match(/^\/api\/svo\/ordens-coleta\/(7|8)$/)
     if(detalhe)return route.fulfill({json:{id:detalhe[1],codigo:'#OC-'+detalhe[1],status:'PENDENTE_ALOCACAO',solicitacaoId:detalhe[1],solicitacaoCodigo:'#SVO-'+detalhe[1],quantidadeCorpos:state.quantidade,statusTriagem:'CONFIRMADA_SVO',motoristaId:null,veiculoId:null,kmInicial:null,kmFinal:null,dataInicio:null,dataFim:null,enderecoRemocao:'Endereço de teste'}})
+    const atendimento=path.match(/^\/api\/svo\/solicitacoes\/(7|8)$/)
+    if(atendimento)return route.fulfill({json:{id:atendimento[1],codigo:'#SVO-'+atendimento[1],statusTriagem:'CONFIRMADA_SVO',criadoEm:'2026-11-05T08:27:00',triagemObservacoes:'Observação da triagem de teste',triadoPorId:'42',triadoEm:'2026-11-05T08:38:00',localFalecimento:'Unidade de teste',enderecoRemocao:'Endereço de teste',pontoReferencia:null,canalAtendimento:'TELEFONE',solicitanteNome:'Solicitante de teste',solicitanteParentesco:null,solicitanteTelefone:null,nomeFalecido:null,observacoesMedicas:null,ordemColeta:null}})
     if(path==='/api/svo/veiculos/2/ocupacao'){
       state.consultasOcupacao++
       return route.fulfill(state.falhaOcupacao?{status:503,json:{erro:'Consulta indisponível.'}}:{json:{id:'2',placa:'TESTE02',ocupacao:state.ocupacao,capacidade:4,disponivel:state.ocupacao<4}})
@@ -48,7 +54,7 @@ async function preparar(page:Page, conflito=false) {
   return state
 }
 async function abrir(page:Page,id='7'){
-  await page.locator('.svo-despacho__tabela tr').filter({hasText:'#OC-'+id}).getByRole('button',{name:'Preparar despacho'}).press('Enter')
+  await page.locator('.svo-despacho__item').filter({hasText:'#OC-'+id}).getByRole('button',{name:'Preparar despacho'}).press('Enter')
   const modal=page.getByRole('dialog',{name:'Preparar despacho'})
   await expect(modal).toBeVisible()
   return modal
@@ -59,24 +65,31 @@ for(const width of [390,768,1280])test(`despacho usa capacidade real e mantém S
   const state=await preparar(page)
   await expect.poll(()=>state.recursos).toBeGreaterThan(0)
   const modal=await abrir(page)
-  await expect(modal.locator('option[value="3"]')).toBeDisabled()
-  await expect(modal.locator('option[value="4"]')).toBeDisabled()
+  await expect(modal.getByText('Solicitante de teste', {exact:true})).toBeVisible()
+  await expect(modal.getByText('Telefone', {exact:true})).toBeVisible()
+  await expect(modal.getByText('05/11/2026, 08:27:00', {exact:true})).toBeVisible()
+  await expect(modal.getByText('Observação da triagem de teste', {exact:true})).toBeVisible()
+  await expect(modal.locator('input[name="svo-veiculo"][value="3"]')).toBeDisabled()
+  await expect(modal.locator('input[name="svo-veiculo"][value="4"]')).toBeDisabled()
   await selecionarRecurso(modal, 'Veículo', '2')
   await expect(modal.getByText('Ocupação atual: 0/4',{exact:false})).toBeVisible()
   await selecionarRecurso(modal, 'Motorista', '5')
   const confirmar=modal.getByRole('button',{name:'Confirmar despacho',exact:true})
   await expect(confirmar).toBeEnabled()
+  const cancelar = modal.getByRole('button',{name:'Cancelar',exact:true})
   await confirmar.focus();await page.keyboard.press('Tab')
+  await expect(cancelar).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(modal.getByRole('button',{name:'Fechar',exact:true})).toBeFocused()
-  await page.keyboard.press('Shift+Tab');await expect(confirmar).toBeFocused()
+  await page.keyboard.press('Shift+Tab');await expect(cancelar).toBeFocused()
   const before=state.recursos
   await modal.getByRole('button',{name:'Confirmar despacho',exact:true}).press('Enter')
   await expect(modal).toHaveCount(0)
   await expect.poll(()=>state.recursos).toBeGreaterThan(before)
-  await expect(page.locator('.svo-despacho__tabela tr').filter({hasText:'#OC-7'})).toHaveCount(0)
+  await expect(page.locator('.svo-despacho__item').filter({hasText:'#OC-7'})).toHaveCount(0)
   const reopened=await abrir(page,'8')
-  await expect(reopened.locator('option[value="2"]')).toBeEnabled()
-  await expect(reopened.locator('option[value="2"]')).toContainText('1/4')
+  await expect(reopened.locator('input[name="svo-veiculo"][value="2"]')).toBeEnabled()
+  await expect(reopened.locator('label:has(input[name="svo-veiculo"][value="2"])')).toContainText('1/4')
   await selecionarRecurso(reopened, 'Veículo', '2')
   await expect(reopened.getByText('Ocupação atual: 1/4',{exact:false})).toBeVisible()
   await page.keyboard.press('Escape');await expect(reopened).toHaveCount(0)
@@ -96,13 +109,13 @@ test('409 mantém modal sem sucesso e reconsulta recursos e ocupação',async({p
   await expect.poll(()=>state.recursos).toBeGreaterThan(before)
   await expect.poll(()=>state.consultasOcupacao).toBeGreaterThan(occupation)
   await expect(modal.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
-  await expect(modal.locator('option[value="2"]')).toBeDisabled()
+  await expect(modal.locator('input[name="svo-veiculo"][value="2"]')).toBeDisabled()
   expect(state.envios).toBe(1)
 })
 test('ocupação sem espaço suficiente ou consulta falha não autoriza despacho',async({page})=>{
   const state=await preparar(page);state.quantidade=2;state.ocupacao=3
   const modal=await abrir(page)
-  await expect(modal.locator('option[value="2"]')).toBeDisabled()
+  await expect(modal.locator('input[name="svo-veiculo"][value="2"]')).toBeDisabled()
   await expect(modal.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
   await page.keyboard.press('Escape')
   state.quantidade=1;state.ocupacao=0;state.falhaOcupacao=true

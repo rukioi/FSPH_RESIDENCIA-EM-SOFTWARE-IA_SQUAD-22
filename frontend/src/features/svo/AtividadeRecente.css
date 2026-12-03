@@ -75,3 +75,71 @@
     grid-column: 2;
   }
 }
+
+.svo-dashboard .svo-atividade {
+  border-radius: 8px;
+  box-shadow: var(--sombra);
+}
+
+.svo-dashboard .svo-atividade__cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 24px;
+}
+
+.svo-dashboard .svo-atividade__cabecalho h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.svo-dashboard .svo-atividade__item {
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 5px 24px;
+  border-bottom: 0;
+}
+
+.svo-dashboard .svo-atividade__marcador {
+  display: none;
+}
+
+.svo-dashboard .svo-atividade__conteudo {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.svo-dashboard .svo-atividade__conteudo strong {
+  font-weight: 400;
+}
+
+.svo-dashboard .svo-atividade__conteudo p {
+  font-size: 12px;
+}
+
+.svo-dashboard .svo-atividade time {
+  grid-column: 1;
+  grid-row: 1;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.svo-dashboard .svo-atividade__vazio {
+  padding: 24px;
+}
+
+.svo-dashboard .svo-atividade__lista {
+  max-height: 210px;
+  padding-block: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.svo-dashboard .svo-atividade__lista:focus-visible {
+  outline-offset: -3px;
+}

@@ -9,10 +9,10 @@ type Entrada = z.infer<typeof criarVeiculoSchema>;
 type Edicao = z.infer<typeof editarVeiculoSchema>;
 type Linha = Omit<z.infer<typeof veiculo>,'criado_em'> & { criado_em: Date | null };
 
-/** Projeta somente os 14 campos públicos já existentes, na ordenação original. */
+/** Projeta os campos públicos do cadastro, na ordenação original. */
 export async function consultarVeiculos() {
   return sql<Linha[]>`SELECT id, placa, modelo, marca, ano, tipo, capacidade_obitos,
-    quilometragem_atual, status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao
+    quilometragem_atual, status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao, ativo
     FROM veiculo ORDER BY id DESC`;
 }
 /** Mantém a checagem de duplicidade amigável; a constraint continua protegendo a concorrência. */
@@ -30,7 +30,7 @@ export async function inserirVeiculo(dados: Entrada) {
       ${dados.status ?? 'DISPONIVEL'},${dados.is_svo ?? false},${dados.vinculo ?? 'PROPRIO'},
       ${dados.vinculo === 'LOCADO' ? dados.fornecedor_locacao! : null})
     RETURNING id, placa, modelo, marca, ano, tipo, capacidade_obitos, quilometragem_atual,
-      status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao`;
+      status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao, ativo`;
   return row;
 }
 /** Preserva edição parcial; mudança para manutenção e avisos confirmam na mesma transação. */
@@ -45,7 +45,7 @@ export async function alterarVeiculo(id: string, dados: Edicao) {
       ELSE COALESCE(${dados.fornecedor_locacao ?? null},fornecedor_locacao) END
     WHERE id=${id}
     RETURNING id, placa, modelo, marca, ano, tipo, capacidade_obitos, quilometragem_atual,
-      status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao`;
+      status, is_svo, criado_em, capacidade_passageiros, vinculo, fornecedor_locacao, ativo`;
     return row;
   };
   if (dados.status !== 'EM_MANUTENCAO') return atualizar(sql);

@@ -18,10 +18,11 @@ describe('dashboard SVO aguarda agregações oficiais', () => {
 })
 
 it('distribuição vazia real não produz rosca fictícia nem divisão por zero',()=>{
-  const html=renderToStaticMarkup(<GraficoAtendimentos dados={{aguardandoTriagem:0,confirmadasSvo:0,encaminhadasIml:0,semClassificacao:0}}/>)
+  const html=renderToStaticMarkup(<GraficoAtendimentos dados={{aguardandoTriagem:0,confirmadasSvo:0,encaminhadasIml:0,semClassificacao:0}} periodo="7 dias"/>)
+  expect(html).toContain('<small>7 dias</small>')
   expect(html).toContain('Nenhuma solicitação criada no período')
   expect(html).not.toMatch(/NaN|Infinity|conic-gradient/)
-  const indisponivel=renderToStaticMarkup(<GraficoAtendimentos dados={null}/>)
+  const indisponivel=renderToStaticMarkup(<GraficoAtendimentos dados={null} periodo="Hoje"/>)
   expect(indisponivel).toContain('Distribuição indisponível')
   expect(indisponivel).not.toContain('Nenhuma solicitação')
 })

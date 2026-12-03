@@ -9,6 +9,7 @@ import { ApiError } from '../../shared/api/errors';
 import { obterToken } from '../../shared/services/auth.service';
 import { BotaoMotorista, DialogMotorista } from './DialogMotorista';
 import { useConsultaMotorista } from './useConsultaMotorista';
+import { neutralizarStatusCadastro } from './StatusMotorista';
 import { exibirInstante, validarPeriodo } from './datasDisponibilidade';
 import './MotoristaDisponibilidade.css';
 
@@ -59,6 +60,16 @@ function GestaoDisponibilidade({ motorista, onAtualizarCadastro }: { motorista: 
   const vivo = useRef(false);
   const enviando = useRef(false);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+
+  // O status do cadastro não vale mais nada: esta tela é a única fonte. Se o motorista ainda tem
+  // Folga/Afastado/Em viagem salvo no cadastro, volta para o valor neutro para não bloquear a alocação.
+  const statusCadastro = motorista.status;
+  useEffect(() => {
+    if (statusCadastro == null || statusCadastro === 'DISPONIVEL') return;
+    void neutralizarStatusCadastro([{ id: motorista.id, status: statusCadastro }]).then(ajustados => {
+      if (ajustados && vivo.current) onAtualizarCadastro();
+    });
+  }, [motorista.id, statusCadastro, onAtualizarCadastro]);
 
   const carregarEscalas = useCallback((signal: AbortSignal) => buscarEscalasMotorista(motorista.id, { page: paginaEscalas, limit: limite, ...filtro }, signal), [motorista.id, paginaEscalas, limite, filtro]);
   const carregarAusencias = useCallback((signal: AbortSignal) => buscarImpedimentosMotorista(motorista.id, { page: paginaAusencias, limit: limite, ...filtro }, signal), [motorista.id, paginaAusencias, limite, filtro]);

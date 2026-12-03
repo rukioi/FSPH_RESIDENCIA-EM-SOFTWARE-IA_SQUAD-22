@@ -8,10 +8,11 @@ const vinculo = z.enum(['PROPRIO', 'LOCADO']);
 const mensagemStatus = 'STATUS_INVALIDO|Status inválido. Utilize DISPONIVEL, EM_VIAGEM, EM_MANUTENCAO ou INDISPONIVEL.';
 const fornecedor = texto.nullish();
 export const veiculo = z.object({
-  id, placa: z.string(), modelo: z.string(), marca: z.string(), ano: z.number().int(), tipo: tipoVeiculo,
+  id, placa: z.string(), modelo: z.string(), marca: z.string().nullable(), ano: z.number().int().nullable(), tipo: tipoVeiculo,
   capacidade_obitos: z.number().int().nullable(), quilometragem_atual: z.number().int().nullable(),
   status: statusVeiculo.nullable(), is_svo: z.boolean().nullable(), criado_em: timestamp.nullable(),
   capacidade_passageiros: z.number().int().nullable(), vinculo, fornecedor_locacao: z.string().nullable(),
+  ativo: z.boolean().nullable().optional(),
 });
 const baseCriacao = z.object({
   placa: texto, modelo: texto, marca: texto, ano: z.number().int().min(1900).max(2100),
