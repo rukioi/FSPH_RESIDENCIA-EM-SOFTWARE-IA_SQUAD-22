@@ -50,12 +50,29 @@ avalie recuperação por restauração ou nova migration aprovada e preserve os 
 
 ## Agendamento
 
-O adaptador Netlify documentado não inicia os schedulers do serviço Node.
-Na base 50dbe56, o agendamento versionado passou para funções do Netlify. O cron versionado da Vercel foi removido. Os lembretes estão configurados a cada minuto e os alertas de manutenção às 12h UTC, sujeitos à habilitação explícita por MANUTENCAO_ALERTAS_ATIVOS. A configuração efetiva e o histórico publicado continuam pendentes de confirmação.
-Confirme o emissor efetivamente usado, a identidade, o escopo, as regras de
-idempotência e a programação, com o responsável pela SCRUM-281. Mantenha
-a emissão desativada durante validações isoladas, salvo no cenário dirigido
-em que o teste habilita o processamento com fixtures.
+O adaptador HTTP do Netlify não inicia os schedulers do servidor Node.
+O processo Node tradicional pode iniciar lembretes pelo seu próprio scheduler.
+Na base 50dbe56, o cron versionado da Vercel foi removido e o Netlify
+passou a declarar duas funções agendadas independentes.
+
+- **Lembretes de viagens:** a função Netlify `lembretes-viagem` está
+  configurada a cada minuto. Ela executa um lote de lembretes sem consultar
+  `MANUTENCAO_ALERTAS_ATIVOS`.
+- **Alertas de manutenção:** a função Netlify `alertas-manutencao` está
+  configurada para 12h UTC. O processamento só ocorre se
+  `MANUTENCAO_ALERTAS_ATIVOS=true`.
+
+Para validar sem emitir notificações indevidas, use um banco descartável
+verificado pelo harness e apenas fixtures sintéticas. Não invoque as funções
+agendadas nem inicie o scheduler Node em validações de consulta. Se houver
+um scheduler publicado apontando para o destino da validação, peça sua
+suspensão operacional autorizada e confirme a drenagem antes de iniciar.
+Desabilitar apenas a manutenção mantém os lembretes de viagens ativos.
+
+A SCRUM-214 depende do responsável pelo ambiente para confirmar o contexto
+e o destino do deploy. A SCRUM-281 depende do responsável pelo agendamento
+para confirmar a suspensão e a retomada dos lembretes e dos alertas, a
+identidade efetiva, a frequência, a idempotência e o histórico publicado.
 
 ## Prova local e limites
 
@@ -83,13 +100,31 @@ rollback de aplicação ou fallback em staging.
 | npm.cmd run api:check e npm.cmd run client:check | backend | 0 em ambos |
 | npm.cmd run test:db | s11-backend | 221/221, código 0 |
 | npm.cmd test | s11-backend | 1494/1494 em 143 arquivos, código 0 |
-| npm.cmd run test:e2e -- --workers=2 --output=test-results/s11-integral-final | s11-frontend | 221/221, código 0, 6,9 min |
+| npm.cmd run test:e2e -- --workers=2 --output=test-results/s11-integral-final | Worktree FSPH-sprint11-frontend, perfil s11-frontend | 221/221, código 0, 6,9 min. Referência histórica de uma execução local anterior à publicação, com alterações locais. O registro não comprova o SHA exato da base dessa execução. |
 | npm.cmd run lint, npm.cmd run typecheck e npm.cmd run build | ambas | 0 em cada comando |
 | git diff --check | ambas | 0, com avisos de conversão LF/CRLF |
 
 As contagens de Vitest dedicado e geral, e dos retestes Playwright, se
 sobrepõem e são registradas separadamente. Os relatórios locais ficam fora
 do Git. O build informa um chunk de ExcelJS acima de 500 kB.
+
+## CI remota anterior aos ajustes do CodeRabbit
+
+A [execução 47136566552](https://github.com/rukioi/FSPH_RESIDENCIA-EM-SOFTWARE-IA_SQUAD-22/actions/runs/47136566552)
+foi associada ao head `c45fabdb08fd80ca6b6fa2cf28a243f257a97be1`. O checkout
+usou o merge sintético `2e3910b9e32f3acd543de66abf62b4f0c82be60e` com a base
+`50dbe56c4901ca03240fbf6b3ea6d26169238df0`.
+
+| Gate | Resultado |
+| --- | --- |
+| Testes gerais | 1.623/1.623 em 147 arquivos |
+| Banco | 222/222 em 19 arquivos |
+| E2E | 198 fluxos existentes e 20 cenários de Manutenções aprovados |
+| Gates estáticos | API Check, Client Check, lint, typecheck e build aprovados |
+| Backup e restore | PostgreSQL isolado com 21 migrations, esquema, contagens e hashes conferidos |
+
+A suíte de banco sobrepõe a suíte geral. O novo commit com os ajustes do
+CodeRabbit precisa de nova CI. A validação do deploy efetivo segue separada.
 
 ## Intervenção manual no Netlify
 
@@ -105,7 +140,8 @@ do Git. O build informa um chunk de ExcelJS acima de 500 kB.
    de DATABASE_URL, JWT_SECRET, DB_TLS, SUPABASE_STORAGE_URL,
    SUPABASE_STORAGE_SERVICE_KEY e MANUTENCAO_ALERTAS_ATIVOS. Confirme com o
    responsável que o banco é o de staging. Registre somente presença e contexto.
-   Confirme emissão de manutenção desativada para o smoke.
+   Para smoke sem emissões, confirme separadamente a flag de manutenção e
+   a suspensão ou o destino isolado do scheduler de viagens, conforme Agendamento.
 4. Com autorização da SCRUM-214, teste os redirecionamentos, os endpoints de
    sessão e as jornadas do runbook. Em **Cloud compute → Functions**, selecione
    o mesmo deploy e abra seu log. Correlacione com X-Request-Id, hora e status.

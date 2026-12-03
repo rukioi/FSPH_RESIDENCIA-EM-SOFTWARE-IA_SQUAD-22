@@ -132,41 +132,63 @@ test.each([
   {path:'/api/svo/ordens-coleta?status=AGUARDANDO_DESPACHO',schema:schemas.OrdensSvo,recurso:'fila'},
   {path:'/api/svo/solicitacoes?status=CONFIRMADA_SVO',schema:schemas.SolicitacoesSvo,recurso:'pedidos'},
   {path:'/api/svo/ordens-coleta/minhas',schema:schemas.MinhasOrdensSvo,recurso:'minhas'},
-  {path:'/api/svo/ordens-coleta/minhas/'+O[0],schema:schemas.MinhaOrdemSvo,recurso:'propria'},
+  {path:'/api/svo/ordens-coleta/minhas/{id}',schema:schemas.MinhaOrdemSvo,recurso:'propria'},
 ] as const)('GET $path mantém formato e escopo próprios',async caso=>{
   const proprio=caso.recurso==='minhas'||caso.recurso==='propria';
-  const ator=proprio?motorista1:atendente;
-  const negado=proprio?atendente:admin;
-  const ok=await req(caso.path,ator);
-  expect(ok.status).toBe(200);
-  const dto=await ok.json();
-  expect(caso.schema.parse(dto)).toEqual(dto);
-  if(caso.recurso==='minhas')expect(dto.data.some((x:{id:string})=>x.id===String(O[0]))).toBe(true);
-  if(caso.recurso==='propria'){
-    expect(dto.id).toBe(String(O[0]));
-    const alheio=await req(caso.path,motorista2);
-    const ausente=await req(caso.path.replace(String(O[0]),'9223372036854775807'),ator);
-    expect([alheio.status,ausente.status]).toEqual([404,404]);
-    expect(await alheio.json()).toEqual(await ausente.json());
+  const ordemId=caso.recurso==='minhas'?38146:38147;
+  const solicitacaoId=caso.recurso==='minhas'?38136:38137;
+  const caminho=caso.path.replace('{id}',String(ordemId));
+  if(proprio){
+    await fixture.sql.begin(async tx=>{
+      await tx`INSERT INTO public.solicitacao_obito
+        (id,codigo,atendente_id,local_falecimento,endereco_remocao,solicitante_nome,status_triagem,triado_por_id,triado_em)
+        VALUES (${solicitacaoId},${'#SVO-'+solicitacaoId},${U[0]},'Unidade fictícia','Rua fictícia','Pessoa fictícia',
+          'CONFIRMADA_SVO',${U[0]},timezone('America/Maceio',CURRENT_TIMESTAMP))`;
+      await tx`INSERT INTO public.ordem_coleta (id,solicitacao_obito_id,quantidade_corpos,status,motorista_id,veiculo_id)
+        VALUES (${ordemId},${solicitacaoId},1,'EM_DESLOCAMENTO',${M[0]},${V})`;
+    });
   }
-  const invalid = caso.recurso==='fila'?'/api/svo/ordens-coleta?status=OUTRO'
-    :caso.path+(caso.path.includes('?')?'&':'?')+'outro=1';
-  expect((await req(invalid,ator)).status).toBe(400);
-  expect((await fetch(base+caso.path)).status).toBe(401);
-  expect((await req(caso.path,negado)).status).toBe(403);
-  const metodo=await req(caso.path,ator,'DELETE');
-  expect(metodo.status).toBe(405);
-  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort())
-    .toEqual(caso.recurso==='pedidos'?['GET','POST']:['GET']);
-  const falha=caso.recurso==='minhas'?vi.spyOn(repositorio,'minhasOrdens')
-    :caso.recurso==='propria'?vi.spyOn(repositorio,'minhaOrdem')
-    :caso.recurso==='fila'?vi.spyOn(fila,'listarOrdensPendentes'):vi.spyOn(fila,'listarSolicitacoes');
-  falha.mockRejectedValueOnce(new Error('fixture privada'));
   try{
-    const erro=await req(caso.path,ator);
-    expect(erro.status).toBe(500);
-    expect(await erro.text()).not.toContain('fixture privada');
-  }finally{falha.mockRestore();}
+    const ator=proprio?motorista1:atendente;
+    const negado=proprio?atendente:admin;
+    const ok=await req(caminho,ator);
+    expect(ok.status).toBe(200);
+    const dto=await ok.json();
+    expect(caso.schema.parse(dto)).toEqual(dto);
+    if(caso.recurso==='minhas')expect(dto.data.some((x:{id:string})=>x.id===String(ordemId))).toBe(true);
+    if(caso.recurso==='propria'){
+      expect(dto.id).toBe(String(ordemId));
+      const alheio=await req(caminho,motorista2);
+      const ausente=await req(caminho.replace(String(ordemId),'9223372036854775807'),ator);
+      expect([alheio.status,ausente.status]).toEqual([404,404]);
+      expect(await alheio.json()).toEqual(await ausente.json());
+    }
+    const invalid = caso.recurso==='fila'?'/api/svo/ordens-coleta?status=OUTRO'
+      :caminho+(caminho.includes('?')?'&':'?')+'outro=1';
+    expect((await req(invalid,ator)).status).toBe(400);
+    expect((await fetch(base+caminho)).status).toBe(401);
+    expect((await req(caminho,negado)).status).toBe(403);
+    const metodo=await req(caminho,ator,'DELETE');
+    expect(metodo.status).toBe(405);
+    expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort())
+      .toEqual(caso.recurso==='pedidos'?['GET','POST']:['GET']);
+    const falha=caso.recurso==='minhas'?vi.spyOn(repositorio,'minhasOrdens')
+      :caso.recurso==='propria'?vi.spyOn(repositorio,'minhaOrdem')
+      :caso.recurso==='fila'?vi.spyOn(fila,'listarOrdensPendentes'):vi.spyOn(fila,'listarSolicitacoes');
+    falha.mockRejectedValueOnce(new Error('fixture privada'));
+    try{
+      const erro=await req(caminho,ator);
+      expect(erro.status).toBe(500);
+      expect(await erro.text()).not.toContain('fixture privada');
+    }finally{falha.mockRestore();}
+  }finally{
+    if(proprio){
+      await fixture.sql.begin(async tx=>{
+        await tx`DELETE FROM public.ordem_coleta WHERE id=${ordemId} AND solicitacao_obito_id=${solicitacaoId}`;
+        await tx`DELETE FROM public.solicitacao_obito WHERE id=${solicitacaoId} AND atendente_id=${U[0]}`;
+      });
+    }
+  }
 });
 
 test.each([
