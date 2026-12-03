@@ -5,7 +5,7 @@ const EVENTO = 'rota:mudou'
 const CHAVE_MODO = 'rota:modo-adm'
 
 /** Telas do Gestor que o ADM também usa (primeiro trecho depois de /gestor/). */
-const TELAS_COMPARTILHADAS = ['solicitacoes', 'calendario', 'veiculos', 'motoristas', 'abastecimentos', 'relatorios']
+const TELAS_COMPARTILHADAS = ['solicitacoes', 'calendario', 'veiculos', 'motoristas', 'abastecimentos', 'fornecedores', 'relatorios']
 
 /** Telas do Gestor que, para o ADM, têm versão própria em /admin/. */
 const TELAS_PROPRIAS_ADM: Record<string, string> = {

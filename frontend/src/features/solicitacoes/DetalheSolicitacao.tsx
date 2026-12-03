@@ -20,7 +20,6 @@ import type {
   PerfilTela,
   StatusSolicitacao as Status,
   Solicitacao,
-  Comentario,
 } from './regras'
 import { StatusSolicitacao } from './StatusSolicitacao'
 import { TimelineAcompanhamento } from './TimelineAcompanhamento'

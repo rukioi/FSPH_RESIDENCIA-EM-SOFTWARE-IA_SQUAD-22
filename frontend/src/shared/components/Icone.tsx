@@ -1,4 +1,5 @@
 const icones = {
+  fornecedores: 'M3 21h18 M5 21V6l8-3v18 M13 9h6v12 M8 9h2 M8 13h2 M8 17h2 M16 13h1 M16 17h1',
   dashboard: 'M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',
   solicitacoes:
     'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2 M9 3h6v4H9z M9 12h6 M9 16h6',

@@ -22,6 +22,7 @@ const itensMenu: { nome: string; icone: NomeIcone; rota?: string }[] = [
   { nome: 'Documentos', icone: 'documentos', rota: ROTAS.documentosGestor },
   { nome: 'Abastecimentos', icone: 'abastecimentos', rota: ROTAS.abastecimentosGestor },
   { nome: 'Manutenções', icone: 'manutencao', rota: ROTAS.manutencoesGestor },
+  { nome: 'Fornecedores', icone: 'fornecedores', rota: ROTAS.fornecedoresGestor },
   { nome: 'Relatórios', icone: 'relatorios', rota: ROTAS.relatoriosGestor },
   { nome: 'Notificações', icone: 'notificacoes', rota: ROTAS.notificacoes },
 ]
