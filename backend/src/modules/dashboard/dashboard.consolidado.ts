@@ -28,6 +28,9 @@ export async function obterDashboardConsolidado(perfil:string,params:URLSearchPa
   }
   if(!['ADM','GESTOR_FROTA'].includes(perfil))throw new ErroHttp(403,'ACESSO_NEGADO','Acesso não permitido.');
   const { gestao, motoristasCandidatos, coberturaMotoristas } = await obterIndicadoresConsolidados(params);
+  if (motoristasCandidatos === undefined || !coberturaMotoristas) {
+    throw new Error('Consulta de candidatos a motorista sem resultado.');
+  }
   const periodo=gestao.periodo;
   const complemento=await sql.begin('isolation level repeatable read read only',async tx=>{
     const porStatus = await tx<{status:string|null;total:number}[]>`
@@ -55,8 +58,9 @@ export async function obterDashboardConsolidado(perfil:string,params:URLSearchPa
     disponibilidadeMotoristas: {
       estado: 'PROVISORIA',
       candidatos: motoristasCandidatos,
-      // Escala só sai do motivo quando há candidatos e todos têm escala integral na janela.
-      motivo: motoristasCandidatos && coberturaMotoristas?.semEscalaIntegral === 0 ? 'SEM_MATRIZ_CNH' : 'SEM_ESCALA_E_MATRIZ_CNH',
+      motivo: coberturaMotoristas.semEscalaIntegral > 0 ? 'SEM_ESCALA_E_MATRIZ_CNH' : 'SEM_MATRIZ_CNH',
       cobertura: coberturaMotoristas,
+      // O resumo legado retorna zero somente se o cadastro de motoristas estiver vazio.
+      ...(gestao.motoristasDisponiveis === 0 && { cadastroAusente: true }),
     }}});
 }

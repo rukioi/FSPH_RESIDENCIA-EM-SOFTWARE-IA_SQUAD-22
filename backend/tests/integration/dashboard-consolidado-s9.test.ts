@@ -226,11 +226,14 @@ test('SVO consolidado filtra o intervalo personalizado sem alterar filas ou o co
 test('Gestão conta candidatos provisórios com CNH vigente, conta ativa e sem conflito registrado', async () => {
   await fixture.sql`UPDATE public.motorista SET status = 'DISPONIVEL', validade_cnh = '2098-01-01' WHERE id = 92199`;
   const bloqueadoSvo = (await gestao()).disponibilidadeMotoristas;
-  expect(bloqueadoSvo).toMatchObject({ estado: 'PROVISORIA', motivo: 'SEM_ESCALA_E_MATRIZ_CNH' });
+  expect(bloqueadoSvo).toMatchObject({ estado: 'PROVISORIA', motivo:
+    bloqueadoSvo.cobertura.semEscalaIntegral > 0 ? 'SEM_ESCALA_E_MATRIZ_CNH' : 'SEM_MATRIZ_CNH' });
 
   await fixture.sql`UPDATE public.ordem_coleta SET status = 'CANCELADA' WHERE id = 92194`;
   const livre = await gestao();
   expect(livre.disponibilidadeMotoristas.candidatos).toBe(bloqueadoSvo.candidatos + 1);
+  expect(livre.disponibilidadeMotoristas).toMatchObject({ motivo: 'SEM_ESCALA_E_MATRIZ_CNH',
+    cobertura: { semEscalaIntegral: bloqueadoSvo.cobertura.semEscalaIntegral + 1 } });
   expect(livre.gestao.motoristasDisponiveis).toBeNull();
 
   await fixture.sql`UPDATE public.motorista SET validade_cnh = '2097-12-31' WHERE id = 92199`;
@@ -277,6 +280,26 @@ test('Gestão conta candidatos provisórios com CNH vigente, conta ativa e sem c
   });
 });
 
+test('gestão distingue zero real de lacuna de escala mesmo com impedimento registrado', async () => {
+  const janela = '?periodo=personalizado&inicio=2198-01-01T00:00:00-03:00&fim=2198-01-02T00:00:00-03:00';
+  const { disponibilidadeMotoristas: antes } = await gestao(janela);
+  expect(antes).toMatchObject({ estado: 'PROVISORIA', candidatos: 0, motivo: 'SEM_MATRIZ_CNH',
+    cobertura: { comEscalaIntegral: 0, semEscalaIntegral: 0 } });
+  expect(antes).not.toHaveProperty('cadastroAusente');
+
+  const [registro] = await fixture.admin<{ id: string }[]>`
+    INSERT INTO public.indisponibilidade_motorista (motorista_id, tipo, inicio, fim, autor_id)
+    VALUES (92200, 'FOLGA', '2198-01-01T00:00:00-03:00', '2198-01-02T00:00:00-03:00', 92194)
+    RETURNING id::text
+  `;
+  try {
+    expect((await gestao(janela)).disponibilidadeMotoristas).toEqual({ ...antes,
+      cobertura: { ...antes.cobertura, impedidos: antes.cobertura.impedidos + 1 } });
+  } finally {
+    await fixture.admin`DELETE FROM public.indisponibilidade_motorista WHERE id = ${registro.id}::bigint`;
+  }
+});
+
 test('400/401/403 seguem contratos reais sem responder sucesso vazio',async()=>{
   expect((await get('/api/dashboard',null)).status).toBe(401);
   for(const perfil of ['MOTORISTA','SOLICITANTE_INTERNO'])expect((await get('/api/dashboard',perfil)).status).toBe(403);
@@ -287,6 +310,19 @@ test('400/401/403 seguem contratos reais sem responder sucesso vazio',async()=>{
     '?periodo=personalizado&inicio=2099-02-01T11:00:00Z&fim=2099-04-01T11:00:00Z',
     '?periodo=hoje&periodo=7d', '?extra=x',
   ]) expect((await get('/api/dashboard' + query, 'ATENDENTE_SVO')).status).toBe(400);
+});
+
+test('cadastro de motoristas mantém a matriz de acesso usada pelo dashboard', async () => {
+  for (const perfil of ['ADM', 'GESTOR_FROTA', 'ATENDENTE_SVO']) {
+    expect((await get('/api/motoristas', perfil)).status).toBe(200);
+  }
+  for (const perfil of ['MOTORISTA', 'SOLICITANTE_INTERNO']) {
+    expect((await get('/api/motoristas', perfil)).status).toBe(403);
+  }
+  expect((await get('/api/motoristas', null)).status).toBe(401);
+  const escritaSvo = await fetch(base + '/api/motoristas', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + fixture.tokens.ATENDENTE_SVO, 'Content-Type': 'application/json' }, body: '{}' });
+  expect(escritaSvo.status).toBe(403);
 });
 
 test('dashboard consolidado classifica método e erro sem publicar indicadores falsos',async()=>{

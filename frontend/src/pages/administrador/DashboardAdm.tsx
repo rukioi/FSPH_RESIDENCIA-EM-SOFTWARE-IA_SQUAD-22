@@ -4,6 +4,7 @@ import { useRemoteData } from '../../shared/api/useRemoteData';
 import { buscarDashboardConsolidado, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
 import { ROTAS, rotaSolicitacao } from '../../app/routes/rotas';
 import { Link } from '../../app/routes/router';
+import { CartaoMotoristasCandidatos } from '../../features/dashboard/CartaoMotoristasCandidatos';
 import { DistribuicaoGestor } from '../../features/dashboard/DistribuicaoGestor';
 import { notifyDataChanged, onDataChanged } from '../../shared/api/dataChanges';
 import '../../features/dashboard/KpiCards.css';
@@ -64,7 +65,7 @@ export function DashboardAdmin() {
         <article className="card-kpi"><span>Chamados pendentes</span><strong>{dados.indicadores.pendentes}</strong><small>Fila atual de análise</small><a href="#adm-fila">Ver fila →</a></article>
         <article className="card-kpi"><span>{periodo === 'hoje' ? 'Viagens programadas hoje' : 'Viagens programadas'}</span><strong>{dados.solicitacoesPorStatus.filter(item => item.status === 'AGENDADA' || item.status === 'PRONTA_PARA_INICIAR').reduce((total, item) => total + item.total, 0)}</strong><small>Agendadas ou prontas para iniciar no período</small><a href="#adm-viagens">Ver programação →</a></article>
         <article className="card-kpi"><span>Veículos disponíveis</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Livres no período · frota administrativa</small><a href="#adm-frota">Ver situação →</a></article>
-        <article className="card-kpi"><span>Motoristas disponíveis</span><strong>{dados.motoristasDisponiveis ?? '—'}</strong><small>{dados.motoristasDisponiveisMotivo ?? 'Nenhum motorista cadastrado'}</small><Link para={ROTAS.motoristasGestor}>Consultar motoristas →</Link></article>
+        <CartaoMotoristasCandidatos disponibilidade={consolidado.disponibilidadeMotoristas} carregando={resumo.loading} falhou={Boolean(resumo.error)} />
       </section>
       <div className="dashboard-modulos">
         <section className="painel-operacional gestor-painel"><h2>Visão geral dos chamados</h2><p>Acompanhe as solicitações previstas para o período.</p><DistribuicaoGestor itens={dados.solicitacoesPorStatus} /><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>

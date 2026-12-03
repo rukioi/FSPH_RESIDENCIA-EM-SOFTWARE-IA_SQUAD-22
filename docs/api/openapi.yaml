@@ -16006,12 +16006,17 @@ components:
                         - comEscalaIntegral
                         - semEscalaIntegral
                         - impedidos
+
+                        cadastroAusente:
+                      description: Presente quando a consulta confirma que não há cadastro de motoristas. O contador zero acompanha o formato legado e não representa avaliação de elegibilidade.
+                      type: boolean
+                      const: true
                   required:
                     - estado
                     - candidatos
                     - motivo
                     - cobertura
-                  description: Contagem indicativa de candidatos para consulta da gestão. Zero com semEscalaIntegral=0 é zero real pelos critérios conhecidos; aptidão por veículo não é avaliada.
+                  description: Contagem provisória de gestão. Sem cadastroAusente, zero com cobertura sem lacunas representa ausência de candidatos pelos critérios conhecidos. A aptidão por veículo não é avaliada.
               required:
                 - visao
                 - gestao
