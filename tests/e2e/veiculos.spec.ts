@@ -93,6 +93,15 @@ for (const width of [390,768,1280]) {
     await expect(page.getByRole('heading',{name:`Fixture Contrato ${width}`})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`detalhes-${width}.png`),fullPage:true});
+
+    if (width === 1280) {
+      await page.setViewportSize({ width: 1920, height: 1000 });
+      const documentos = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Documentos do veículo', exact: true }) });
+      const [cardManutencao, cardDocumentos] = await Promise.all([manutencoes.boundingBox(), documentos.boundingBox()]);
+      expect(cardManutencao?.x).toBeCloseTo(cardDocumentos?.x ?? -1);
+      expect(cardManutencao?.width).toBeCloseTo(cardDocumentos?.width ?? -1);
+      await page.screenshot({ path: info.outputPath('detalhes-alinhamento-1920.png'), fullPage: true });
+    }
   });
 }
 test('resposta inválida mostra erro acionável; 401 encerra a sessão',async({page})=>{
