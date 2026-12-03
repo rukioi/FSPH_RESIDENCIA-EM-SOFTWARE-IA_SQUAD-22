@@ -1,29 +1,27 @@
 import { useState } from "react";
 import {
   AguardandoDespacho,
-  type OrdemColeta,
+  type OrdemFilaDespacho,
 } from "./AguardandoDespacho";
 import { OrdensColetaRecentes, type ConsultaRecentes } from "./OrdensColetaRecentes";
 import { PrepararDespachoModal } from "./PrepararDespachoModal";
 import { ResumoDashboardSvo } from './ResumoDashboardSvo';
-import type { RecursosDisponiveisSvo } from "../../shared/types/svo";
+import type { FilasOperacionaisSvo, RecursosDisponiveisSvo } from "../../shared/types/svo";
 import "./DashboardSvo.css";
 import { navegar } from '../../app/routes/router';
 import { ROTAS } from '../../app/routes/rotas';
 
 type DashboardSvoProps = {
-  ordensAguardando: OrdemColeta[];
+  filas: { data: FilasOperacionaisSvo | null; loading: boolean; error: string };
   recentes: ConsultaRecentes;
-  erroOrdens: string;
   erroRecursos: string;
   carregandoRecursos: boolean;
   onAtualizarRecursos: () => void;
-  carregando: boolean;
   onTentarNovamente: () => void;
   motoristas: RecursosDisponiveisSvo['motoristas'];
   veiculos: RecursosDisponiveisSvo['veiculos'];
   onConfirmarDespacho: (
-    ordem: OrdemColeta,
+    ordemId: string,
     motoristaId: number,
     veiculoId: number,
   ) => void | Promise<void>;
@@ -31,21 +29,20 @@ type DashboardSvoProps = {
 
 /** Mantém o despacho existente e apresenta agregações oficiais da SCRUM-149. */
 export function DashboardSvo({
-  ordensAguardando,
+  filas,
   recentes,
-  erroOrdens,
   erroRecursos,
   carregandoRecursos,
   onAtualizarRecursos,
-  carregando,
   onTentarNovamente,
   motoristas,
   veiculos,
   onConfirmarDespacho,
 }: DashboardSvoProps) {
   const [ordemSelecionada, setOrdemSelecionada] =
-    useState<OrdemColeta | null>(null);
+    useState<OrdemFilaDespacho | null>(null);
   const [revisao, setRevisao] = useState(0);
+  const filasAtuais = !filas.loading && !filas.error ? filas.data : null;
 
   async function confirmarDespacho(
     motoristaId: number,
@@ -56,7 +53,7 @@ export function DashboardSvo({
     }
 
     await onConfirmarDespacho(
-      ordemSelecionada,
+      ordemSelecionada.id,
       motoristaId,
       veiculoId,
     );
@@ -67,42 +64,30 @@ export function DashboardSvo({
 
   return (
     <section className="svo-dashboard">
-      <header className="svo-dashboard__cabecalho">
-        <div>
-          <h1>Dashboard SVO</h1>
-          <p>
-            Atendimento, filas atuais e indicadores retornados pelo servidor.
-          </p>
+      <ResumoDashboardSvo
+        revisao={revisao}
+        atualizar={() => { setRevisao(valor => valor + 1); onTentarNovamente(); }}
+        novaSolicitacao={() => navegar(ROTAS.svoNovaSolicitacao)}
+        filaTriagem={filasAtuais?.aguardandoTriagem ?? null}
+      >
+        {filas.error && <p role="alert">{filas.error}</p>}
+        {erroRecursos && <p role="alert">{erroRecursos}</p>}
+        {(filas.error || erroRecursos) &&
+          <button type="button" className="svo-dashboard__tentar-novamente" onClick={onTentarNovamente}>Tentar novamente</button>}
+        <div className="svo-dashboard__paineis">
+          <AguardandoDespacho
+            fila={filasAtuais?.aguardandoDespacho ?? null}
+            carregando={filas.loading}
+            onPrepararDespacho={ordem => { setOrdemSelecionada(ordem); onAtualizarRecursos(); }}
+          />
+          <OrdensColetaRecentes {...recentes} />
         </div>
-
-        <button
-          type="button"
-          className="svo-dashboard__nova-solicitacao"
-          onClick={() => navegar(ROTAS.svoNovaSolicitacao)}
-        >
-          + Nova Solicitação
-        </button>
-      </header>
-
-
-      <ResumoDashboardSvo revisao={revisao} atualizar={()=>{setRevisao(valor=>valor+1);onTentarNovamente();}}/>
-
-      {carregando && <p role="status">Carregando ordens...</p>}
-      {erroOrdens && <p role="alert">{erroOrdens}</p>}
-      {erroRecursos && <p role="alert">{erroRecursos}</p>}
-      {(erroOrdens || erroRecursos) && <button type="button" className="svo-dashboard__tentar-novamente" onClick={onTentarNovamente}>Tentar novamente</button>}
-      {!carregando && !erroOrdens && <AguardandoDespacho
-        ordens={ordensAguardando}
-        erro={erroOrdens}
-        onPrepararDespacho={ordem => {setOrdemSelecionada(ordem); onAtualizarRecursos();}}
-      />}
-
-      <OrdensColetaRecentes {...recentes} />
+      </ResumoDashboardSvo>
 
       {ordemSelecionada && (
         <PrepararDespachoModal
-          ordemId={ordemSelecionada.id}
-          ordemApiId={ordemSelecionada.apiId}
+          ordemId={ordemSelecionada.codigo.replace(/^#/, '')}
+          ordemApiId={ordemSelecionada.id}
           motoristas={motoristas}
           veiculos={veiculos}
           carregandoRecursos={carregandoRecursos}

@@ -33,7 +33,7 @@ export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
   return (
     <div className="nova-svo">
       <header className="nova-svo__cabecalho">
-        <h1>{onConfirmar ? "Nova Solicitação" : "Nova Solicitação SVO"}</h1>
+        <h1>Nova Solicitação SVO</h1>
         <p>
           Registre uma solicitação recebida por telefone.
         </p>
@@ -90,7 +90,7 @@ export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
               </label>
 
               <label>
-                CPF (aguardando definição do contrato)
+                CPF
                 <input
                   type="text"
                   inputMode="numeric"
@@ -119,7 +119,7 @@ export function NovaSolicitacaoSvo({ onVoltar, onConfirmar }: {
               </label>
 
               <label className="nova-svo__campo--largo">
-                Endereço do solicitante (aguardando definição do contrato)
+                Endereço do solicitante
                 <input
                   type="text"
                   placeholder="Rua, número — bairro, cidade"

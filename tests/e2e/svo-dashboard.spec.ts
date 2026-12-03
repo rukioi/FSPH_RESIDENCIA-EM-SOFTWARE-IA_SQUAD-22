@@ -25,7 +25,6 @@ for (const width of [390, 768, 1280]) {
       if(path==='/api/svo/dashboard/filas') return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:0,itens:[]}}})
       if(path==='/api/svo/dashboard/atividades') return route.fulfill({json:{data:[]}})
       if (method === 'GET' && path === '/api/svo/ordens-coleta/paginadas') return route.fulfill({json:{data:[],meta:{page:1,limit:20,total:0}}})
-      if (method === 'GET' && path === '/api/svo/ordens-coleta') return route.fulfill({ json: [] })
       if (method === 'GET' && path === '/api/svo/recursos-disponiveis') return route.fulfill({ json: { motoristas: [], veiculos: [] } })
       if (method === 'POST' && path === '/api/svo/solicitacoes') {
         envios++
@@ -84,13 +83,13 @@ for (const width of [390, 768, 1280]) {
         id: '42', nome: 'Atendente de teste', email: 'svo@example.invalid', perfil: 'ATENDENTE_SVO',
       } } })
       if(path==='/api/svo/dashboard') return route.fulfill({json:{periodo:'hoje',inicio:'2026-11-05',fim:'2026-11-05',indicadores:{aguardandoTriagem:3,confirmadasSvo:7,ordensColeta:7,encaminhadasIml:2},visaoGeral:{aguardandoTriagem:1,confirmadasSvo:1,encaminhadasIml:0,semClassificacao:0}}})
-      if(path==='/api/svo/dashboard/filas') return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:0,itens:[]}}})
+
       if(path==='/api/svo/dashboard/atividades') return route.fulfill({json:{data:[]}})
       if (path === '/api/svo/ordens-coleta/paginadas') return route.fulfill({json:{data:[],meta:{page:1,limit:20,total:0}}})
-      if (path === '/api/svo/ordens-coleta' && falhar) return route.fulfill({ status: 503, json: {
+      if (path === '/api/svo/dashboard/filas' && falhar) return route.fulfill({ status: 503, json: {
         error: { code: 'ERRO_INTERNO', message: 'Consulta temporariamente indisponível.' },
       } })
-      if (path === '/api/svo/ordens-coleta') return route.fulfill({ json: [] })
+      if(path==='/api/svo/dashboard/filas') return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:0,itens:[]}}})
       if (path === '/api/svo/recursos-disponiveis') return route.fulfill(falharRecursos
         ? { status: 503, json: { error: { code: 'ERRO_INTERNO', message: 'Recursos indisponíveis.' } } }
         : { json: { motoristas: [], veiculos: [] } })
@@ -114,7 +113,7 @@ for (const width of [390, 768, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: info.outputPath(`dashboard-vazio-${width}.png`), fullPage: true })
     await page.getByRole('button', { name: '+ Nova Solicitação' }).press('Enter')
-    await expect(page.getByRole('heading', { name: 'Nova Solicitação', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nova Solicitação SVO', exact: true })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('heading', { name: 'Dashboard SVO', exact: true })).toBeVisible()
     falharRecursos = true

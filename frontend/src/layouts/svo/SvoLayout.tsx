@@ -1,5 +1,6 @@
 import { useSidebar } from '../../shared/components/useSidebar'
 import { MarcaInstitucional } from '../../shared/components/MarcaInstitucional'
+import { Icone as IconeCompartilhado } from '../../shared/components/Icone'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, navegar, useCaminho } from '../../app/routes/router'
@@ -7,6 +8,8 @@ import { ROTAS, lerDetalheSvo } from '../../app/routes/rotas'
 import { sair } from '../../shared/services/auth.service'
 import type { UsuarioSessao } from '../../shared/services/auth.service'
 import { PREVIEW_SVO, telaPreviewSvo } from '../../features/svo/preview'
+import { Sininho } from '../../features/notificacoes/Sininho'
+import { useNotificacoes } from '../../features/notificacoes/NotificacoesContext'
 import './SvoLayout.css'
 
 type SvoLayoutProps = {
@@ -15,13 +18,12 @@ type SvoLayoutProps = {
 }
 
 const icones = {
-  transporte: 'M2 5h12v12H2z M14 9h4l4 5v3h-8 M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
-  dashboard: 'M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',
+  dashboard: 'm3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 21v-7h6v7',
   solicitacoes:
-    'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 8h6 M9 12h6 M9 16h4',
-  nova: 'M12 5v14 M5 12h14',
+    'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8',
+  nova: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 11v7 M8.5 14.5h7',
   ordens:
-    'M8 4h8 M9 2h6v4H9z M6 4h12a2 2 0 0 1 2 2v14H4V6a2 2 0 0 1 2-2z',
+    'M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2 M8 2h8v5H8z M8 12h8 M8 16h8',
   notificacoes:
     'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M10.3 21a2 2 0 0 0 3.4 0',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
@@ -32,7 +34,7 @@ type NomeIcone = keyof typeof icones
 
 function Icone({
   nome,
-  tamanho = 20,
+  tamanho = 16,
 }: {
   nome: NomeIcone
   tamanho?: number
@@ -58,6 +60,20 @@ function NotificacoesIndisponiveis() {
   return <span className="svo-menu__item svo-menu__item--indisponivel" aria-disabled="true">
     <Icone nome="notificacoes" />Notificações
   </span>
+}
+
+function LinkNotificacoes({ ativo }: { ativo: boolean }) {
+  const { data, error } = useNotificacoes()
+  const total = data.meta.naoLidas
+  return (
+    <Link para={ROTAS.notificacoes} ariaCurrent={ativo}
+      className={ativo ? 'svo-menu__item svo-menu__item--ativo' : 'svo-menu__item'}
+      title="Notificações" ariaLabel="Notificações">
+      <Icone nome="notificacoes" />
+      <span className="menu__rotulo">Notificações</span>
+      {!error && total > 0 && <span className="svo-menu__contador" aria-hidden="true">{total > 99 ? '99+' : total}</span>}
+    </Link>
+  )
 }
 
 const itensMenu = [
@@ -103,6 +119,7 @@ function iniciais(nome: string): string {
 }
 
 function tituloDaPagina(caminho: string): string {
+  if (caminho === ROTAS.notificacoes) return 'Notificações'
   if (caminho === ROTAS.svoRelatorios) return 'Relatórios SVO'
   if (/^\/svo\/solicitacoes\/[1-9]\d*\/triagem$/.test(caminho)) return 'Triagem'
   if (caminho === ROTAS.svoNovaSolicitacao) return 'Nova Solicitação'
@@ -148,6 +165,7 @@ export function SvoLayout({
     : telaPreview === 'detalhe' || telaPreview === 'despacho' ? 'ordens'
     : telaPreview === 'execucao' ? 'equipe' : telaPreview
   const equipe = usuario?.perfil === 'MOTORISTA'
+  const notificacoesAtivas = !modoPreview && usuario?.perfil === 'ATENDENTE_SVO'
   const detalhe = lerDetalheSvo(caminho)
   const perfilVisual = grupoPreview === 'equipe' || equipe ? 'Equipe de coleta' : 'Atendente SVO'
   const tituloDetalhe = detalhe && {triagem: 'Triagem', solicitacao: 'Detalhe da solicitação', ordem: 'Detalhe da ordem', execucao: 'Execução da ordem'}[detalhe.tela]
@@ -231,7 +249,8 @@ export function SvoLayout({
             )
           })}
 
-          {!modoPreview && !equipe && <><Link title="Relatórios SVO" ariaLabel="Relatórios SVO" para={ROTAS.svoRelatorios} className={caminho===ROTAS.svoRelatorios?'svo-menu__item svo-menu__item--ativo':'svo-menu__item'} ariaCurrent={caminho===ROTAS.svoRelatorios}><Icone nome="ordens"/><span className="menu__rotulo">Relatórios SVO</span></Link><NotificacoesIndisponiveis/></>}
+          {!modoPreview && !equipe && <Link title="Relatórios SVO" ariaLabel="Relatórios SVO" para={ROTAS.svoRelatorios} className={caminho===ROTAS.svoRelatorios?'svo-menu__item svo-menu__item--ativo':'svo-menu__item'} ariaCurrent={caminho===ROTAS.svoRelatorios}><IconeCompartilhado nome="relatorios" tamanho={16}/><span className="menu__rotulo">Relatórios SVO</span></Link>}
+          {notificacoesAtivas && <LinkNotificacoes ativo={caminho === ROTAS.notificacoes} />}
         </nav>
 
         <div className="svo-menu__rodape">
@@ -284,12 +303,12 @@ export function SvoLayout({
                 setMenuAberto((aberto) => !aberto)
               }
             >
-              <Icone nome="menu" />
+              <Icone nome="menu" tamanho={20} />
             </button>
 
             <button type="button" className="svo-toggle-desktop" aria-label="Alternar menu lateral"
               aria-controls="svo-menu" aria-expanded={!recolhido} onClick={() => setExpandido(!expandido)}>
-              <Icone nome="menu" tamanho={18}/>
+              <IconeCompartilhado nome="menu" tamanho={16} />
             </button>
             <strong>{telaPreview === 'triagem' ? 'Triagem' : telaPreview === 'detalhe' ? 'Detalhe da ordem'
               : telaPreview === 'despacho' ? 'Preparar despacho' : telaPreview === 'execucao' ? 'Execução da ordem'
@@ -297,6 +316,7 @@ export function SvoLayout({
           </div>
 
           <div className="svo-cabecalho__direita">
+            {notificacoesAtivas && <Sininho />}
             <span className="svo-avatar">
               {iniciais(nome)}
             </span>

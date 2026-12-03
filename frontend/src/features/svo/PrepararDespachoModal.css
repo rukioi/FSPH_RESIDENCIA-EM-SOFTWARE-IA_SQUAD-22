@@ -25,10 +25,11 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 560px;
+  max-width: 1136px;
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--branco);
+  border-radius: 8px;
+  background: var(--svo-fundo);
+  color: var(--svo-texto);
   box-shadow: 0 24px 60px rgba(15, 31, 56, 0.25);
 }
 
@@ -37,79 +38,195 @@
   justify-content: space-between;
   gap: 20px;
   padding: 22px 24px;
-  border-bottom: 1px solid var(--borda);
+  border-bottom: 1px solid var(--svo-borda);
+}
+
+.svo-modal__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.svo-modal__estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--svo-fundo);
+  color: var(--svo-suave);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.svo-modal__estado::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.svo-modal__estado[data-estado='PENDENTE_ALOCACAO'] {
+  background: #fff2d7;
+  color: #79541a;
 }
 
 .svo-modal__cabecalho h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .svo-modal__cabecalho p {
   margin-top: 4px;
-  color: var(--texto-suave);
+  color: var(--svo-suave);
 }
 
 .svo-modal__fechar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: flex-start;
+  color: inherit;
   min-width: 40px;
   min-height: 40px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  font-size: 26px;
 }
 
 .svo-modal__conteudo {
   min-height: 0;
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  align-items: start;
+  gap: 24px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.svo-modal__etapas {
+  display: grid;
+  gap: 24px;
+}
+
+.svo-modal .svo-painel h2 {
+  padding: 18px 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.svo-modal .svo-painel__corpo {
   padding: 24px;
 }
 
-.svo-modal__conteudo > div {
+.svo-modal .svo-campos dt {
+  color: var(--svo-suave);
+  font-size: 12px;
+}
+
+.svo-modal .svo-campos dd {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.svo-modal__resumo .svo-campos {
+  grid-template-columns: 1fr;
+}
+
+.svo-modal__opcoes {
+  min-inline-size: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 12px;
+}
+
+.svo-modal__opcoes label {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 12px;
+  border: 1px solid var(--svo-borda);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.svo-modal__recurso {
+  display: inline-flex;
+  align-items: flex-start;
   gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
-.svo-modal label {
-  font-weight: 700;
+.svo-modal__recurso svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--svo-suave);
 }
 
-.svo-modal select {
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  background: var(--branco);
-  color: var(--texto);
-  font: inherit;
+.svo-modal__recurso small {
+  color: var(--svo-suave);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.svo-modal__opcoes label:focus-within {
+  outline: 2px solid var(--svo-primario, var(--azul));
+  outline-offset: 2px;
+}
+
+.svo-modal__opcoes label:has(:checked) {
+  border-color: var(--svo-primario, var(--azul));
+  background: var(--svo-fundo);
+}
+
+.svo-modal__opcoes label:has(:disabled) {
+  color: var(--svo-suave);
+  cursor: not-allowed;
+}
+
+.svo-modal__opcoes input {
+  flex: none;
+  accent-color: var(--svo-primario, var(--azul));
+}
+
+.svo-modal__opcoes small {
+  display: block;
+  margin-top: 4px;
 }
 
 .svo-modal__acoes {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 18px 24px;
-  border-top: 1px solid var(--borda);
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .svo-modal__cancelar,
 .svo-modal__confirmar {
   height: 42px;
   padding: 0 18px;
-  border-radius: 10px;
-  font-weight: 800;
+  border-radius: 6px;
+  font-weight: 400;
 }
 
 .svo-modal__cancelar {
-  border: 1px solid var(--borda);
+  border: 1px solid var(--svo-borda);
   background: var(--branco);
 }
 
 .svo-modal__confirmar {
   border: 0;
-  background: var(--azul);
+  background: var(--svo-primario, var(--azul));
   color: #fff;
 }
 
@@ -118,14 +235,38 @@
   opacity: 0.5;
 }
 
-@media (max-width: 600px) {
-  .svo-modal__acoes {
-    flex-direction: column-reverse;
+.svo-modal__atendimento {
+  margin-top: 16px;
+}
+
+@media (min-width: 1100px) {
+  :is(.svo-modal__ordem-dados, .svo-modal__atendimento) .svo-campos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .svo-modal__cancelar,
-  .svo-modal__confirmar {
-    width: 100%;
+  .svo-modal__ordem-dados .svo-campos > :nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .svo-modal__atendimento .svo-campos > :last-child {
+    grid-column: span 2;
+  }
+
+  .svo-modal__opcoes:has(input[name='svo-motorista']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .svo-modal__conteudo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 12px;
+  }
+
+  .svo-modal .svo-painel h2,
+  .svo-modal .svo-painel__corpo {
+    padding: 16px;
   }
 }
 
@@ -140,11 +281,12 @@
 }
 
 .svo-modal {
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
 }
 
-.svo-modal__conteudo {
-  overflow-y: auto;
+@media (max-width: 640px) {
+  .svo-modal__cabecalho {
+    gap: 12px;
+    padding: 20px 16px;
+  }
 }
-
-.svo-modal__conteudo > button { min-height: 40px; }

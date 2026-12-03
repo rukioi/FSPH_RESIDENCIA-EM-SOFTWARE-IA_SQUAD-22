@@ -14,9 +14,9 @@ export type ConsultaRecentes = {
 /** A primeira página da API já vem ordenada por ID decrescente e inclui todos os estados. */
 export function OrdensColetaRecentes({ data, loading, error, retry }: ConsultaRecentes) {
   return (
-    <section className="svo-recentes">
+    <section className="svo-recentes" aria-labelledby="svo-recentes-titulo">
       <header className="svo-recentes__cabecalho">
-        <h2>Ordens de coleta recentes</h2>
+        <h2 id="svo-recentes-titulo">Ordens de coleta recentes</h2>
 
         <Link para={ROTAS.svoOrdens} className="svo-recentes__ver-todas">
           Ver todas

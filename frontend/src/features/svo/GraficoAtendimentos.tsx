@@ -2,7 +2,7 @@ import "./GraficoAtendimentos.css";
 import type { DashboardOperacionalSvo } from '../../shared/types/svo';
 
 /** A distribuição usa apenas a coorte retornada; total zero não produz proporções fictícias. */
-export function GraficoAtendimentos({dados,carregando=false}:{dados:DashboardOperacionalSvo['visaoGeral']|null;carregando?:boolean}) {
+export function GraficoAtendimentos({dados,periodo,carregando=false}:{dados:DashboardOperacionalSvo['visaoGeral']|null;periodo:string;carregando?:boolean}) {
   const categorias=[
     {chave:'aguardandoTriagem',nome:'Aguardando triagem',cor:'#9a6700'},
     {chave:'confirmadasSvo',nome:'Confirmadas SVO',cor:'#238451'},
@@ -17,7 +17,9 @@ export function GraficoAtendimentos({dados,carregando=false}:{dados:DashboardOpe
   }) : [];
   return (
     <section className="svo-grafico">
-      <header className="svo-grafico__cabecalho"><h2>Visão geral dos atendimentos</h2></header>
+      <header className="svo-grafico__cabecalho">
+        <div><h2>Visão geral dos atendimentos</h2><small>{periodo}</small></div>
+      </header>
       <div className="svo-grafico__conteudo">
         {!dados ? <p>{carregando?'Carregando distribuição…':'Distribuição indisponível.'}</p> : <>
           {total>0 ? <div className="svo-grafico__donut" aria-hidden="true" style={{background:`conic-gradient(${partes.join(',')})`}}>

@@ -161,3 +161,55 @@
 }
 
 .svo-grafico__nota { padding:0 22px 20px; color:var(--texto-suave); font-size:13px; }
+
+.svo-dashboard .svo-grafico {
+  border-radius: 8px;
+  box-shadow: var(--sombra);
+}
+
+.svo-dashboard .svo-grafico__cabecalho {
+  min-height: 56px;
+  padding: 12px 24px;
+}
+
+.svo-dashboard .svo-grafico__cabecalho h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.svo-dashboard .svo-grafico__conteudo {
+  grid-template-columns: 138px minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+  padding: 12px 24px;
+}
+
+.svo-dashboard .svo-grafico__donut {
+  width: 138px;
+  height: 138px;
+}
+
+.svo-dashboard .svo-grafico__donut::after {
+  width: 104px;
+  height: 104px;
+}
+
+.svo-dashboard .svo-grafico__centro strong {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.svo-dashboard .svo-grafico__nota {
+  padding: 0 24px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.svo-dashboard .svo-grafico__legenda {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 550px) {
+  .svo-dashboard .svo-grafico__conteudo { grid-template-columns: minmax(0, 1fr); }
+}
