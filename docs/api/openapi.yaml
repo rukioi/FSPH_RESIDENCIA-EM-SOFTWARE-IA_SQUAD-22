@@ -3077,32 +3077,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificacoesAtualizadas"
-        "400":
-          description: Falha atual HTTP 400
-          headers:
-            X-Request-Id:
-              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Erro"
         "401":
           description: Falha atual HTTP 401
-          headers:
-            X-Request-Id:
-              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Erro"
-        "404":
-          description: Falha atual HTTP 404
           headers:
             X-Request-Id:
               description: UUID gerado pelo servidor; IDs recebidos não são confiados.
@@ -3264,32 +3240,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificacoesAtualizadas"
-        "400":
-          description: Falha atual HTTP 400
-          headers:
-            X-Request-Id:
-              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Erro"
         "401":
           description: Falha atual HTTP 401
-          headers:
-            X-Request-Id:
-              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Erro"
-        "404":
-          description: Falha atual HTTP 404
           headers:
             X-Request-Id:
               description: UUID gerado pelo servidor; IDs recebidos não são confiados.
@@ -9661,6 +9613,18 @@ paths:
                 $ref: "#/components/schemas/Erro"
         "403":
           description: Falha atual HTTP 403
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "404":
+          description: Falha atual HTTP 404
           headers:
             X-Request-Id:
               description: UUID gerado pelo servidor; IDs recebidos não são confiados.

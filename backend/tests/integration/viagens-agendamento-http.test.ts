@@ -1,4 +1,6 @@
-﻿import { afterAll, beforeAll, expect, test } from 'vitest';
+import * as controller from '../../src/modules/viagens/viagens.controller.js';
+import {viagensSchemas} from '../../src/modules/viagens/viagens.schemas.js';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { verifiedSql } from '../../src/database/scripts/verify-test-db.js';
 import { criarJwt } from '../../src/security/jwt.js';
@@ -57,6 +59,13 @@ test('agendamento concorrente cria uma viagem e repetições ou conflitos não d
   expect(rows[0]).toMatchObject({ motorista_id: agendar.motoristaId, veiculo_id: agendar.veiculoId, status:'AGENDADA', data_inicio:null, data_fim:null });
   expect((await post(segundo,'agendar',agendar)).status).toBe(409);
   expect((await post(primeiro,'agendar',agendar)).status).toBe(409);
+  expect(await sql`SELECT status,motorista_id,veiculo_id FROM public.solicitacao_viagem WHERE id=${segundo}`)
+    .toEqual([{ status: 'APROVADA', motorista_id: null, veiculo_id: null }]);
+  expect(await sql`SELECT id FROM public.viagem WHERE solicitacao_id=${segundo}`).toHaveLength(0);
+  expect(await sql`SELECT usuario_id::text AS autor FROM public.log_atividade
+    WHERE solicitacao_viagem_id=${primeiro} AND tipo_evento='solicitacao_viagem_agendada'`)
+    .toEqual([{ autor: '-27002' }]);
+  expect(await sql`SELECT id FROM public.log_atividade WHERE solicitacao_viagem_id=${segundo}`).toHaveLength(0);
 });
 test('reagendamento atualiza recursos e horários vinculados; conflito preserva a reserva anterior', async () => {
   expect((await post(primeiro,'reagendar',novo)).status).toBe(200);
@@ -103,6 +112,26 @@ test('POST de viagem retorna a existente e recusa legado sem viagem',async()=>{
   const respostas=await Promise.all([enviar({solicitacaoId:primeiro}),enviar({solicitacaoId:primeiro})]);
   expect(respostas.map(r=>r.status)).toEqual([200,200]);
   const bodies=await Promise.all(respostas.map(r=>r.json())) as {data:{id:string,solicitacaoId:string}}[];
+  for(const body of bodies)expect(viagensSchemas.DetalheViagem.parse(body)).toEqual(body);
   expect(bodies[0].data.solicitacaoId).toBe(primeiro);expect(bodies[1].data.id).toBe(bodies[0].data.id);
   const [row]=await sql`SELECT count(*)::int AS total FROM public.viagem WHERE solicitacao_id=${primeiro}`;expect(row.total).toBe(1);
+});
+
+
+test('POST de viagem classifica método, transporte e falha antes da gravação',async()=>{
+  const path=base+'/api/viagens';
+  const metodo=await fetch(path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain('POST');
+  const enviar=(tipo:string,body:string)=>fetch(path,{method:'POST',body,headers:{
+    'Content-Type':tipo,Authorization:'Bearer '+token,
+  }});
+  expect((await enviar('text/plain','fixture')).status).toBe(415);
+  expect((await enviar('application/json',JSON.stringify({solicitacaoId:'x'.repeat(66*1024)}))).status).toBe(413);
+  const falha=vi.spyOn(controller,'criarPedido').mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const r=await enviar('application/json',JSON.stringify({solicitacaoId:primeiro}));
+    expect(r.status).toBe(500);
+    expect(await r.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
 });

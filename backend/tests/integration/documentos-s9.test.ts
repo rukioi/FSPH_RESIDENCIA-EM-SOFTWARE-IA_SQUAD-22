@@ -1,5 +1,9 @@
+import * as legado from '../../src/modules/documentos/documentos.controller.js';
+import * as alertas from '../../src/modules/documentos/documentos.rf46.js';
+import {schemas} from '../../src/shared/contract/registry.js';
 import { createHash } from 'node:crypto';
-import {afterAll,afterEach,beforeAll,expect,test} from 'vitest';
+import {afterAll,afterEach,beforeAll,expect,test,vi} from 'vitest';
+import * as documentos from '../../src/modules/documentos/documentos.gestao.js';
 import type {AddressInfo} from 'node:net';
 import {createApp} from '../../src/app.js';
 import {prepararAnexos,falharAuditoriaAnexo,pngAnexo} from '../helpers/documentos-fixture.js';
@@ -40,11 +44,27 @@ test.each(['DOCUMENTO_VEICULO','CNH_MOTORISTA'])('edição %s guarda versão/aut
   expect((await write(path,{versao:0,dataValidade:'2029-01-01'})).status).toBe(409);
 });
 
-test('duas edições da mesma versão confirmam uma alteração e um 409',async()=>{
-  const resultados=await Promise.all([write('/api/documentos/92194',{versao:0,dataValidade:'2029-01-01'}),
-    write('/api/documentos/92194',{versao:0,dataValidade:'2029-02-01'})]);
-  expect(resultados.map(r=>r.status).sort()).toEqual([200,409]);
-  expect(await fixture.sql`SELECT versao FROM documento_historico WHERE documento_veiculo_id=92194`).toEqual([{versao:1}]);
+test('duas edições concorrentes confirmam somente a versão e a auditoria do vencedor', async () => {
+  const path = '/api/documentos/92194';
+  const edicoes = [
+    { ator: 'ADM', id: '92194', dataValidade: '2029-01-01' },
+    { ator: 'GESTOR_FROTA', id: '92195', dataValidade: '2029-02-01' },
+  ];
+  const anexosAntes = await fixture.sql`SELECT id::text FROM anexo WHERE documento_veiculo_id=92194 ORDER BY id`;
+  const resultados = await Promise.all(edicoes.map(({ ator, dataValidade }) =>
+    write(path, { versao: 0, dataValidade }, 'PATCH', ator)));
+  expect(resultados.map(r => r.status).sort()).toEqual([200, 409]);
+  const vencedor = edicoes[resultados.findIndex(r => r.status === 200)]!;
+  expect(await fixture.sql`SELECT data_vencimento::text AS data FROM documento_veiculo WHERE id=92194`)
+    .toEqual([{ data: vencedor.dataValidade }]);
+  const historico = gestaoDocumentalSchemas.HistoricoDocumental.parse(await (await get(path + '/historico')).json());
+  expect(historico.data).toHaveLength(1);
+  expect(historico.data[0]).toMatchObject({ versao: 1, autorId: vencedor.id, dataValidade: vencedor.dataValidade, anexoId: null });
+  expect(await fixture.sql`SELECT usuario_id::text AS autor FROM log_atividade
+    WHERE descricao='Registrou versão do documento ID 92194' AND usuario_id IN (92194,92195)`)
+    .toEqual([{ autor: vencedor.id }]);
+  expect(await fixture.sql`SELECT id::text FROM anexo WHERE documento_veiculo_id=92194 ORDER BY id`)
+    .toEqual(anexosAntes);
 });
 
 test('CNH editada pela gestão legada também gera histórico; motorista nunca edita',async()=>{
@@ -59,7 +79,7 @@ test('CNH editada pela gestão legada também gera histórico; motorista nunca e
 
 test('cadastros legados documental e CNH capturam primeira versão atomicamente',async()=>{
   const response=await write('/api/documentos',{veiculo_id:92194,tipo_documento:'CRLV TESTE',data_vencimento:'2028-02-29'},'POST');
-  expect(response.status).toBe(201);const {data}=await response.json();
+  expect(response.status).toBe(201);const dto=await response.json();expect(schemas.RespostaDocumento.parse(dto)).toEqual(dto);const {data}=dto;
   expect((await(await get(`/api/documentos/${data.id}/historico`)).json()).data[0]).toMatchObject({versao:1,autorId:'92194'});
   const motorista=await write('/api/motoristas',{nome:'Fixture CNH S9',cnh:'92193000001',categoria_cnh:'D',validade_cnh:'2030-12-31'},'POST');
   expect(motorista.status).toBe(201);const m=await motorista.json();
@@ -145,4 +165,78 @@ test('falha real de auditoria reverte alteração e versão; legado não persist
   expect((await(await get('/api/documentos/92194')).json()).data).toMatchObject({dataValidade:'2028-02-29',versao:0});
   expect(await fixture.sql`SELECT id FROM documento_veiculo WHERE tipo_documento='Não deve persistir' AND veiculo_id=92194`).toHaveLength(0);
   expect(await fixture.sql`SELECT id FROM public.anexo WHERE autor_id=92194 AND nome='rollback.png'`).toHaveLength(0);
+});
+
+test.each([
+  {path:'/api/documentos/consulta?veiculoId=92194',invalido:'/api/documentos/consulta?tipo=OUTRO',schema:gestaoDocumentalSchemas.ListaDocumental,metodos:['GET'],handler:'consultarDocumentos'},
+  {path:'/api/documentos/92194',invalido:'/api/documentos/92194?tipo=OUTRO',schema:gestaoDocumentalSchemas.DetalheDocumental,metodos:['GET','PATCH'],handler:'detalharDocumento'},
+  {path:'/api/documentos/92194/historico',invalido:'/api/documentos/92194/historico?limit=0',schema:gestaoDocumentalSchemas.HistoricoDocumental,metodos:['GET'],handler:'detalharDocumento'},
+] as const)('consulta documental $path confirma DTO, validação e erros técnicos',async caso=>{
+  const ok=await get(caso.path,'GESTOR_FROTA');
+  expect(ok.status).toBe(200);
+  const corpo=await ok.json();
+  expect(caso.schema.parse(corpo)).toEqual(corpo);
+  if(caso.handler==='consultarDocumentos'){
+    expect(corpo.data).toHaveLength(1);
+    expect(corpo.data[0].registroId).toBe('92194');
+  }
+  expect((await get(caso.invalido)).status).toBe(400);
+  const method=await fetch(base+caso.path,{method:'DELETE',headers:headers()});
+  expect(method.status).toBe(405);
+  expect(method.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual([...caso.metodos].sort());
+  const falha=vi.spyOn(documentos,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await get(caso.path);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+
+test.each([
+  {path:'/api/documentos',schema:schemas.Documentos,falha:()=>vi.spyOn(legado,'listarDocumentos')},
+  {path:'/api/documentos/pendencias',schema:schemas.PendenciasDocumentos,falha:()=>vi.spyOn(legado,'buscarPendenciasDocumentos')},
+  {path:'/api/documentos/alertas',schema:schemas.AlertasDocumentais,falha:()=>vi.spyOn(alertas,'listarAlertasDocumentais')},
+])('$path confirma contrato, perfis e erro sanitizado',async caso=>{
+  expect((await get(caso.path,null)).status).toBe(401);
+  expect((await get(caso.path,'ATENDENTE_SVO')).status).toBe(403);
+  const resposta=await get(caso.path,'GESTOR_FROTA');
+  expect(resposta.status).toBe(200);
+  const dto=await resposta.json();
+  expect(caso.schema.parse(dto)).toEqual(dto);
+  const metodo=await fetch(base+caso.path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain('GET');
+  if(caso.path.endsWith('/alertas'))expect((await get(caso.path+'?dias=abc')).status).toBe(400);
+  const falha=caso.falha().mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await get(caso.path);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+
+test.each([
+  {path:'/api/documentos',method:'POST',body:{veiculo_id:92194,tipo_documento:'Fixture prova',data_vencimento:'2029-01-01'},falha:()=>vi.spyOn(legado,'criarDocumento')},
+  {path:'/api/documentos/92194',method:'PATCH',body:{versao:0,dataValidade:'2029-01-01'},falha:()=>vi.spyOn(documentos,'editarDocumento')},
+])('$method $path classifica transporte, autorização e falhas',async caso=>{
+  expect((await write(caso.path,caso.body,caso.method,null)).status).toBe(401);
+  expect((await write(caso.path,caso.body,caso.method,'ATENDENTE_SVO')).status).toBe(403);
+  if(caso.method==='PATCH')expect((await write('/api/documentos/999999999',caso.body)).status).toBe(404);
+  const metodo=await fetch(base+caso.path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain(caso.method);
+  for(const [tipo,body,status] of [
+    ['text/plain','fixture',415],['application/json',JSON.stringify({nome:'x'.repeat(caso.method==='PATCH'?66*1024:1024*1024+100)}),413],
+  ] as const){
+    const r=await fetch(base+caso.path,{method:caso.method,body,headers:{...headers(),'Content-Type':tipo}});
+    expect(r.status).toBe(status);
+  }
+  const falha=caso.falha().mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await write(caso.path,caso.body,caso.method);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
 });

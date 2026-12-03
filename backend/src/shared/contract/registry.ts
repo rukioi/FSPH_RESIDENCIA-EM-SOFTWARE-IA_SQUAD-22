@@ -100,7 +100,7 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
         {name:'filtro',required:false,schema:z.enum(['todas','nao-lidas','lidas'])}]}),
     ...(['/api/notificacoes/ler-todas','/api/notificacoes/{id}/ler','/api/notificacoes/sincronizar'] as const).map(path=>
       op('notificacoes','post',path,'NotificacoesAtualizadas',['ADM','GESTOR_FROTA','SOLICITANTE_INTERNO','MOTORISTA','ATENDENTE_SVO'],{
-        runtimeValidation:true,status:200,errors:[400,401,404,500],notes:'Sem corpo; destinatário sempre pela sessão. Leitura idempotente. Sincronizar materializa vencimentos até 30 dias apenas para ADM/Gestor; chave por validade/fase impede duplicatas.'})),
+        runtimeValidation:true,status:200,errors:path==='/api/notificacoes/{id}/ler'?[400,401,404,500]:[401,500],notes:'Sem corpo; destinatário sempre pela sessão. Leitura idempotente. Sincronizar materializa vencimentos até 30 dias apenas para ADM/Gestor; chave por validade/fase impede duplicatas.'})),
     op('solicitacoes','get','/api/solicitacoes-viagem/{id}','RespostaDetalheSolicitacaoViagem',['ADM','GESTOR_FROTA','SOLICITANTE_INTERNO'],{
       errors:[400,401,403,404,500],notes:'Solicitante acessa somente pedido próprio; ausente/inacessível recebe o mesmo 404. Dados mínimos, finalidade/retorno/recursos legados podem ser null.'}),
     op('solicitacoes','get','/api/solicitacoes-viagem/{id}/historico','RespostaHistoricoSolicitacaoViagem',['ADM','GESTOR_FROTA','SOLICITANTE_INTERNO'],{
@@ -227,7 +227,7 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
       {body:'EditarVeiculo',errors:[400,401,403,404,409,413,415,500],notes:'Alteração parcial; campos não suportados ignorados. Sem mudança de estados/disponibilidade.'})),
     op('veiculos','delete','/api/veiculos/{id}','ExclusaoVeiculo',gestor,{errors:[401,403,404,500],notes:'200 com data.success; FK 23503 ainda recebe 500 legado, não 409.'}),
     op('motoristas','get','/api/motoristas','Motoristas',consultaFrota),
-    op('motoristas','post','/api/motoristas','RespostaMotorista',gestor,{body:'CriarMotorista',errors:[400,401,403,409,413,415,500]}),
+    op('motoristas','post','/api/motoristas','RespostaMotorista',gestor,{body:'CriarMotorista',errors:[400,401,403,404,409,413,415,500]}),
     ...(['put','patch'] as const).map(method=>op('motoristas',method,'/api/motoristas/{id}','RespostaMotorista',gestor,{body:'EditarMotorista',errors:[400,401,403,404,409,413,415,500]})),
     op('motoristas','delete','/api/motoristas/{id}','Exclusao',gestor,{errors:[401,403,404,409,500]}),
     ...(['escalas','impedimentos'] as const).flatMap(recurso=>{

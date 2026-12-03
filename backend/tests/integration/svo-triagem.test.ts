@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import * as repositorio from '../../src/modules/svo/svo.repository.js';
+import {schemas} from '../../src/shared/contract/registry.js';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
 import { criarJwt } from '../../src/security/jwt.js';
@@ -48,8 +50,9 @@ async function novaSolicitacao(): Promise<string> {
   });
   expect(resposta.status).toBe(201);
   const corpo = await resposta.json();
-  const id: string = corpo.solicitacao.id;
+  const id = schemas.SolicitacaoSvo.shape.solicitacao.shape.id.parse(corpo?.solicitacao?.id);
   cadastradas.push(id);
+  expect(schemas.SolicitacaoSvo.parse(corpo)).toEqual(corpo);
   expect(corpo.solicitacao.criadoEm).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$/);
   return id;
 }
@@ -214,4 +217,43 @@ test('rotas protegem sessão e perfil e validam corpo/IDs', async () => {
   const { s, ordens } = await dadosPersistidos(id);
   expect(s.status_triagem).toBe('AGUARDANDO_TRIAGEM');
   expect(ordens).toHaveLength(0);
+});
+
+
+test.each([
+  {method:'POST',handler:'criarSolicitacao',body:{localFalecimento:'Fixture',enderecoRemocao:'Rua fictícia',solicitanteNome:'Pessoa fictícia'}},
+  {method:'PATCH',handler:'salvarTriagemParcial',body:{triagemObservacoes:'Fixture'}},
+  {method:'POST',handler:'finalizarTriagem',body:{decisao:'ENCAMINHADA_IML',triagemObservacoes:'Fixture'}},
+] as const)('$handler classifica autorização, transporte e falhas sem persistir',async caso=>{
+  const cadastro=caso.handler==='criarSolicitacao';
+  const id=cadastro?null:await novaSolicitacao();
+  const path=base+'/api/svo/solicitacoes'+(cadastro?'':'/'+id+'/triagem');
+  const enviar=(token:string,tipo:string,body:string,url=path)=>fetch(url,{method:caso.method,body,
+    headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':tipo}});
+  const valid=JSON.stringify(caso.body);
+  const antes=()=>sql`SELECT count(*)::int AS total FROM solicitacao_obito WHERE atendente_id=34001`;
+  const inicio=await antes();
+  const estado=id?await dadosPersistidos(id):null;
+  expect((await enviar('','application/json',valid)).status).toBe(401);
+  expect((await enviar(tokenAdmin,'application/json',valid)).status).toBe(403);
+  expect((await enviar(tokenSvo,'application/json','{}')).status).toBe(400);
+  if(!cadastro)expect((await enviar(tokenSvo,'application/json',valid,path.replace(String(id),'999999999'))).status).toBe(404);
+  const metodo=await fetch(path,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain(caso.method);
+  expect((await enviar(tokenSvo,'text/plain','fixture')).status).toBe(415);
+  expect((await enviar(tokenSvo,'application/json',JSON.stringify({descricao:'x'.repeat(66*1024)}))).status).toBe(413);
+  if(cadastro){
+    const duplicado=vi.spyOn(repositorio,'criarSolicitacao').mockRejectedValueOnce(Object.assign(new Error('fixture privada'),{code:'23505'}));
+    try{expect((await enviar(tokenSvo,'application/json',valid)).status).toBe(409);}
+    finally{duplicado.mockRestore();}
+  }
+  const falha=vi.spyOn(repositorio,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const r=await enviar(tokenSvo,'application/json',valid);
+    expect(r.status).toBe(500);
+    expect(await r.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+  expect(await antes()).toEqual(inicio);
+  if(id)expect(await dadosPersistidos(id)).toEqual(estado);
 });
