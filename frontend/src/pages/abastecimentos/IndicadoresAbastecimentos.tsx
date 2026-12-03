@@ -1,153 +1,157 @@
-import { useState } from "react";
-import { Link } from "../../app/routes/router";
-import { ROTAS } from "../../app/routes/rotas";
-import "./Abastecimentos.css";
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link, navegar } from '../../app/routes/router';
+import { ROTAS } from '../../app/routes/rotas';
+import { useRemoteData } from '../../shared/api/useRemoteData';
+import { buscarVeiculos } from '../../shared/services/veiculos.service';
+import {
+  buscarIndicadoresAbastecimento, filtroIndicadoresAbastecimentos, type FiltrosIndicadoresAbastecimento,
+} from '../../shared/services/abastecimentos.service';
+import { IconeGestor } from '../../shared/components/IconeGestor';
+import './Abastecimentos.css';
 
-const indicadores = [
-  {
-    titulo: "Total gasto",
-    descricao: "Valor total dos abastecimentos",
-  },
-  {
-    titulo: "Litros abastecidos",
-    descricao: "Quantidade de combustível registrada",
-  },
-  {
-    titulo: "Distância percorrida",
-    descricao: "Distância calculada com leituras válidas",
-  },
-  {
-    titulo: "Consumo médio",
-    descricao: "Consumo calculado pelo servidor",
-  },
-];
+const base = ROTAS.indicadoresAbastecimentosGestor;
+const campos = ['veiculoId', 'inicio', 'fim'] as const;
+const catalogoInicial: Awaited<ReturnType<typeof buscarVeiculos>> = [];
+const filtroVeiculo = filtroIndicadoresAbastecimentos.shape.veiculoId;
+const avisoVeiculo = 'Selecione um veículo com identificador positivo ou Todos os veículos.';
+
+function lerFiltros(search: string) {
+  const params = new URLSearchParams(search);
+  const valores = Object.fromEntries(campos.map(campo => [campo, params.get(campo) ?? ''])) as Record<typeof campos[number], string>;
+  const estruturaValida = [...params.keys()].every(chave => campos.some(campo => campo === chave)) &&
+    campos.every(campo => params.getAll(campo).length <= 1);
+  return { valores, filtros: estruturaValida ? filtroIndicadoresAbastecimentos.safeParse(Object.fromEntries(params)) : null };
+}
+
+function formatarDecimal(valor: string) {
+  const [inteiro, fracao] = valor.split('.');
+  return new Intl.NumberFormat('pt-BR').format(BigInt(inteiro)) + (fracao ? ',' + fracao : '');
+}
 
 export function IndicadoresAbastecimentos() {
-  const [inicio, setInicio] = useState("");
-  const [fim, setFim] = useState("");
+  const [search, setSearch] = useState(() => window.location.search);
+  const [rascunho, setRascunho] = useState(() => lerFiltros(search).valores);
+  const [validacao, setValidacao] = useState('');
+  const catalogo = useRemoteData(buscarVeiculos, catalogoInicial);
+  const recorte = lerFiltros(search);
+  const recorteValido = recorte.filtros?.success === true;
+  const veiculoIncompativel = !filtroVeiculo.safeParse(rascunho.veiculoId || undefined).success;
 
-  const periodoInvalido = Boolean(inicio && fim && inicio > fim);
+  useEffect(() => {
+    function restaurar() {
+      const atual = window.location.search;
+      setSearch(atual);
+      setRascunho(lerFiltros(atual).valores);
+      setValidacao('');
+    }
+    window.addEventListener('popstate', restaurar);
+    return () => window.removeEventListener('popstate', restaurar);
+  }, []);
 
-  function limparPeriodo() {
-    setInicio("");
-    setFim("");
+  const carregar = useCallback(async (signal: AbortSignal) => {
+    const filtros = lerFiltros(search).filtros;
+    if (!filtros?.success) return null;
+    return { search, dados: await buscarIndicadoresAbastecimento(filtros.data, signal) };
+  }, [search]);
+  const remoto = useRemoteData(carregar, null);
+  const dados = remoto.data?.search === search ? remoto.data.dados : null;
+
+  function aplicar(filtros: FiltrosIndicadoresAbastecimento) {
+    const params = new URLSearchParams();
+    for (const campo of campos) {
+      const valor = filtros[campo];
+      if (valor) params.set(campo, valor);
+    }
+    const query = params.size ? '?' + params.toString() : '';
+    if (query !== search) navegar(base + query);
+    setSearch(query);
+    setRascunho(lerFiltros(query).valores);
+    setValidacao('');
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (veiculoIncompativel) return;
+    const filtros = filtroIndicadoresAbastecimentos.safeParse(
+      Object.fromEntries(campos.filter(campo => rascunho[campo]).map(campo => [campo, rascunho[campo]])),
+    );
+    if (!filtros.success) {
+      setValidacao('Informe datas válidas. A data inicial não pode ser posterior à data final.');
+      return;
+    }
+    aplicar(filtros.data);
   }
 
   return (
-    <section className="abastecimentos">
+    <section className="abastecimentos abastecimentos--indicadores">
       <header className="abastecimentos__cabecalho">
-        <div>
-          <h1>Indicadores de abastecimento</h1>
-          <p>Acompanhe os gastos e o consumo de combustível da frota.</p>
-        </div>
-
-        <Link para={ROTAS.abastecimentosGestor}>
-          Voltar para abastecimentos
-        </Link>
+        <div><h1>Indicadores de abastecimento</h1><p>Acompanhe os gastos e o consumo de combustível da frota.</p></div>
+        <Link className="btn btn--secundario" para={ROTAS.abastecimentosGestor}>Voltar para abastecimentos</Link>
       </header>
-
-      <div className="abastecimentos__painel">
+      <form className="abastecimentos__painel" onSubmit={enviar}>
         <h2>Filtros dos indicadores</h2>
-
         <div className="abastecimentos__indicadores-filtros">
           <div className="abastecimentos__indicadores-campo">
             <label htmlFor="indicadores-veiculo">Veículo</label>
-
-            <select
-              id="indicadores-veiculo"
-              disabled
-              aria-describedby="indicadores-aviso"
-              defaultValue=""
-            >
-              <option value="">Aguardando integração com a API</option>
+            <select id="indicadores-veiculo" disabled={catalogo.loading || Boolean(catalogo.error)}
+              aria-invalid={veiculoIncompativel || undefined} aria-describedby={veiculoIncompativel ? 'indicadores-validacao' : undefined}
+              value={rascunho.veiculoId} onChange={e => setRascunho({...rascunho, veiculoId:e.target.value})}>
+              <option value="">Todos os veículos</option>
+              {rascunho.veiculoId && !catalogo.data.some(v => v.id === rascunho.veiculoId) &&
+                <option value={rascunho.veiculoId} disabled={veiculoIncompativel}>Veículo selecionado (ID {rascunho.veiculoId})</option>}
+              {catalogo.data.map(v => {
+                const aceito = filtroVeiculo.safeParse(v.id).success;
+                return <option key={v.id} value={v.id} disabled={!aceito}>
+                  {v.placa} · {v.modelo}{!aceito && ' (indisponível para este filtro)'}
+                </option>;
+              })}
             </select>
           </div>
-
-          <div className="abastecimentos__indicadores-campo">
-            <label htmlFor="indicadores-inicio">Período inicial</label>
-
-            <input
-              id="indicadores-inicio"
-              type="date"
-              value={inicio}
-              max={fim || undefined}
-              aria-invalid={periodoInvalido}
-              onChange={(e) => setInicio(e.target.value)}
-            />
-          </div>
-
-          <div className="abastecimentos__indicadores-campo">
-            <label htmlFor="indicadores-fim">Período final</label>
-
-            <input
-              id="indicadores-fim"
-              type="date"
-              value={fim}
-              min={inicio || undefined}
-              aria-invalid={periodoInvalido}
-              onChange={(e) => setFim(e.target.value)}
-            />
-          </div>
+          {(['inicio', 'fim'] as const).map(campo => (
+            <div className="abastecimentos__indicadores-campo" key={campo}>
+              <label htmlFor={'indicadores-' + campo}>{campo === 'inicio' ? 'Período inicial' : 'Período final'}</label>
+              <input id={'indicadores-' + campo} type="date" value={rascunho[campo]}
+                aria-invalid={Boolean(validacao)} aria-describedby={validacao ? 'indicadores-validacao' : undefined} onChange={e => {
+                  setRascunho({...rascunho, [campo]:e.target.value});
+                  setValidacao('');
+                }} />
+            </div>
+          ))}
         </div>
-
         <div className="abastecimentos__indicadores-acoes">
-          <button
-            type="button"
-            onClick={limparPeriodo}
-            disabled={!inicio && !fim}
-          >
-            Limpar período
-          </button>
+          <button className="btn btn--primario" type="submit">Aplicar filtros</button>
+          <button className="btn btn--secundario" type="button" onClick={() => aplicar({})}>Limpar filtros</button>
         </div>
-
-        {periodoInvalido && (
-          <p role="alert" className="abastecimentos__aviso">
-            A data inicial não pode ser posterior à data final.
-          </p>
-        )}
-
-        <p id="indicadores-aviso" role="status">
-          Os filtros de período estão preparados, mas ainda não são aplicados
-          aos dados. A consulta depende da API de indicadores da Sprint 9.
-        </p>
-      </div>
-
-      <div className="abastecimentos__painel" role="status">
-        <h2>Indicadores temporariamente indisponíveis</h2>
-
-        <p>
-          Aguardando a integração com a API de indicadores. Nenhuma métrica
-          fictícia será apresentada.
-        </p>
-      </div>
-
-      <div className="abastecimentos__indicadores">
-        {indicadores.map((indicador) => (
-          <article className="abastecimentos__painel" key={indicador.titulo}>
-            <h3>{indicador.titulo}</h3>
-
-            <p className="abastecimentos__indicador-valor">—</p>
-
-            <p>{indicador.descricao}</p>
-
-            <small>Dados ainda indisponíveis</small>
-          </article>
-        ))}
-      </div>
-
-      <div className="abastecimentos__painel">
-        <h2>Evolução do consumo</h2>
-
-        <p>
-          O gráfico e sua tabela acessível serão exibidos quando os indicadores
-          calculados pelo Back-end estiverem disponíveis.
-        </p>
-
-        <p>
-          Não é possível calcular o consumo sem leituras válidas fornecidas pelo
-          servidor.
-        </p>
-      </div>
+        {catalogo.loading && <p role="status">Carregando veículos...</p>}
+        {catalogo.error && <p role="alert">{catalogo.error} <button className="btn btn--secundario" type="button" onClick={catalogo.retry}>Tentar novamente os veículos</button></p>}
+        {(veiculoIncompativel || validacao || !recorteValido) &&
+          <p id="indicadores-validacao" role="alert" className="abastecimentos__aviso">{veiculoIncompativel ? avisoVeiculo : validacao || 'Filtros inválidos na URL. Revise ou limpe os filtros.'}</p>}
+      </form>
+      {recorteValido && (remoto.loading || (!dados && !remoto.error)) && <p className="abastecimentos__painel abastecimentos__indicadores-estado" role="status">Carregando indicadores...</p>}
+      {recorteValido && !remoto.loading && remoto.error && (
+        <div className="abastecimentos__painel">
+          <p role="alert">{remoto.error}</p>
+          <button className="btn btn--secundario" type="button" onClick={remoto.retry}>Tentar novamente os indicadores</button>
+        </div>
+      )}
+      {recorteValido && !remoto.loading && !remoto.error && dados && (
+        dados.estado === 'SEM_ABASTECIMENTOS' ? <p className="abastecimentos__painel abastecimentos__indicadores-estado" role="status">Nenhum abastecimento encontrado para os filtros.</p> :
+          <div className="abastecimentos__indicadores">
+            <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Total gasto</h3><i aria-hidden="true"><IconeGestor nome="relatorios" tamanho={16} /></i></div><strong>R$ {formatarDecimal(dados.totalCusto)}</strong></article>
+            <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Litros abastecidos</h3><i aria-hidden="true"><IconeGestor nome="abastecimentos" tamanho={16} /></i></div><strong>{formatarDecimal(dados.totalLitros)} L</strong></article>
+            <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Distância percorrida</h3><i aria-hidden="true"><IconeGestor nome="veiculos" tamanho={16} /></i></div>
+              <p>Distância total indisponível para este recorte.</p>
+            </article>
+            <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Consumo médio</h3><i aria-hidden="true"><IconeGestor nome="dashboard" tamanho={16} /></i></div>
+              <strong className={dados.consumoPorDistancia.estado === 'DISPONIVEL' ? undefined : 'abastecimentos__indicador-indisponivel'}>{dados.consumoPorDistancia.estado === 'DISPONIVEL'
+                ? formatarDecimal(dados.consumoPorDistancia.valor) + ' km/L' : 'Dados insuficientes'}</strong>
+            </article>
+          </div>
+      )}
+      <section className="abastecimentos__painel" aria-labelledby="evolucao-consumo">
+        <h2 id="evolucao-consumo">Evolução do consumo</h2>
+        <p>A consulta disponibiliza o consumo agregado do período. A série temporal está indisponível.</p>
+      </section>
     </section>
   );
 }

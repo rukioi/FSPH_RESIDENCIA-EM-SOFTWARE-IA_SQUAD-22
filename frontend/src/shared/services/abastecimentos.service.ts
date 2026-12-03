@@ -1,4 +1,4 @@
-import { abastecimentosSchemas } from '../../../../backend/src/modules/abastecimentos/abastecimentos.schemas';
+import { abastecimentosSchemas, filtroIndicadoresAbastecimentos } from '../../../../backend/src/modules/abastecimentos/abastecimentos.schemas';
 import { executeApi, requestImageApi } from '../api/client';
 import type { ApiSchemas } from '../api/generated/schema';
 import { ApiError } from '../api/errors';
@@ -24,4 +24,20 @@ export async function registrarAbastecimento(body: CriarAbastecimentoDto) {
 export async function baixarComprovanteAbastecimento(id: string, signal?: AbortSignal): Promise<Blob> {
   if (!/^[1-9]\d*$/.test(id)) throw new ApiError(400, 'DADOS_INVALIDOS', 'Identificador de abastecimento inválido.');
   return requestImageApi(`/api/abastecimentos/${encodeURIComponent(id)}/comprovante`, signal, { tipos: ['application/pdf', 'image/jpeg', 'image/png'], maxBytes: 5 * 1024 * 1024 });
+}
+
+export type FiltrosIndicadoresAbastecimento = {
+  inicio?: string;
+  fim?: string;
+  veiculoId?: string;
+};
+
+export { filtroIndicadoresAbastecimentos };
+
+/** Consulta e valida o DTO de indicadores no mesmo cliente da listagem. */
+export async function buscarIndicadoresAbastecimento(query: FiltrosIndicadoresAbastecimento, signal: AbortSignal) {
+  return (await executeApi('abastecimentos_get__api_abastecimentos_indicadores', {
+    query: new URLSearchParams(Object.entries(query).filter(([key, value]) => key && value !== undefined) as [string, string][]),
+    signal, parse: value => parseResponse(abastecimentosSchemas.IndicadoresAbastecimentos, value),
+  })).data;
 }
