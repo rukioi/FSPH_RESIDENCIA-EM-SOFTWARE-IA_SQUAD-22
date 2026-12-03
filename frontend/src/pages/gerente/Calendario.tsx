@@ -59,7 +59,6 @@ function mapearAgendamento(item: ItemAgenda): Compromisso {
     destino: item.destino,
     passageiros: item.qtdPassageiros ?? 0,
     finalidade: item.finalidade ?? '',
-    observacao: '',
     documentos: '',
     status: 'Agendada',
     criadaEm: '',
