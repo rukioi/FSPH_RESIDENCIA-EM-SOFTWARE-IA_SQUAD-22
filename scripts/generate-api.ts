@@ -40,11 +40,8 @@ const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringi
 // SCRUM-290: ID opcional do fornecedor, variante LOCADO por ID e 404 no cadastro.
 // Os pares fechados mantêm protegidos os campos, perfis e erros fora dessa transição.
 const transicaoFornecedores: Record<string, readonly [string, string]> = {
-  Veiculo: ['6c151854c2d0ffda9f0f2e697e02a71d64f286ed276a76963be52705045380ae', 'ec8ed0243e72aa7d53d474519f73c5c1f86b929bb764678c1e0e463a56051c46'],
   CriarVeiculo: ['b3ef2c2f7b8446f777da37bf4ec030d216185aa8e71beaa2a3e677d937cdbd31', 'b5b6adda9e4246638c2fb322a86a785bbe73b519915565d4e407d4cc023a8476'],
   EditarVeiculo: ['a1878e2948286cb58b9fca2a42c2f0fdb31adb90864617df3d984c66213b52b1', '7ded9ccc1fe8b5fcec8bf6e9472be9a16cee8e3701c5e50de737026d0cfefb86'],
-  RespostaVeiculo: ['1e48678d16506ed5fc2f698a870360e38a658ede29bee124df50b3fe14d2b1b4', 'f613af4925fb565d78dafcb07ed2629640d9fcc511b09ee24b2cb04b54848969'],
-  ListaVeiculos: ['0b5da0911cc9e92e40e2ee0126b174645956dc0bdaeea2bfb2c72333df97f641', 'a4d5332483af19f12f96e16552d51edd084229a24032b34f2b9e21d74258d8a6'],
   'post /api/veiculos': ['c4286e4d535b7f5ef87461ca9d8ac66e771284047ce916b03b2947fcfef49da6', '6727956e4de7571a8edb1f7a4a56872ea67df63e21dc78ffabdc573b3a3ae9bc'],
 };
 function correspondeTransicaoFornecedores(chave: string, antes: unknown, depois: unknown) {
@@ -317,6 +314,12 @@ export function checkCompatibility(previous: Document, current: Document) {
       };
       const original = cadastro(schema);
       const atual = cadastro(candidate);
+      const campoFornecedor = 'fornecedor_locacao_id';
+      const idFornecedor = { anyOf: [{ type: 'string', pattern: '^[1-9]\\d{0,18}$' }, { type: 'null' }] };
+      if (filtro.campo === 'ativo' && !original?.properties?.[campoFornecedor] && atual?.properties &&
+          !atual.required?.includes(campoFornecedor) && fingerprint(atual.properties[campoFornecedor] ?? null) === fingerprint(idFornecedor)) {
+        delete atual.properties[campoFornecedor];
+      }
       const { $schema: dialect, ...expected } = z.toJSONSchema(filtro.validator, { io: 'input' });
       void dialect;
       if (original?.properties && atual?.properties && !Object.hasOwn(original.properties, filtro.campo)
