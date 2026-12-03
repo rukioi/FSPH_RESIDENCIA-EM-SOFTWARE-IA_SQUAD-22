@@ -2,6 +2,15 @@
   command = "npm --workspace frontend run build"
   publish = "frontend/dist"
 
+[functions]
+  directory = "frontend/netlify/functions"
+
+[functions."lembretes-viagem"]
+  schedule = "* * * * *"
+
+[functions."alertas-manutencao"]
+  schedule = "0 12 * * *"
+
 [[redirects]]
   from = "/login"
   to = "/index.html"

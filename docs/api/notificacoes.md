@@ -111,11 +111,11 @@ Na troca do motorista, a atribuicao anterior permanece na caixa com titulo de en
 
 ## Lembretes automáticos de viagem
 
-O processo do backend consulta viagens institucionais agendadas e grava avisos LEMBRETE para a conta ativa vinculada ao motorista atribuído. A antecedência é configurada por `LEMBRETE_ANTECEDENCIA_MINUTOS` (padrão provisório de desenvolvimento: **30 minutos**, pendente de aprovação; intervalo aceito de 1 a 10080). A verificação ocorre ao iniciar e se repete após cada ciclo pelo intervalo em segundos configurado em `LEMBRETE_INTERVALO_SEGUNDOS` (padrão técnico 60, de 1 a 3600). O intervalo deve ser inferior à antecedência; configurações inválidas impedem a inicialização. O horário de saída é interpretado em America/Maceio.
+O processo do backend consulta viagens institucionais agendadas e grava avisos LEMBRETE para a conta ativa vinculada ao motorista atribuído. A antecedência é configurada por `LEMBRETE_ANTECEDENCIA_MINUTOS` (padrão provisório de desenvolvimento: **30 minutos**, pendente de aprovação; intervalo aceito de 1 a 10080). No servidor persistente, a verificação ocorre ao iniciar e se repete conforme `LEMBRETE_INTERVALO_SEGUNDOS` (padrão técnico 60, de 1 a 3600). No Netlify, a Scheduled Function verifica um lote a cada minuto; o processamento é limitado a 100 candidatos por invocação e o próximo minuto continua um lote cheio. `LEMBRETE_INTERVALO_SEGUNDOS`, se configurado no Netlify, deve ser 60. O horário de saída é interpretado em America/Maceio.
 
 A política provisória gera um aviso por viagem, motorista e horário de saída: repetidas verificações não duplicam o registro. O processamento concorrente usa bloqueio da solicitação e unicidade da caixa. Se a saída ou motorista mudar, os lembretes anteriores são identificados como desatualizados; uma nova atribuição no mesmo horário original reativa o aviso correspondente. Eventos passados não são enviados. Ao reiniciar antes da saída, o processo verifica novamente as viagens ainda dentro da janela.
 
-Para funcionar em produção, pelo menos uma instância do backend precisa permanecer ativa e com acesso ao PostgreSQL durante a janela; se todas estiverem paradas até a saída, não haverá envio retroativo. A periodicidade e a antecedência precisam ser homologadas pela equipe. A falha de uma verificação é registrada sem dados sensíveis e o processo tenta novamente no ciclo seguinte. Não é necessário chamar uma rota manualmente.
+No Netlify, `lembretes-viagem` está agendada para cada minuto, em UTC; essa cadência corresponde a 60 segundos. A antecedência padrão de 30 minutos permanece provisória e requer homologação. Uma falha registra apenas evento/código técnico seguro e a próxima invocação tenta novamente; a chave idempotente evita duplicar avisos. A Scheduled Function não tem endpoint público. Execução manual pelo painel serve para teste, não comprova o disparo automático.
 
 ## Alertas de manutenção — SCRUM-234
 
@@ -169,21 +169,29 @@ chaves da nova família. Ele bloqueia a tabela de revisões e impede novas
 gravações na caixa durante a conferência. Com qualquer revisão ou aviso,
 recusa a remoção. A retirada definitiva com dados exige outra aprovação.
 
-### Emissão periódica na Vercel
+### Emissão periódica no Netlify
 
-O cron de produção chama GET /api/cron/manutencao-alertas uma vez ao dia,
-a partir das 12h UTC (9h em America/Maceio). A função exige CRON_SECRET
-de servidor, com pelo menos 16 caracteres e gerado aleatoriamente, no
-Bearer enviado pela Vercel. Com MANUTENCAO_ALERTAS_ATIVOS ausente ou
-diferente de true, a chamada autenticada retorna 204 sem acessar o banco.
+O Netlify substitui o cron da Vercel. A Scheduled Function
+`alertas-manutencao` executa diariamente às 12h UTC (9h em America/Maceio),
+conforme `netlify.toml`. Funções agendadas só são disparadas automaticamente
+em deploy publicado e não possuem URL invocável publicamente. Execução manual
+por “Run now” no painel Netlify exige acesso autorizado ao site, mas não prova
+que o cron automático está ativo.
 
-O cron chama exclusivamente o emissor de manutenção. Retorna 200 com
-`emitidas`, `falhas`, `adiadas` e `restantes` quando o processamento termina
-sem pendências detectadas. Retorna 503 com os mesmos contadores se houver
-falha por ocorrência, lock concorrente ou trabalho além do limite. Os
-contadores não incluem identificadores ou dados de destinatários. O Node
-registra um evento operacional equivalente, sem interferir nos lembretes
-institucionais. Uma falha geral retorna 500.
+Com `MANUTENCAO_ALERTAS_ATIVOS` ausente ou diferente de `true`, a função
+registra `disabled` sem importar o emissor nem acessar o banco. Habilite a flag
+somente após validar migration e pré-condições de produção. O gatilho interno
+do Netlify não usa `CRON_SECRET`; `DATABASE_URL` precisa estar no escopo
+Functions. A cadência é diária às 12h UTC, equivalente a 9h em America/Maceio.
+
+O orçamento do emissor nessa função é 15 segundos, abaixo do limite de 30
+segundos das Scheduled Functions Netlify. Se houver falha, lock concorrente ou
+trabalho restante, a execução fica registrada como `partial` e a função sinaliza
+falha; os contadores não incluem identificadores ou dados de destinatários.
+O Netlify não garante nova tentativa automática imediata; a próxima execução
+agendada reprocessa os itens ainda elegíveis, e as chaves idempotentes evitam
+duplicatas. A função também registra falha geral sem serializar erro, SQL,
+stack, credenciais ou dados pessoais.
 
 Ocorrências omitidas pelo limite, bloqueadas ou revertidas seguem candidatas
 na próxima execução enquanto elegíveis. Na mesma rodada, o emissor tenta
@@ -193,22 +201,25 @@ principal ou sem margem para verificar o excedente, a rodada indica
 trabalho restante. A sondagem de até uma candidata usa o saldo medido
 após a aquisição da conexão e não garante um limite total de execução.
 Sob saturação recorrente, ocorrências de menor prioridade podem ser
-adiadas em várias rodadas. A Vercel tem limite configurado de 60 segundos
-para a função e pode encerrá-la antes da resposta HTTP. O cron diário não
+adiadas em várias rodadas. Esse orçamento de 35 segundos aplica-se ao ciclo
+do servidor Node persistente. No Netlify, o orçamento da função de manutenção
+é 15 segundos, abaixo do limite de 30 segundos da plataforma; aquisição de
+conexão e cold start também consomem tempo total da função. O cron diário não
 oferece retentativa automática em caso de falha.
 
-A ativação em produção exige validação operacional específica da duração
-sob carga, da saturação do pool e do procedimento de acompanhamento e
-reexecução. Após 503, confira os contadores. Se a infraestrutura encerrar
-a função ou não houver resposta, confira os logs e as ocorrências que
-continuam elegíveis antes de decidir pela reexecução. Se houver ocorrências na
-última janela, o operador autorizado pode repetir a chamada autenticada ao
-cron no mesmo dia, usando o segredo já configurado no servidor. Aguarde a
-rodada em andamento antes de repetir e confira o retorno. Após expirar a
-janela civil, a consulta não recupera preventivas expiradas. Se for
-necessário escoar volume superior ao limite diário,
-use o agendador Node contínuo. Ambos usam o lock por ocorrência e a
-unicidade por destinatário, preservando a primeira leitura.
+Antes da publicação, valide a duração sob carga e a saturação do pool no alvo
+isolado. Para teste manual, use “Run now” somente em deploy de teste configurado
+com banco isolado. Em produção, confira a página da função agendada no painel e
+os logs `scheduled_job_execution`/`scheduled_job_failed`, com horários UTC e
+America/Maceio e somente contadores agregados. Uma execução manual ou um teste
+local não substitui evidência de disparo automático no deploy publicado.
+
+O cron diário não oferece retentativa automática no mesmo dia. Após falha,
+verifique o resultado e as ocorrências que continuam elegíveis; não reexecute
+contra a base compartilhada sem autorização específica. Preventivas cuja janela
+civil expirou não são recuperadas. Para reverter a aplicação, desabilite
+`MANUTENCAO_ALERTAS_ATIVOS`, preserve a tabela de revisões e drene execuções em
+andamento. O rollback físico continua exigindo aprovação separada.
 
 Antes de um rollback físico das revisões, suspenda e drene também as escritas
 de manutenção. Retome as escritas somente com instâncias que já dispensam a

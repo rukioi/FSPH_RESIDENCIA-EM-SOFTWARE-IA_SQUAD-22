@@ -3,8 +3,21 @@ const mocks=vi.hoisted(()=>({gerar:vi.fn(),falha:vi.fn(), alertas:vi.fn()}));
 vi.mock('../../src/modules/notificacoes/lembretes.repository.js',()=>({gerarLembretes:mocks.gerar}));
 vi.mock('../../src/shared/logging/logger.js',()=>({registrarFalha:mocks.falha}));
 vi.mock('../../src/modules/manutencoes/manutencoes.alertas.js',()=>({processarAlertasManutencao:mocks.alertas}));
-import {iniciarLembretes} from '../../src/modules/notificacoes/lembretes.service.js';
+import {iniciarLembretes,processarLoteLembretes} from '../../src/modules/notificacoes/lembretes.service.js';
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();vi.clearAllMocks();});
+test('Netlify processa um lote por disparo e deixa o excedente para o próximo minuto',async()=>{
+  vi.stubEnv('LEMBRETE_ANTECEDENCIA_MINUTOS','30');
+  vi.stubEnv('LEMBRETE_INTERVALO_SEGUNDOS','60');
+  mocks.gerar.mockResolvedValue(100);
+  await expect(processarLoteLembretes()).resolves.toEqual({emitidas:100,restantes:true});
+  expect(mocks.gerar).toHaveBeenCalledOnce();
+  expect(mocks.gerar).toHaveBeenCalledWith(30);
+});
+test('Netlify recusa intervalo configurado diferente do cron de um minuto',async()=>{
+  vi.stubEnv('LEMBRETE_INTERVALO_SEGUNDOS','120');
+  await expect(processarLoteLembretes()).rejects.toThrow('60 segundos');
+  expect(mocks.gerar).not.toHaveBeenCalled();
+});
 test('verifica imediatamente, repete sem sobreposicao e para',async()=>{
   vi.useFakeTimers();vi.stubEnv('LEMBRETE_ANTECEDENCIA_MINUTOS','30');vi.stubEnv('LEMBRETE_INTERVALO_SEGUNDOS','60');
   mocks.gerar.mockResolvedValue(0);const parar=iniciarLembretes();await vi.advanceTimersByTimeAsync(0);
