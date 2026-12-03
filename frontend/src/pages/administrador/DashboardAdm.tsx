@@ -2,6 +2,7 @@ import { DatePicker } from '../../shared/components/DatePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRemoteData } from '../../shared/api/useRemoteData';
 import { buscarDashboardConsolidado, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
+import { buscarDetalheSolicitacao } from '../../shared/services/solicitacoes.service';
 import { ROTAS, rotaSolicitacao } from '../../app/routes/rotas';
 import { Link } from '../../app/routes/router';
 import { DistribuicaoGestor } from '../../features/dashboard/DistribuicaoGestor';
@@ -30,6 +31,24 @@ export function DashboardAdmin() {
   // O ADM sempre recebe a visão GESTAO; qualquer outra resposta é tratada como ausência de dados.
   const consolidado = resumo.data && resumo.data.visao === 'GESTAO' ? resumo.data : null;
   const dados = consolidado?.gestao ?? null;
+  const carregarDetalhesDasViagens = useCallback(async (signal: AbortSignal) => {
+    if (!consolidado) return null;
+    const idsResumidos = new Set(consolidado.gestao.proximasViagens.map(item => String(item.id)));
+    const idsFuturos = new Set(consolidado.viagens.proximas.map(viagem => viagem.solicitacaoId));
+    const idsSemDetalhe = [...idsFuturos].filter(id => !idsResumidos.has(id));
+    const respostas = await Promise.allSettled(idsSemDetalhe.map(id => buscarDetalheSolicitacao(id)));
+    signal.throwIfAborted();
+    const detalhes = new Map(respostas.flatMap((resposta, indice) => {
+      const id = idsSemDetalhe[indice];
+      return resposta.status === 'fulfilled' && String(resposta.value.id) === id
+        ? [[id, resposta.value] as const]
+        : [];
+    }));
+    return { consolidado, detalhes };
+  }, [consolidado]);
+  const detalhesDasViagens = useRemoteData(carregarDetalhesDasViagens, null);
+  const detalhesAtuais = detalhesDasViagens.data?.consolidado === consolidado
+    ? detalhesDasViagens.data.detalhes : null;
   const ultimaAtualizacao = useRef(0);
 
   useEffect(() => {
@@ -74,11 +93,16 @@ export function DashboardAdmin() {
           <p>Saídas futuras de viagens agendadas dentro do período selecionado.</p>
           <ul className="dashboard-lista">
             {consolidado.viagens.proximas.length ? consolidado.viagens.proximas.map(viagem => {
-              const solicitacao = dados.proximasViagens.find(item => String(item.id) === viagem.solicitacaoId);
+              const solicitacao = dados.proximasViagens.find(item => String(item.id) === viagem.solicitacaoId)
+                ?? detalhesAtuais?.get(viagem.solicitacaoId);
               return <li key={viagem.id}>
-                <span>{dataCivil(viagem.saida)} · {solicitacao?.codigo ?? `Solicitação nº ${viagem.solicitacaoId}`}
-                  {solicitacao && <><br />{solicitacao.origem} → {solicitacao.destino}</>}
-                  <br />{nomeStatus(solicitacao?.status ?? viagem.status)}
+                <span>{dataCivil(viagem.saida)}
+                  {solicitacao ? <> · {solicitacao.codigo}<br />{solicitacao.origem} → {solicitacao.destino}
+                    <br />{nomeStatus(solicitacao.status)}</> : <><br />
+                    {detalhesAtuais || detalhesDasViagens.error
+                      ? <span role="alert">Detalhes indisponíveis.</span>
+                      : <span role="status">Carregando detalhes…</span>}
+                  </>}
                 </span>
                 <Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, viagem.solicitacaoId)}>Ver</Link>
               </li>;
