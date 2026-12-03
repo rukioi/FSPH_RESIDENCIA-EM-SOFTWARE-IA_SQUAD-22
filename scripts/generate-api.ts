@@ -37,6 +37,17 @@ type Document = ReturnType<typeof openapi>;
 // Transições RF40/SCRUM-180 aprovadas: hashes dos schemas completos anteriores e atual.
 // Qualquer mudança adicional em campos, descrição ou obrigatoriedade continua rejeitada.
 const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// SCRUM-290: ID opcional do fornecedor, variante LOCADO por ID e 404 no cadastro.
+// Os pares fechados mantêm protegidos os campos, perfis e erros fora dessa transição.
+const transicaoFornecedores: Record<string, readonly [string, string]> = {
+  CriarVeiculo: ['b3ef2c2f7b8446f777da37bf4ec030d216185aa8e71beaa2a3e677d937cdbd31', 'b5b6adda9e4246638c2fb322a86a785bbe73b519915565d4e407d4cc023a8476'],
+  EditarVeiculo: ['a1878e2948286cb58b9fca2a42c2f0fdb31adb90864617df3d984c66213b52b1', '7ded9ccc1fe8b5fcec8bf6e9472be9a16cee8e3701c5e50de737026d0cfefb86'],
+  'post /api/veiculos': ['c4286e4d535b7f5ef87461ca9d8ac66e771284047ce916b03b2947fcfef49da6', '6727956e4de7571a8edb1f7a4a56872ea67df63e21dc78ffabdc573b3a3ae9bc'],
+};
+function correspondeTransicaoFornecedores(chave: string, antes: unknown, depois: unknown) {
+  const par = transicaoFornecedores[chave];
+  return par && depois && fingerprint(antes) === par[0] && fingerprint(depois) === par[1];
+}
 const rf40Schemas: Record<string, { anteriores: string[]; atual: string }> = {
   CriarAbastecimento: { anteriores: ['075c4c1853c922b920b2b1d38958556cdbec6f025cafd38d62a4c3ee5a58ec46', '03e5d864d0513be5f3fe38e4f9049a3c112cc4869402f230382b16a3d8aa4b50', '41b4b90e4dd4d5072dcdc62ca568be00cb6a977c3c3fafe957e94261539c328e'], atual: '1e19a4495b0ccab17c2c1b7cfb051e01dd0518b6249d3f2c8e1e60082a7762ff' },
   DetalheAbastecimento: { anteriores: ['42a9b677f22e39773f7e1e58f23d514702f2151f3a05a8a05a88dbdf42394621'], atual: 'c440b93f68c533d5c450a4d38adfbd125087a03d42c8e3483d34a013106ef7b8' },
@@ -304,7 +315,7 @@ export function checkCompatibility(previous: Document, current: Document) {
         after[404] = before[404];
       }
     }
-    if (JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
+    if (!correspondeTransicaoFornecedores(method + ' ' + path, definition, candidate) && JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
@@ -324,6 +335,12 @@ export function checkCompatibility(previous: Document, current: Document) {
       };
       const original = cadastro(schema);
       const atual = cadastro(candidate);
+      const campoFornecedor = 'fornecedor_locacao_id';
+      const idFornecedor = { anyOf: [{ type: 'string', pattern: '^[1-9]\\d{0,18}$' }, { type: 'null' }] };
+      if (filtro.campo === 'ativo' && !original?.properties?.[campoFornecedor] && atual?.properties &&
+          !atual.required?.includes(campoFornecedor) && fingerprint(atual.properties[campoFornecedor] ?? null) === fingerprint(idFornecedor)) {
+        delete atual.properties[campoFornecedor];
+      }
       const { $schema: dialect, ...expected } = z.toJSONSchema(filtro.validator, { io: 'input' });
       void dialect;
       if (original?.properties && atual?.properties && !Object.hasOwn(original.properties, filtro.campo)
@@ -333,6 +350,7 @@ export function checkCompatibility(previous: Document, current: Document) {
       }
     }
     if (candidate) transicaoSchemaManutencao(name, schema, candidate);
+    if (correspondeTransicaoFornecedores(name, schema, candidate)) candidate = structuredClone(schema);
     const transicao = rf40Schemas[name];
     if (candidate && transicaoMotoristasAgenda(name, schema, candidate)) candidate = structuredClone(schema);
     if (candidate && transicao?.anteriores.includes(fingerprint(schema)) && fingerprint(candidate) === transicao.atual) {

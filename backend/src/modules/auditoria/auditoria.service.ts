@@ -12,6 +12,7 @@ export type AlteracaoManutencaoAuditada = {
 export type EventoAtividade =
   | { operacao: 'manutencao_mutacao'; recursoId: string; acao: 'CADASTRAR' | 'EDITAR' | 'INICIAR' | 'CONCLUIR' | 'CANCELAR' | 'REABRIR' | 'REATIVAR'; alteracoes: AlteracaoManutencaoAuditada[] }
   | { operacao: 'abastecimento_criado'; recursoId: string }
+  | { operacao: 'fornecedor_criado' | 'fornecedor_editado'; recursoId: string }
   | { operacao: 'usuario_criado' | 'usuario_editado'; recursoId: string }
   | { operacao: 'anotacao_criada'; recursoId: string }
   | { operacao: 'motorista_escala_registrada' | 'motorista_escala_cancelada'; recursoId: string; motoristaId: string }
@@ -57,6 +58,8 @@ function descrever(evento: EventoAtividade): string {
       return 'Manutenção ID ' + id + ' — ' + evento.acao + (mudancas.length ? ': ' + mudancas.join(', ') : '');
     }
     case 'abastecimento_criado': return `Registrou abastecimento ID ${id}`;
+    case 'fornecedor_criado': return `Cadastrou fornecedor ID ${id}`;
+    case 'fornecedor_editado': return `Atualizou fornecedor ID ${id}`;
     case 'anotacao_criada': return `Registrou anotação ID ${id}`;
     // SCRUM-239: sem motivo/texto livre na trilha; o motivo fica no registro próprio.
     case 'motorista_escala_registrada': return `Registrou escala ID ${id} do motorista ID ${identificador(evento.motoristaId)}`;
