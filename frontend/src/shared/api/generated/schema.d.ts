@@ -1288,8 +1288,8 @@ export interface Veiculo {
   id: string;
   placa: string;
   modelo: string;
-  marca: string;
-  ano: number;
+  marca: string | null;
+  ano: number | null;
   tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
   capacidade_obitos: number | null;
   quilometragem_atual: number | null;
@@ -1312,8 +1312,8 @@ export interface RespostaVeiculo {
     id: string;
     placa: string;
     modelo: string;
-    marca: string;
-    ano: number;
+    marca: string | null;
+    ano: number | null;
     tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
     capacidade_obitos: number | null;
     quilometragem_atual: number | null;
@@ -1337,8 +1337,8 @@ export interface ListaVeiculos {
     id: string;
     placa: string;
     modelo: string;
-    marca: string;
-    ano: number;
+    marca: string | null;
+    ano: number | null;
     tipo: 'PASSEIO' | 'VAN' | 'AMBULANCIA' | 'RABECÃO_SVO';
     capacidade_obitos: number | null;
     quilometragem_atual: number | null;

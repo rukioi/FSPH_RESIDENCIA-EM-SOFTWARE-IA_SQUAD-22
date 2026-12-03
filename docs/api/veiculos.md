@@ -40,6 +40,8 @@ driver, sem migração de fuso. Lista usa id DESC, completa, sem page/limit/meta
 
 ## Respostas
 
+A resposta admite marca e ano nulos para veículos cuja origem cadastral não informa esses campos. O cadastro pela API continua exigindo ambos.
+
 ### 200 — Consulta (exemplo vazio)
 
 ```json
