@@ -1750,6 +1750,16 @@
       "generated": ""
     },
     {
+      "name": "grupo_operacional",
+      "type": "text",
+      "table": "motorista",
+      "default": null,
+      "identity": "",
+      "nullable": true,
+      "position": 11,
+      "generated": ""
+    },
+    {
       "name": "id",
       "type": "bigint",
       "table": "motorista_transicao_profissional",
@@ -2475,7 +2485,7 @@
       "table": "veiculo",
       "default": null,
       "identity": "",
-      "nullable": false,
+      "nullable": true,
       "position": 4,
       "generated": ""
     },
@@ -2485,7 +2495,7 @@
       "table": "veiculo",
       "default": null,
       "identity": "",
-      "nullable": false,
+      "nullable": true,
       "position": 5,
       "generated": ""
     },
@@ -2577,6 +2587,26 @@
       "identity": "",
       "nullable": true,
       "position": 14,
+      "generated": ""
+    },
+    {
+      "name": "ativo",
+      "type": "boolean",
+      "table": "veiculo",
+      "default": null,
+      "identity": "",
+      "nullable": true,
+      "position": 15,
+      "generated": ""
+    },
+    {
+      "name": "capacidade_tanque",
+      "type": "numeric",
+      "table": "veiculo",
+      "default": null,
+      "identity": "",
+      "nullable": true,
+      "position": 16,
       "generated": ""
     },
     {
@@ -5313,6 +5343,20 @@
       "referencedColumns": null
     },
     {
+      "name": "motorista_grupo_operacional_check",
+      "type": "c",
+      "table": "motorista",
+      "columns": [
+        "grupo_operacional"
+      ],
+      "onDelete": " ",
+      "onUpdate": " ",
+      "validated": true,
+      "definition": "CHECK (grupo_operacional IS NULL OR (grupo_operacional = ANY (ARRAY['SVO'::text, 'ADMINISTRATIVO'::text, 'AMBOS'::text])))",
+      "references": null,
+      "referencedColumns": null
+    },
+    {
       "name": "motorista_pkey",
       "type": "p",
       "table": "motorista",
@@ -5908,6 +5952,20 @@
       "onUpdate": " ",
       "validated": true,
       "definition": "PRIMARY KEY (id)",
+      "references": null,
+      "referencedColumns": null
+    },
+    {
+      "name": "veiculo_capacidade_tanque_check",
+      "type": "c",
+      "table": "veiculo",
+      "columns": [
+        "capacidade_tanque"
+      ],
+      "onDelete": " ",
+      "onUpdate": " ",
+      "validated": true,
+      "definition": "CHECK (capacidade_tanque IS NULL OR capacidade_tanque > 0::numeric)",
       "references": null,
       "referencedColumns": null
     },

@@ -402,6 +402,26 @@ export function checkCompatibility(previous: Document, current: Document) {
       };
       normalize(schema,candidate);
     }
+    // SCRUM-276: a leitura preserva marca e ano ausentes na origem cadastral.
+    if (candidate && ['Veiculo', 'RespostaVeiculo', 'ListaVeiculos'].includes(name)) {
+      type NoVeiculo = { properties?: Record<string, NoVeiculo>; items?: NoVeiculo };
+      const campos = (value: unknown) => {
+        const node = value as NoVeiculo;
+        const data = node.properties?.data;
+        return (name === 'Veiculo' ? node : name === 'ListaVeiculos' ? data?.items : data)?.properties;
+      };
+      const anteriores = campos(schema);
+      const atuais = campos(candidate);
+      for (const [campo, validator] of Object.entries({ marca: z.string(), ano: z.number().int() })) {
+        const { $schema: antigoDialect, ...antigo } = z.toJSONSchema(validator, { io: 'input' });
+        const { $schema: novoDialect, ...novo } = z.toJSONSchema(validator.nullable(), { io: 'input' });
+        void antigoDialect; void novoDialect;
+        if (anteriores && atuais && JSON.stringify(anteriores[campo]) === JSON.stringify(antigo)
+            && JSON.stringify(atuais[campo]) === JSON.stringify(novo)) {
+          atuais[campo] = structuredClone(anteriores[campo]);
+        }
+      }
+    }
     if (name === 'IndicadoresManutencao' && candidate) {
       // SCRUM-234: o runtime já limitava esses dois arrays a 20 itens.
       type NoIndicadores = { properties?: Record<string, NoIndicadores>; maxItems?: number };

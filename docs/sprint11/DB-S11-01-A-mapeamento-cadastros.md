@@ -69,12 +69,12 @@ Os totais atuais e a ausência de duplicidades foram conferidos por consulta agr
 
 As duas migrations adicionam `grupo_operacional`, `ativo` e `capacidade_tanque`, permitem marca/ano nulos e validam o grupo e a capacidade positiva quando informados. Não alteram permissões, criam contas, removem registros ou reclassificam os filtros existentes. O histórico do Supabase de testes foi consultado antes de alinhar os nomes/versões dos arquivos SQL.
 
-Os artefatos gerados de `docs/database/schema.sql`, `schema-metadata.json` e `der.mmd` ainda precisam ser regenerados e comparados usando o harness PostgreSQL isolado oficial. Não foram editados manualmente.
+O schema SQL, os metadados e o DER foram regenerados no PostgreSQL Docker isolado. A resposta da API de veículos aceita marca e ano nulos no cadastro existente, inclusive no cliente gerado. A criação manual continua exigindo esses campos.
 
 ## Verificações, limites e próximo passo
 
 - Foram conferidos o mapeamento de colunas, os totais e as duplicidades normalizadas sem expor dados pessoais.
-- Docker/engine Linux não está disponível neste ambiente. Portanto, não foram executados `db:test:start`, `db:test:prepare`, `db:docs:check`, `test:db` nem os comandos completos de API/cliente/lint/typecheck/test/build/E2E. Não há CI desta branch que substitua esses resultados.
+- As migrations foram aplicadas com o harness local no PostgreSQL Docker descartável. A verificação dos artefatos passou sem divergência. O ensaio de carga idempotente e a homologação dos filtros continuam nas subtarefas SCRUM-278 e SCRUM-280.
 - A etapa de mapeamento registra decisões aprovadas e os bloqueios exatos; não declara a carga homologada nem os filtros ponta a ponta concluídos.
 - Próximo passo no card-pai: gerar os artefatos com o harness isolado, ajustar contrato/API/cliente/telas para os campos aprovados, tratar zero sem perder o valor de origem, decidir unidade do tanque e classificação tipo/SVO, e então executar os ensaios idempotentes e a homologação.
 - Nenhum arquivo de ambiente, segredo, planilha ou dado pessoal foi incluído no Git. Nenhuma permissão foi alterada.

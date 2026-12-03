@@ -251,7 +251,8 @@ CREATE TABLE public."motorista" (
   "status" status_motorista DEFAULT 'DISPONIVEL'::status_motorista,
   "criado_em" timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
   "cpf" character varying(14),
-  "telefone" character varying(20)
+  "telefone" character varying(20),
+  "grupo_operacional" text
 );
 ALTER TABLE public."motorista" OWNER TO "postgres";
 CREATE TABLE public."motorista_transicao_profissional" (
@@ -345,8 +346,8 @@ CREATE TABLE public."veiculo" (
   "id" bigint DEFAULT nextval('veiculo_id_seq'::regclass) NOT NULL,
   "placa" character varying(10) NOT NULL,
   "modelo" character varying(100) NOT NULL,
-  "marca" character varying(100) NOT NULL,
-  "ano" integer NOT NULL,
+  "marca" character varying(100),
+  "ano" integer,
   "tipo" tipo_veiculo NOT NULL,
   "capacidade_obitos" integer DEFAULT 0,
   "quilometragem_atual" integer DEFAULT 0,
@@ -355,7 +356,9 @@ CREATE TABLE public."veiculo" (
   "criado_em" timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
   "capacidade_passageiros" integer DEFAULT 5,
   "vinculo" character varying(10) DEFAULT 'PROPRIO'::character varying NOT NULL,
-  "fornecedor_locacao" character varying(255)
+  "fornecedor_locacao" character varying(255),
+  "ativo" boolean,
+  "capacidade_tanque" numeric
 );
 ALTER TABLE public."veiculo" OWNER TO "postgres";
 CREATE TABLE public."viagem" (
@@ -500,6 +503,7 @@ ALTER TABLE public."manutencao_veiculo_historico" ADD CONSTRAINT "manutencao_vei
 ALTER TABLE public."manutencao_veiculo_historico" ADD CONSTRAINT "manutencao_veiculo_historico_pkey" PRIMARY KEY (id);
 ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_cnh_key" UNIQUE (cnh);
 ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_cpf_key" UNIQUE (cpf);
+ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_grupo_operacional_check" CHECK (grupo_operacional IS NULL OR (grupo_operacional = ANY (ARRAY['SVO'::text, 'ADMINISTRATIVO'::text, 'AMBOS'::text])));
 ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_pkey" PRIMARY KEY (id);
 ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_usuario_id_key" UNIQUE (usuario_id);
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_acao_check" CHECK (acao = ANY (ARRAY['INATIVACAO'::text, 'REATIVACAO'::text]));
@@ -526,6 +530,7 @@ ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "solicitacao_viagem_pkey"
 ALTER TABLE public."solicitacao_viagem" ADD CONSTRAINT "solicitacao_viagem_retorno_previsto_check" CHECK (data_hora_retorno_previsto IS NULL OR data_hora_retorno_previsto > data_hora_saida);
 ALTER TABLE public."usuario" ADD CONSTRAINT "usuario_email_key" UNIQUE (email);
 ALTER TABLE public."usuario" ADD CONSTRAINT "usuario_pkey" PRIMARY KEY (id);
+ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_capacidade_tanque_check" CHECK (capacidade_tanque IS NULL OR capacidade_tanque > 0::numeric);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_pkey" PRIMARY KEY (id);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_placa_key" UNIQUE (placa);
 ALTER TABLE public."veiculo" ADD CONSTRAINT "veiculo_vinculo_check" CHECK (vinculo IN ('PROPRIO', 'LOCADO'));

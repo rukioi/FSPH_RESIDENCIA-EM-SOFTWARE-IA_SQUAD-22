@@ -173,6 +173,7 @@ erDiagram
     timestamp_without_time_zone criado_em "nullable"
     character_varying_14_ cpf UK "nullable"
     character_varying_20_ telefone "nullable"
+    text grupo_operacional "nullable"
   }
   motorista_transicao_profissional {
     bigint id PK "NOT NULL"
@@ -259,8 +260,8 @@ erDiagram
     bigint id PK "NOT NULL"
     character_varying_10_ placa UK "NOT NULL"
     character_varying_100_ modelo "NOT NULL"
-    character_varying_100_ marca "NOT NULL"
-    integer ano "NOT NULL"
+    character_varying_100_ marca "nullable"
+    integer ano "nullable"
     tipo_veiculo tipo "NOT NULL"
     integer capacidade_obitos "nullable"
     integer quilometragem_atual "nullable"
@@ -270,6 +271,8 @@ erDiagram
     integer capacidade_passageiros "nullable"
     character_varying_10_ vinculo "NOT NULL"
     character_varying_255_ fornecedor_locacao "nullable"
+    boolean ativo "nullable"
+    numeric capacidade_tanque "nullable"
   }
   viagem {
     bigint id PK "NOT NULL"
