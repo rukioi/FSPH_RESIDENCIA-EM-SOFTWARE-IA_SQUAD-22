@@ -416,10 +416,10 @@ export function DetalheSolicitacao({
         </div>
       </section>
 
-      {perfil !== 'gestor' && <ComentariosCard
-        comentariosIniciais={[] as Comentario[]}
+      <ComentariosCard
+        comentariosIniciais={[]}
         autor={autor}
-      />}
+      />
     </>
   )
 }

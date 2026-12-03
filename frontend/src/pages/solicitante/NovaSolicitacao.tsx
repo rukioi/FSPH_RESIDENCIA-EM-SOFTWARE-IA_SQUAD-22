@@ -28,7 +28,6 @@ export function NovaSolicitacao({ usuario }: { usuario: UsuarioSessao }) {
     destino: '',
     passageiros: '1',
     finalidade: '',
-    observacao: '',
     documentos: '',
   }
 
