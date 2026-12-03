@@ -4,7 +4,6 @@ import { ROTAS } from '../../app/routes/rotas'
 import { Icone } from '../../shared/components/Icone'
 import type { UsuarioSessao } from '../../shared/services/auth.service'
 import { criarSolicitacao } from '../../shared/services/solicitacoes.service'
-import { INSTITUICAO_DEMO } from '../../features/solicitacoes/dados'
 import { formatarData } from '../../features/solicitacoes/regras'
 import type { ValoresFormulario } from '../../features/solicitacoes/regras'
 import { SolicitacaoForm } from '../../features/solicitacoes/SolicitacaoForm'
@@ -13,7 +12,7 @@ import './NovaSolicitacao.css'
 
 function instituicaoDaSessao(u: UsuarioSessao): string {
   const valor = (u as { instituicao?: unknown }).instituicao
-  return typeof valor === 'string' && valor ? valor : INSTITUICAO_DEMO
+  return typeof valor === 'string' && valor ? valor : ''
 }
 
 export function NovaSolicitacao({ usuario }: { usuario: UsuarioSessao }) {
