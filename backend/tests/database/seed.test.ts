@@ -14,7 +14,7 @@ afterAll(async () => { await sql?.end(); });
 const semFixtures = ['abastecimento_comprovante', 'notificacao', 'viagem_correcao', 'viagem_evidencia',
   'anexo', 'documento_historico', 'anotacao', 'escala_motorista', 'indisponibilidade_motorista',
   'habilitacao_categoria_veiculo', 'motorista_transicao_profissional'];
-const manutencaoSemSeed = ['manutencao_veiculo', 'manutencao_veiculo_historico', 'manutencao_alerta_revisao'];
+const tabelasSemSeed = ['manutencao_veiculo', 'manutencao_veiculo_historico', 'manutencao_alerta_revisao', 'fornecedor_locacao'];
 
 test('duas preparações não duplicam nem modificam fixtures, sequências ou migrations', async () => {
   async function snapshot() {
@@ -28,7 +28,7 @@ test('duas preparações não duplicam nem modificam fixtures, sequências ou mi
       const [pk] = metadata.constraints.find(c => c.table === table.name && c.type === 'p')!.columns;
       records[table.name] = await sql`select to_jsonb(t) as row from ${sql(table.name)} t order by to_jsonb(t)::text`;
       const fixtures = await sql`select ${sql(pk)} from ${sql(table.name)} where ${sql(pk)} between -27099 and -27001`;
-      if (manutencaoSemSeed.includes(table.name)) expect(records[table.name], table.name).toEqual([]);
+      if (tabelasSemSeed.includes(table.name)) expect(records[table.name], table.name).toEqual([]);
       else if (!semFixtures.includes(table.name)) expect(fixtures.length, table.name).toBeGreaterThan(0);
     }
     records.migrations = await sql`select * from fsph_test_harness.migrations order by name`;

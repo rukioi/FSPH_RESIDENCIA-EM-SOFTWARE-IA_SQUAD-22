@@ -96,7 +96,7 @@ function fingerprints(db: string, legacyProjection = false) {
   const newColumns: Record<string, string[]> = {
     'public.abastecimento': ['criado_por_id'],
     'public.motorista': ['grupo_operacional'],
-    'public.veiculo': ['ativo', 'capacidade_tanque'],
+    'public.veiculo': ['ativo', 'capacidade_tanque', 'fornecedor_locacao_id'],
   };
   return Object.fromEntries(tables.map(table => {
     assert.match(table, /^(public|fsph_test_harness)\.[a-z_][a-z0-9_]*$/);
@@ -374,6 +374,9 @@ function rehearseUpgrade() {
       '0', 'Grupo operacional indevidamente preenchido no legado.');
     assert.equal(query(legacy, 'SELECT count(*) FROM public.veiculo WHERE ativo IS NOT NULL OR capacidade_tanque IS NOT NULL'),
       '0', 'Campos novos de veículo indevidamente preenchidos no legado.');
+    assert.equal(query(legacy, 'SELECT count(*) FROM public.veiculo WHERE fornecedor_locacao_id IS NOT NULL'),
+      '0', 'Fornecedor indevidamente atribuído à frota legada.');
+    assert.match(after['public.fornecedor_locacao'] ?? '', /^0\|/, 'O upgrade não deve criar fornecedores.');
     for (const table of ['anexo', 'documento_historico', 'anotacao']) {
       assert.match(after['public.' + table] ?? '', /^0\|/, 'A migration não deve copiar dados para ' + table);
     }
