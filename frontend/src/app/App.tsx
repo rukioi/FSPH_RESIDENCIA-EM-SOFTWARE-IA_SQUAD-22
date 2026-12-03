@@ -629,10 +629,6 @@ function AppContent({
             perfil="gestor"
             base={ROTAS.solicitacoesGestor}
             rotuloVoltar="Solicitações"
-            autor={{
-              nome: sessao.nome ?? sessao.email ?? "Gestor",
-              cargo: "Gestor de Frota",
-            }}
           />
         )}
       </LayoutOperacional>
@@ -679,10 +675,6 @@ function AppContent({
             perfil="solicitante"
             base={ROTAS.minhasSolicitacoes}
             rotuloVoltar="Minhas Solicitações"
-            autor={{
-              nome: sessao.nome ?? sessao.email ?? "Solicitante",
-              cargo: "Solicitante",
-            }}
           />
         )}
       </SolicitanteLayout>

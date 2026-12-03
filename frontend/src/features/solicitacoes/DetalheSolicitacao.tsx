@@ -32,7 +32,6 @@ type Props = {
   perfil: PerfilTela
   base: string
   rotuloVoltar: string
-  autor: { nome: string; cargo: string }
 }
 
 type DadosDetalhe = Awaited<ReturnType<typeof buscarDetalheSolicitacao>>
@@ -114,7 +113,6 @@ export function DetalheSolicitacao({
   perfil,
   base,
   rotuloVoltar,
-  autor,
 }: Props) {
   const retornoAgenda = perfil === 'gestor' ? lerRetornoAgenda() : null
   const destinoVoltar = retornoAgenda?.caminho ?? base
@@ -415,10 +413,7 @@ export function DetalheSolicitacao({
         </div>
       </section>
 
-      <ComentariosCard
-        comentariosIniciais={[]}
-        autor={autor}
-      />
+      <ComentariosCard registroId={id} />
     </>
   )
 }

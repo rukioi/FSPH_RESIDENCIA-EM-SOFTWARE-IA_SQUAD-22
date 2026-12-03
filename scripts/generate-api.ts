@@ -48,6 +48,33 @@ function correspondeTransicaoFornecedores(chave: string, antes: unknown, depois:
   const par = transicaoFornecedores[chave];
   return par && depois && fingerprint(antes) === par[0] && fingerprint(depois) === par[1];
 }
+// SCRUM-268: torna explícitos os comentários compartilhados da solicitação e a autoria nominal.
+function correspondeTransicaoAnotacoes(chave: string, antes: unknown, depois: unknown) {
+  const rota = chave === 'post /api/anotacoes' || chave === 'get /api/anotacoes';
+  if (!rota || !antes || !depois) return false;
+  const anterior = structuredClone(antes) as { description?: string };
+  const candidato = structuredClone(depois) as { description?: string };
+  const esperado = chave.startsWith('post ')
+    ? 'RF48/SCRUM-268: texto simples de 1–2000 caracteres, vínculo único autorizado, autoria/instante do servidor e auditoria atômica. Comentários de SOLICITACAO_VIAGEM são compartilhados entre solicitante proprietário e ADM/GESTOR_FROTA; demais vínculos seguem sua matriz. Retorna nome do autor, sem email; não altera decisão/status e não tem edição/exclusão.'
+    : 'Somente registro autorizado, mesma matriz dos anexos; comentários de SOLICITACAO_VIAGEM são compartilhados entre solicitante proprietário e ADM/GESTOR_FROTA. Retorna nome do autor, sem email. Query estrita; total e página consistentes.';
+  if (candidato.description !== esperado || typeof anterior.description !== 'string') return false;
+  candidato.description = anterior.description;
+  return JSON.stringify(anterior) === JSON.stringify(candidato);
+}
+function correspondeTransicaoSchemaAnotacao(nome: string, antes: unknown, depois: unknown) {
+  if (!['Anotacao', 'RespostaAnotacao', 'ListaAnotacoes'].includes(nome) || !antes || !depois) return false;
+  type ObjetoSchema = { properties?: Record<string, ObjetoSchema>; items?: ObjetoSchema; required?: string[]; type?: string; minLength?: number; maxLength?: number };
+  const anterior = structuredClone(antes) as ObjetoSchema;
+  const candidato = structuredClone(depois) as ObjetoSchema;
+  const alvo = (raiz: ObjetoSchema): ObjetoSchema | undefined => nome === 'Anotacao' ? raiz
+    : nome === 'RespostaAnotacao' ? raiz.properties?.data
+      : raiz.properties?.data?.items;
+  const autorNome = alvo(candidato)?.properties?.autorNome;
+  if (JSON.stringify(autorNome) !== JSON.stringify({ type: 'string', minLength: 1, maxLength: 150 }) ||
+      alvo(candidato)?.required?.includes('autorNome')) return false;
+  delete alvo(candidato)?.properties?.autorNome;
+  return JSON.stringify(anterior) === JSON.stringify(candidato);
+}
 const rf40Schemas: Record<string, { anteriores: string[]; atual: string }> = {
   CriarAbastecimento: { anteriores: ['075c4c1853c922b920b2b1d38958556cdbec6f025cafd38d62a4c3ee5a58ec46', '03e5d864d0513be5f3fe38e4f9049a3c112cc4869402f230382b16a3d8aa4b50', '41b4b90e4dd4d5072dcdc62ca568be00cb6a977c3c3fafe957e94261539c328e'], atual: '1e19a4495b0ccab17c2c1b7cfb051e01dd0518b6249d3f2c8e1e60082a7762ff' },
   DetalheAbastecimento: { anteriores: ['42a9b677f22e39773f7e1e58f23d514702f2151f3a05a8a05a88dbdf42394621'], atual: 'c440b93f68c533d5c450a4d38adfbd125087a03d42c8e3483d34a013106ef7b8' },
@@ -315,7 +342,9 @@ export function checkCompatibility(previous: Document, current: Document) {
         after[404] = before[404];
       }
     }
-    if (!correspondeTransicaoFornecedores(method + ' ' + path, definition, candidate) && JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
+    if (!correspondeTransicaoFornecedores(method + ' ' + path, definition, candidate) &&
+        !correspondeTransicaoAnotacoes(method + ' ' + path, definition, candidate) &&
+        JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
   }
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
@@ -351,6 +380,7 @@ export function checkCompatibility(previous: Document, current: Document) {
     }
     if (candidate) transicaoSchemaManutencao(name, schema, candidate);
     if (correspondeTransicaoFornecedores(name, schema, candidate)) candidate = structuredClone(schema);
+    if (correspondeTransicaoSchemaAnotacao(name, schema, candidate)) candidate = structuredClone(schema);
     const transicao = rf40Schemas[name];
     if (candidate && transicaoMotoristasAgenda(name, schema, candidate)) candidate = structuredClone(schema);
     if (candidate && transicao?.anteriores.includes(fingerprint(schema)) && fingerprint(candidate) === transicao.atual) {

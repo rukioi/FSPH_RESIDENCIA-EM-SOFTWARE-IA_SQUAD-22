@@ -892,6 +892,7 @@ export interface Anotacao {
    * BIGINT serializado pelo postgres como string; não converter para Number.
    */
   autorId: string;
+  autorNome?: string;
   criadoEm: string;
 }
 /**
@@ -911,6 +912,7 @@ export interface RespostaAnotacao {
      * BIGINT serializado pelo postgres como string; não converter para Number.
      */
     autorId: string;
+    autorNome?: string;
     criadoEm: string;
   };
 }
@@ -931,6 +933,7 @@ export interface ListaAnotacoes {
      * BIGINT serializado pelo postgres como string; não converter para Number.
      */
     autorId: string;
+    autorNome?: string;
     criadoEm: string;
   }[];
   meta: {
