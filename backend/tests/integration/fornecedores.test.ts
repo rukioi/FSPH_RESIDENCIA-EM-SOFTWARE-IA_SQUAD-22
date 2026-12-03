@@ -29,6 +29,7 @@ beforeAll(async () => {
 afterAll(async () => {
   try {
     await adminDb`DELETE FROM public.veiculo WHERE placa = 'T290001' AND modelo IN ('Fixture locado', 'Fixture editado')`;
+    await adminDb`DELETE FROM public.veiculo WHERE placa = 'T292001' AND modelo = 'Fixture T292 locado'`;
     for (const id of ids) {
       await adminDb`DELETE FROM public.log_atividade WHERE tipo_evento IN ('fornecedor_criado', 'fornecedor_editado')
         AND descricao IN (${'Cadastrou fornecedor ID ' + id}, ${'Atualizou fornecedor ID ' + id})`;
@@ -38,6 +39,44 @@ afterAll(async () => {
     await adminDb.end();
     if (server.listening) await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
   }
+});
+
+test('a paginação é estável, conflito de edição preserva dados e reativação permite novo vínculo', async () => {
+  async function cadastrar(razao_social: string, cnpj: string, ativo: boolean) {
+    const resposta = await chamar('', 'POST', { ...fornecedor, razao_social, nome_fantasia: razao_social, cnpj, ativo });
+    expect(resposta.status).toBe(201);
+    const registro = fornecedoresSchemas.RespostaFornecedor.parse(await resposta.json()).data;
+    ids.push(registro.id);
+    return registro;
+  }
+
+  const segundo = await cadastrar('Fixture T292 Beta', '12345678000195', true);
+  const primeiro = await cadastrar('Fixture T292 Alfa', '11222333000181', false);
+  for (const [pagina, id] of [[1, primeiro.id], [2, segundo.id]] as const) {
+    const resposta = await chamar(`?busca=Fixture%20T292&page=${pagina}&limit=1`);
+    expect(resposta.status).toBe(200);
+    expect(fornecedoresSchemas.ListaFornecedores.parse(await resposta.json())).toMatchObject({
+      data: [{ id, total_veiculos: 0 }], meta: { page: pagina, limit: 1, total: 2 },
+    });
+  }
+
+  const conflito = await chamar('/' + primeiro.id, 'PATCH', { cnpj: segundo.cnpj, ativo: true });
+  expect(conflito.status).toBe(409);
+  expect(await conflito.json()).toMatchObject({ error: { code: 'CNPJ_DUPLICADO' } });
+  const aposConflito = await chamar('/' + primeiro.id);
+  expect(fornecedoresSchemas.DetalheFornecedor.parse(await aposConflito.json()).data)
+    .toMatchObject({ cnpj: primeiro.cnpj, ativo: false, total_veiculos: 0 });
+
+  const entrada = { placa: 'T292001', modelo: 'Fixture T292 locado', marca: 'Fixture', ano: 2026, vinculo: 'LOCADO', fornecedor_locacao_id: primeiro.id };
+  const bloqueado = await requisicao('/api/veiculos', 'POST', entrada);
+  expect(bloqueado.status).toBe(409);
+  expect(await bloqueado.json()).toMatchObject({ error: { code: 'FORNECEDOR_INATIVO' } });
+  expect((await chamar('/' + primeiro.id, 'PATCH', { ativo: true })).status).toBe(200);
+  const locado = await requisicao('/api/veiculos', 'POST', entrada);
+  expect(locado.status).toBe(201);
+  const detalhe = await chamar('/' + primeiro.id);
+  expect(fornecedoresSchemas.DetalheFornecedor.parse(await detalhe.json()).data)
+    .toMatchObject({ ativo: true, total_veiculos: 1, veiculos: [{ placa: entrada.placa }] });
 });
 
 function chamar(path = '', method = 'GET', dados?: unknown, token = gestor) {
@@ -64,13 +103,14 @@ test('fornecedores restringem acesso e registram cadastro, pesquisa, detalhe e e
     chamar('', 'POST', fornecedor),
     chamar('', 'POST', { ...fornecedor, cnpj: '12abc34501de35' }),
   ]);
-  for (const r of respostas.filter(r => r.ok)) {
+  const criados = await Promise.all(respostas.filter(r => r.ok).map(async r => {
     const criado = fornecedoresSchemas.RespostaFornecedor.parse(await r.json()).data;
     ids.push(criado.id);
-    expect(criado).toMatchObject({ cnpj: '12ABC34501DE35', ativo: true });
-  }
+    return criado;
+  }));
   expect(respostas.map(r => r.status).sort()).toEqual([201, 409]);
-  const id = ids[0];
+  expect(criados).toMatchObject([{ cnpj: '12ABC34501DE35', ativo: true }]);
+  const [{ id }] = criados;
 
   const lista = await chamar('?busca=12.ABC.345%2F01DE-35&situacao=ATIVO');
   expect(fornecedoresSchemas.ListaFornecedores.parse(await lista.json())).toMatchObject({
