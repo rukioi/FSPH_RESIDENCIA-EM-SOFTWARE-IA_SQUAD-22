@@ -54,6 +54,10 @@ export function rotaOrdemSvo(id: string | number): string {
   return `/svo/ordens/${encodeURIComponent(String(id))}`;
 }
 
+export function rotaDespachoSvo(id: string | number): string {
+  return `${rotaOrdemSvo(id)}/despacho`;
+}
+
 export function rotaExecucaoOrdemSvo(id: string | number): string {
   return `/svo/equipe/ordens/${encodeURIComponent(String(id))}/execucao`;
 }
@@ -71,8 +75,13 @@ export function lerDetalheSvo(caminho: string) {
       tela: solicitacao[2] === "triagem" ? ("triagem" as const) : ("solicitacao" as const),
     };
   }
-  const ordem = /^\/svo\/ordens\/([1-9]\d*)$/.exec(caminho);
-  if (ordem) return { id: ordem[1], tela: "ordem" as const };
+  const ordem = /^\/svo\/ordens\/([1-9]\d*)(?:\/(despacho))?$/.exec(caminho);
+  if (ordem) {
+    return {
+      id: ordem[1],
+      tela: ordem[2] === "despacho" ? ("despacho" as const) : ("ordem" as const),
+    };
+  }
   const equipe = /^\/svo\/equipe\/ordens\/([1-9]\d*)\/execucao$/.exec(caminho);
   return equipe ? { id: equipe[1], tela: "execucao" as const } : null;
 }

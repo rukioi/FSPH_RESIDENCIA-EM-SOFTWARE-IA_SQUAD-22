@@ -1,18 +1,16 @@
+
+
 import { useCallback, useState } from 'react';
 import { Link } from '../../app/routes/router';
-import { ROTAS, rotaOrdemSvo, rotaSolicitacaoSvo, rotaTriagemSvo } from '../../app/routes/rotas';
+import { ROTAS, rotaDespachoSvo, rotaOrdemSvo, rotaSolicitacaoSvo, rotaTriagemSvo } from '../../app/routes/rotas';
 import { useRemoteData } from '../../shared/api/useRemoteData';
 import { Icone } from '../../shared/components/Icone';
-import { ApiError } from '../../shared/api/errors';
 import { historicoSvo } from '../../shared/services/svo-ordens.service';
 import {
   consultarOrdemSvo,
   consultarSolicitacaoSvo,
-  consultarRecursosDisponiveisSvo,
-  despacharOrdemSvo,
 } from '../../shared/services/svo.service';
 import { ComandoColeta, Consulta, DadosOrdem } from './ConsultaOrdemSvo';
-import { PrepararDespachoModal } from './PrepararDespachoModal';
 import { Painel } from './PreviewPainel';
 import './PreviewSvo.css';
 import './DetalhesSvo.css';
@@ -144,53 +142,6 @@ export function DetalheSolicitacao({ id }: { id: string }) {
   );
 }
 
-function DespachoDoDetalhe({
-  id,
-  codigo,
-  fechar,
-  confirmado,
-  reconsultarOrdem,
-}: {
-  id: string;
-  codigo: string;
-  fechar: () => void;
-  confirmado: (mensagem: string) => void;
-  reconsultarOrdem: () => void;
-}) {
-  const recursos = useRemoteData(consultarRecursosDisponiveisSvo, null);
-  async function despachar(motorista: number, veiculo: number) {
-    try {
-      await despacharOrdemSvo(id, motorista, veiculo);
-    } catch (erro) {
-      if (erro instanceof ApiError && [404, 409].includes(erro.status)) {
-        recursos.retry();
-        reconsultarOrdem();
-      }
-      throw erro;
-    }
-    let mensagem = 'Despacho confirmado pelo servidor.';
-    try {
-      await consultarRecursosDisponiveisSvo();
-    } catch {
-      mensagem += ' A atualização dos recursos falhou. Consulte a disponibilidade novamente.';
-    }
-    confirmado(mensagem);
-  }
-  return (
-    <PrepararDespachoModal
-      ordemApiId={id}
-      ordemId={codigo.replace(/^#/, '')}
-      motoristas={recursos.data?.motoristas ?? []}
-      veiculos={recursos.data?.veiculos ?? []}
-      erroRecursos={recursos.error}
-      carregandoRecursos={recursos.loading}
-      onAtualizarRecursos={recursos.retry}
-      onConfirmar={despachar}
-      onFechar={fechar}
-    />
-  );
-}
-
 /** Detalhe do atendente. O fluxo exclusivo do motorista usa a consulta vinculada à sessão. */
 export function DetalheOrdem({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => consultarOrdemSvo(id, signal), [id]);
@@ -198,11 +149,9 @@ export function DetalheOrdem({ id }: { id: string }) {
   const ordem = !remoto.loading && !remoto.error ? remoto.data : null;
   const podePreparar = ordem?.status === 'PENDENTE_ALOCACAO' && ordem.statusTriagem === 'CONFIRMADA_SVO'
     && ordem.quantidadeCorpos !== null && ordem.quantidadeCorpos >= 1 && ordem.quantidadeCorpos <= 4;
-  const [despacho, setDespacho] = useState(false);
   const [aviso, setAviso] = useState({ mensagem: '', erro: false });
   function atualizar(mensagem: string, erro: boolean) {
     setAviso({ mensagem, erro });
-    setDespacho(false);
     remoto.retry();
   }
   return (
@@ -223,9 +172,9 @@ export function DetalheOrdem({ id }: { id: string }) {
             Voltar às ordens
           </Link>
           {podePreparar && (
-            <button type="button" className="svo-detalhe__preparar" onClick={() => setDespacho(true)}>
+            <Link className="svo-atalho svo-detalhe__preparar" para={rotaDespachoSvo(id)}>
               Preparar despacho
-            </button>
+            </Link>
           )}
         </div>
       </header>
@@ -277,15 +226,7 @@ export function DetalheOrdem({ id }: { id: string }) {
           </div>
         )}
       </Consulta>
-      {despacho && remoto.data && (
-        <DespachoDoDetalhe
-          id={id}
-          codigo={remoto.data.codigo}
-          fechar={() => setDespacho(false)}
-          confirmado={(mensagem) => atualizar(mensagem, false)}
-          reconsultarOrdem={remoto.retry}
-        />
-      )}
     </div>
   );
 }
+

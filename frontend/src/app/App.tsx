@@ -183,6 +183,11 @@ const DetalheOrdem = lazy(() =>
     default: module.DetalheOrdem,
   })),
 );
+const DespachoSvo = lazy(() =>
+  import("../features/svo/DespachoSvo").then((module) => ({
+    default: module.DespachoSvo,
+  })),
+);
 const Svo = lazy(() =>
   import("../features/svo/Svo").then((module) => ({
     default: module.Svo,
@@ -705,6 +710,7 @@ function AppContent({
         )}
         {tela === "triagem" && <TriagemSvo id={id} />}
         {tela === "ordem" && <DetalheOrdem id={id} />}
+        {tela === "despacho" && <DespachoSvo id={id} />}
         {tela === "execucao" && (
           <ExecucaoSvo
             id={id}

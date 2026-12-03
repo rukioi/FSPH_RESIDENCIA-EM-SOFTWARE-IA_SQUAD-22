@@ -190,6 +190,11 @@
   background: currentColor;
 }
 
+.svo-listagem__status[data-status="CANCELADA"] {
+  background: #ffe6e3;
+  color: #b42318;
+}
+
 .svo-listagem__status:is([data-status="AGUARDANDO_TRIAGEM"], [data-status="PENDENTE_ALOCACAO"]) {
   background: #fff2d7;
   color: #79541a;
@@ -208,6 +213,69 @@
 .svo-listagem .svo-painel__corpo > :is(p[role], .svo-acoes) {
   margin: 0;
   padding: 16px;
+}
+
+.svo-ordem__acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.svo-listagem .svo-tabela .svo-ordem__menu > summary {
+  display: grid;
+  width: 40px;
+  min-height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--svo-texto);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  list-style: none;
+}
+
+.svo-ordem__menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.svo-ordem__menu > summary:focus-visible {
+  outline: 2px solid var(--svo-primario, #2d61c7);
+  outline-offset: 2px;
+}
+
+.svo-ordem__menu {
+  position: relative;
+}
+
+.svo-ordem__menu-itens {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--svo-borda);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(21 28 42 / 12%);
+}
+
+.svo-ordem__menu-itens a {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--svo-texto);
+  text-decoration: none;
+}
+
+.svo-ordem__menu-itens a:hover,
+.svo-ordem__menu-itens a:focus-visible {
+  background: #f7f8fa;
 }
 
 @media (max-width: 1100px) {

@@ -57,21 +57,33 @@ function Icone({
 }
 
 function NotificacoesIndisponiveis() {
-  return <span className="svo-menu__item svo-menu__item--indisponivel" aria-disabled="true">
-    <Icone nome="notificacoes" />Notificações
-  </span>
+  return (
+    <span className="svo-menu__item svo-menu__item--indisponivel" aria-disabled="true">
+      <Icone nome="notificacoes" />
+      Notificações
+    </span>
+  )
 }
 
 function LinkNotificacoes({ ativo }: { ativo: boolean }) {
   const { data, error } = useNotificacoes()
   const total = data.meta.naoLidas
+
   return (
-    <Link para={ROTAS.notificacoes} ariaCurrent={ativo}
+    <Link
+      para={ROTAS.notificacoes}
+      ariaCurrent={ativo}
       className={ativo ? 'svo-menu__item svo-menu__item--ativo' : 'svo-menu__item'}
-      title="Notificações" ariaLabel="Notificações">
+      title="Notificações"
+      ariaLabel="Notificações"
+    >
       <Icone nome="notificacoes" />
       <span className="menu__rotulo">Notificações</span>
-      {!error && total > 0 && <span className="svo-menu__contador" aria-hidden="true">{total > 99 ? '99+' : total}</span>}
+      {!error && total > 0 && (
+        <span className="svo-menu__contador" aria-hidden="true">
+          {total > 99 ? '99+' : total}
+        </span>
+      )}
     </Link>
   )
 }
@@ -105,7 +117,13 @@ const itensMenu = [
     preview: PREVIEW_SVO.ordens,
     habilitado: true,
   },
-  { nome: 'Minhas Ordens', icone: 'ordens' as const, rota: ROTAS.svoMinhasOrdens, preview: PREVIEW_SVO.equipe, habilitado: true },
+  {
+    nome: 'Minhas Ordens',
+    icone: 'ordens' as const,
+    rota: ROTAS.svoMinhasOrdens,
+    preview: PREVIEW_SVO.equipe,
+    habilitado: true,
+  },
 ]
 
 function iniciais(nome: string): string {
@@ -129,22 +147,24 @@ function tituloDaPagina(caminho: string): string {
   return 'Dashboard SVO'
 }
 
-export function SvoLayout({
-  children,
-  usuario,
-}: SvoLayoutProps) {
+export function SvoLayout({ children, usuario }: SvoLayoutProps) {
   const caminho = useCaminho()
   const [menuAberto, setMenuAberto] = useState(false)
 
-  const { menuAberto: expandido, setMenuAberto: setExpandido, menuMovel } = useSidebar()
+  const {
+    menuAberto: expandido,
+    setMenuAberto: setExpandido,
+    menuMovel,
+  } = useSidebar()
   const recolhido = !expandido
   const botaoMenu = useRef<HTMLButtonElement>(null)
   const painelMenu = useRef<HTMLElement>(null)
-
   const conteudo = useRef<HTMLElement>(null)
+
   useEffect(() => {
-    if (usuario) conteudo.current?.focus({preventScroll: true})
+    if (usuario) conteudo.current?.focus({ preventScroll: true })
   }, [caminho, usuario])
+
   function fecharMenu() {
     setMenuAberto(false)
     requestAnimationFrame(() => botaoMenu.current?.focus())
@@ -152,45 +172,89 @@ export function SvoLayout({
 
   useEffect(() => {
     if (!menuAberto) return
+
     painelMenu.current?.querySelector<HTMLAnchorElement>('nav a')?.focus()
+
     const desktop = window.matchMedia('(min-width: 901px)')
-    const ajustar = () => { if (desktop.matches) setMenuAberto(false) }
+    const ajustar = () => {
+      if (desktop.matches) setMenuAberto(false)
+    }
+
     desktop.addEventListener('change', ajustar)
     return () => desktop.removeEventListener('change', ajustar)
   }, [menuAberto])
 
   const telaPreview = telaPreviewSvo(caminho)
   const modoPreview = telaPreview !== null
-  const grupoPreview = telaPreview === 'triagem' ? 'solicitacoes'
-    : telaPreview === 'detalhe' || telaPreview === 'despacho' ? 'ordens'
-    : telaPreview === 'execucao' ? 'equipe' : telaPreview
+  const grupoPreview =
+    telaPreview === 'triagem'
+      ? 'solicitacoes'
+      : telaPreview === 'detalhe' || telaPreview === 'despacho'
+        ? 'ordens'
+        : telaPreview === 'execucao'
+          ? 'equipe'
+          : telaPreview
+
   const equipe = usuario?.perfil === 'MOTORISTA'
   const notificacoesAtivas = !modoPreview && usuario?.perfil === 'ATENDENTE_SVO'
   const detalhe = lerDetalheSvo(caminho)
-  const perfilVisual = grupoPreview === 'equipe' || equipe ? 'Equipe de coleta' : 'Atendente SVO'
-  const tituloDetalhe = detalhe && {triagem: 'Triagem', solicitacao: 'Detalhe da solicitação', ordem: 'Detalhe da ordem', execucao: 'Execução da ordem'}[detalhe.tela]
+  const perfilVisual = grupoPreview === 'equipe' || equipe
+    ? 'Equipe de coleta'
+    : 'Atendente SVO'
+
+  const tituloDetalhe = detalhe && {
+    triagem: 'Triagem',
+    solicitacao: 'Detalhe da solicitação',
+    ordem: 'Detalhe da ordem',
+    despacho: 'Preparar despacho',
+    execucao: 'Execução da ordem',
+  }[detalhe.tela]
+
   const nome = usuario?.nome ?? usuario?.email ?? perfilVisual
+
   const caminhoVisual = grupoPreview
     ? itensMenu.find(item => item.preview === PREVIEW_SVO[grupoPreview])?.rota ?? caminho
-    : caminho === ROTAS.svoRaiz ? ROTAS.svoDashboard
-      : detalhe?.tela === 'execucao' ? ROTAS.svoMinhasOrdens : detalhe?.tela === 'ordem' ? ROTAS.svoOrdens
-      : detalhe ? ROTAS.svoSolicitacoes : caminho
+    : caminho === ROTAS.svoRaiz
+      ? ROTAS.svoDashboard
+      : detalhe?.tela === 'execucao'
+        ? ROTAS.svoMinhasOrdens
+        : detalhe?.tela === 'ordem' || detalhe?.tela === 'despacho'
+          ? ROTAS.svoOrdens
+          : detalhe
+            ? ROTAS.svoSolicitacoes
+            : caminho
+
+  const tituloCabecalho = telaPreview === 'triagem'
+    ? 'Triagem'
+    : telaPreview === 'detalhe'
+      ? 'Detalhe da ordem'
+      : telaPreview === 'despacho'
+        ? 'Preparar despacho'
+        : telaPreview === 'execucao'
+          ? 'Execução da ordem'
+          : tituloDetalhe || tituloDaPagina(caminhoVisual)
 
   return (
     <div
       data-preview={modoPreview || undefined}
       data-recolhido={recolhido || undefined}
-      className={
-        menuAberto
-          ? 'svo-shell svo-shell--aberto'
-          : 'svo-shell'
-      }
+      className={menuAberto ? 'svo-shell svo-shell--aberto' : 'svo-shell'}
     >
-      <aside id="svo-menu" ref={painelMenu} className="svo-menu" inert={menuMovel && !menuAberto}
+      <aside
+        id="svo-menu"
+        ref={painelMenu}
+        className="svo-menu"
+        inert={menuMovel && !menuAberto}
         onKeyDown={evento => {
           if (menuAberto && evento.key === 'Escape') fecharMenu()
-        }}>
-        {menuAberto && <button type="button" className="svo-menu__fechar" onClick={fecharMenu}>Fechar menu</button>}
+        }}
+      >
+        {menuAberto && (
+          <button type="button" className="svo-menu__fechar" onClick={fecharMenu}>
+            Fechar menu
+          </button>
+        )}
+
         <div className="svo-menu__marca">
           <MarcaInstitucional />
           <div>
@@ -202,16 +266,17 @@ export function SvoLayout({
         <nav
           className="svo-menu__nav"
           aria-label="Navegação SVO"
-          onClick={(evento) => {
-            if (evento.target instanceof Element && evento.target.closest('a') && menuAberto) fecharMenu()
+          onClick={evento => {
+            if (evento.target instanceof Element && evento.target.closest('a') && menuAberto) {
+              fecharMenu()
+            }
           }}
         >
-          {itensMenu.map((item) => {
+          {itensMenu.map(item => {
             if (!modoPreview && (item.preview === PREVIEW_SVO.equipe) !== equipe) return null
+
             const ativo = caminhoVisual === item.rota
-            const habilitado = modoPreview
-              ? Boolean(item.preview)
-              : item.habilitado
+            const habilitado = modoPreview ? Boolean(item.preview) : item.habilitado
 
             if (!habilitado) {
               return (
@@ -229,55 +294,61 @@ export function SvoLayout({
 
             return (
               <Fragment key={item.nome}>
-                {modoPreview && item.preview === PREVIEW_SVO.dashboard && <span className="svo-menu__grupo">Atendimento SVO</span>}
-                {modoPreview && item.preview === PREVIEW_SVO.equipe && <><NotificacoesIndisponiveis/><span className="svo-menu__grupo">Equipe</span></>}
-              <Link
-                para={modoPreview && item.preview ? item.preview : item.rota}
-                ariaCurrent={ativo}
-                title={item.nome}
-                ariaLabel={item.nome}
-                className={
-                  ativo
-                    ? 'svo-menu__item svo-menu__item--ativo'
-                    : 'svo-menu__item'
-                }
-              >
-                <Icone nome={item.icone} />
-                <span className="menu__rotulo">{item.nome}</span>
-              </Link>
+                {modoPreview && item.preview === PREVIEW_SVO.dashboard && (
+                  <span className="svo-menu__grupo">Atendimento SVO</span>
+                )}
+
+                {modoPreview && item.preview === PREVIEW_SVO.equipe && (
+                  <>
+                    <NotificacoesIndisponiveis />
+                    <span className="svo-menu__grupo">Equipe</span>
+                  </>
+                )}
+
+                <Link
+                  para={modoPreview && item.preview ? item.preview : item.rota}
+                  ariaCurrent={ativo}
+                  title={item.nome}
+                  ariaLabel={item.nome}
+                  className={ativo ? 'svo-menu__item svo-menu__item--ativo' : 'svo-menu__item'}
+                >
+                  <Icone nome={item.icone} />
+                  <span className="menu__rotulo">{item.nome}</span>
+                </Link>
               </Fragment>
             )
           })}
 
-          {!modoPreview && !equipe && <Link title="Relatórios SVO" ariaLabel="Relatórios SVO" para={ROTAS.svoRelatorios} className={caminho===ROTAS.svoRelatorios?'svo-menu__item svo-menu__item--ativo':'svo-menu__item'} ariaCurrent={caminho===ROTAS.svoRelatorios}><IconeCompartilhado nome="relatorios" tamanho={16}/><span className="menu__rotulo">Relatórios SVO</span></Link>}
-          {notificacoesAtivas && <LinkNotificacoes ativo={caminho === ROTAS.notificacoes} />}
+          {!modoPreview && !equipe && (
+            <Link
+              title="Relatórios SVO"
+              ariaLabel="Relatórios SVO"
+              para={ROTAS.svoRelatorios}
+              className={
+                caminho === ROTAS.svoRelatorios
+                  ? 'svo-menu__item svo-menu__item--ativo'
+                  : 'svo-menu__item'
+              }
+              ariaCurrent={caminho === ROTAS.svoRelatorios}
+            >
+              <IconeCompartilhado nome="relatorios" tamanho={16} />
+              <span className="menu__rotulo">Relatórios SVO</span>
+            </Link>
+          )}
+
+          {notificacoesAtivas && (
+            <LinkNotificacoes ativo={caminho === ROTAS.notificacoes} />
+          )}
         </nav>
 
         <div className="svo-menu__rodape">
           <div className="svo-menu__usuario">
-            <span className="svo-avatar">
-              {iniciais(nome)}
-            </span>
-
+            <span className="svo-avatar">{iniciais(nome)}</span>
             <div>
               <strong>{nome}</strong>
               <small>{modoPreview ? 'Prévia de desenvolvimento' : perfilVisual}</small>
             </div>
           </div>
-
-          {!modoPreview && (
-            <button
-              type="button"
-              className="svo-menu__sair" aria-label="Sair" title="Sair"
-              onClick={() => {
-                sair()
-                navegar(ROTAS.login, true)
-              }}
-            >
-              <Icone nome="sair" tamanho={18} />
-              Sair
-            </button>
-          )}
         </div>
       </aside>
 
@@ -299,36 +370,59 @@ export function SvoLayout({
               aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
               aria-controls="svo-menu"
               aria-expanded={menuAberto}
-              onClick={() =>
-                setMenuAberto((aberto) => !aberto)
-              }
+              onClick={() => setMenuAberto(aberto => !aberto)}
             >
               <Icone nome="menu" tamanho={20} />
             </button>
 
-            <button type="button" className="svo-toggle-desktop" aria-label="Alternar menu lateral"
-              aria-controls="svo-menu" aria-expanded={!recolhido} onClick={() => setExpandido(!expandido)}>
+            <button
+              type="button"
+              className="svo-toggle-desktop"
+              aria-label="Alternar menu lateral"
+              aria-controls="svo-menu"
+              aria-expanded={!recolhido}
+              onClick={() => setExpandido(!expandido)}
+            >
               <IconeCompartilhado nome="menu" tamanho={16} />
             </button>
-            <strong>{telaPreview === 'triagem' ? 'Triagem' : telaPreview === 'detalhe' ? 'Detalhe da ordem'
-              : telaPreview === 'despacho' ? 'Preparar despacho' : telaPreview === 'execucao' ? 'Execução da ordem'
-              : tituloDetalhe || tituloDaPagina(caminhoVisual)}</strong>
+
+            <p className="svo-cabecalho__caminho">
+              Gestão de Frotas / <strong>{tituloCabecalho}</strong>
+            </p>
           </div>
 
           <div className="svo-cabecalho__direita">
             {notificacoesAtivas && <Sininho />}
-            <span className="svo-avatar">
-              {iniciais(nome)}
-            </span>
+
+            <span className="svo-avatar">{iniciais(nome)}</span>
 
             <div>
               <strong>{nome}</strong>
               <small>{modoPreview ? 'Prévia de desenvolvimento' : perfilVisual}</small>
             </div>
+
+            {!modoPreview && (
+              <button
+                type="button"
+                className="svo-cabecalho__sair"
+                aria-label="Sair"
+                title="Sair"
+                onClick={() => {
+                  sair()
+                  navegar(ROTAS.login, true)
+                }}
+              >
+                <Icone nome="sair" tamanho={20} />
+              </button>
+            )}
           </div>
         </header>
 
-        <main ref={conteudo} tabIndex={-1} className="svo-conteudo">{children}</main>
+        <div className="svo-cabecalho__faixa" aria-hidden="true" />
+
+        <main ref={conteudo} tabIndex={-1} className="svo-conteudo">
+          {children}
+        </main>
       </div>
     </div>
   )

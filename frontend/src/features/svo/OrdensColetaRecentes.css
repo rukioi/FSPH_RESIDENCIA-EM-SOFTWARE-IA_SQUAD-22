@@ -70,9 +70,24 @@
   color: #c98800;
 }
 
-.svo-recentes__status--pronta {
+.svo-recentes__status--andamento {
+  background: #e7f0ff;
+  color: #1d5fbf;
+}
+
+.svo-recentes__status--cancelada {
+  background: #ffe6e3;
+  color: #b42318;
+}
+
+.svo-recentes__status--concluida {
   background: #dcf8e5;
-  color: #239251;
+  color: #267347;
+}
+
+.svo-recentes__status--desconhecido {
+  background: #f0f4f7;
+  color: #566273;
 }
 
 .svo-recentes__item p {
@@ -154,7 +169,18 @@
   color: #815807;
 }
 
-.svo-dashboard .svo-recentes__status--pronta {
+.svo-dashboard .svo-recentes__status--andamento {
+  background: #e7f0ff;
+  color: #1d5fbf;
+}
+
+.svo-dashboard .svo-recentes__status--cancelada {
+  background: #ffe6e3;
+  color: #b42318;
+}
+
+.svo-dashboard .svo-recentes__status--concluida {
+  background: #dcf8e5;
   color: #267347;
 }
 

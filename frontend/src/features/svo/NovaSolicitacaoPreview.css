@@ -1,69 +1,83 @@
+
+
+/* Nova Solicitação SVO no visual de referência.
+   As cores vêm dos tokens de SvoLayout.css. */
 .nova-svo {
   width: 100%;
+  color: var(--svo-texto);
 }
 
 .nova-svo * {
   box-sizing: border-box;
 }
 
+/* ===== Cabeçalho ===== */
 .nova-svo__cabecalho {
   margin-bottom: 24px;
 }
 
 .nova-svo__cabecalho h1 {
   margin: 0;
-  color: var(--svo-texto, #142033);
+  color: var(--svo-texto);
   font-size: 24px;
-  line-height: 1.33;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.01em;
 }
 
 .nova-svo__cabecalho p {
-  margin: 6px 0 0;
-  color: #59697d;
+  margin: 4px 0 0;
+  color: var(--svo-suave);
   font-size: 14px;
 }
 
+/* ===== Grade principal ===== */
 .nova-svo__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   gap: 24px;
   align-items: start;
 }
 
-.nova-svo__form {
+.nova-svo__form,
+.nova-svo__campos {
   display: grid;
   gap: 24px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
+/* ===== Cards das seções ===== */
 .nova-svo__card {
   overflow: hidden;
-  border: 1px solid var(--svo-borda, #dce3eb);
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(18, 37, 63, 0.05);
+  border: 1px solid var(--svo-borda);
+  border-radius: var(--svo-raio);
+  background: var(--svo-branco);
+  box-shadow: var(--svo-sombra);
 }
 
 .nova-svo__titulo-secao {
-  min-height: 51px;
-  padding: 17px 24px;
-  border-bottom: 1px solid var(--svo-borda, #e4e9ef);
-}
-
-.nova-svo__titulo-secao:has(p) {
-  padding-block: 12px;
+  display: flex;
+  min-height: 56px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--svo-borda);
 }
 
 .nova-svo__titulo-secao h2 {
   margin: 0;
-  color: #18263c;
-  font-size: 14px;
+  color: var(--svo-texto);
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .nova-svo__titulo-secao p {
   margin: 2px 0 0;
-  color: #59697d;
+  color: var(--svo-suave);
   font-size: 12px;
 }
 
@@ -75,11 +89,15 @@
 .nova-svo__grid {
   display: grid;
   gap: 20px 16px;
-  padding: 28px 24px;
+  padding: 24px;
 }
 
 .nova-svo__grid--2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nova-svo__grid label {
+  min-width: 0;
 }
 
 .nova-svo__campo--largo {
@@ -92,89 +110,100 @@
   padding: 24px;
 }
 
+/* ===== Campos ===== */
 .nova-svo label {
   display: grid;
-  gap: 4px;
-  color: var(--svo-texto, #26364d);
+  gap: 6px;
+  color: var(--svo-texto);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .nova-svo input,
 .nova-svo select,
 .nova-svo textarea {
   width: 100%;
-  border: 1px solid #d3dce6;
-  border-radius: 6px;
+  border: 1px solid var(--svo-input);
+  border-radius: var(--svo-raio-controle);
   outline: none;
-  color: var(--svo-texto, #26364d);
-  background: #fff;
-  box-shadow: var(--sombra, 0 1px 2px rgba(15, 31, 56, 0.06));
+  background: var(--svo-branco);
+  box-shadow: var(--svo-sombra-controle);
+  color: var(--svo-texto);
   font: inherit;
+  font-size: 14px;
   font-weight: 400;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .nova-svo input,
 .nova-svo select {
-  height: 40px;
-  padding: 0 11px;
+  height: 36px;
+  padding: 0 12px;
 }
 
 .nova-svo textarea {
-  min-height: 90px;
-  padding: 11px;
+  min-height: 96px;
+  padding: 10px 12px;
   resize: vertical;
 }
 
 .nova-svo input::placeholder,
 .nova-svo textarea::placeholder {
-  color: #59697d;
+  color: var(--svo-suave);
 }
 
 .nova-svo input:focus,
 .nova-svo select:focus,
 .nova-svo textarea:focus {
-  border-color: #3476bf;
-  box-shadow: 0 0 0 3px rgba(52, 118, 191, 0.12);
+  border-color: var(--svo-primaria);
+  box-shadow: 0 0 0 3px rgb(21 108 221 / 18%);
+}
+
+.nova-svo input:focus-visible,
+.nova-svo select:focus-visible,
+.nova-svo textarea:focus-visible {
+  outline: 2px solid var(--svo-primaria);
+  outline-offset: 1px;
 }
 
 .nova-svo input:disabled {
-  color: #8a95a5;
-  background: #f7f8fa;
+  color: var(--svo-suave);
+  background: var(--svo-neutro);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
+/* ===== Lateral "Como funciona" ===== */
 .nova-svo__lateral {
   position: sticky;
-  top: 88px;
+  top: 80px;
 }
 
 .nova-svo__info {
-  padding: 19px 20px;
-  border: 1px solid #cbdaf0;
-  border-radius: 8px;
-  color: var(--svo-texto, #183559);
-  background: #edf2fa;
+  padding: 20px;
+  border: 1px solid #c9ddfb;
+  border-radius: var(--svo-raio);
+  background: #eef5ff;
+  color: var(--svo-texto);
 }
 
 .nova-svo__info-titulo {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
-  color: #195aa2;
+  margin-bottom: 12px;
+  color: var(--svo-primaria-texto);
 }
 
 .nova-svo__info-titulo span {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .nova-svo__info h2 {
   margin: 0;
+  color: var(--svo-primaria-texto);
   font-size: 14px;
+  font-weight: 600;
 }
 
 .nova-svo__info ol {
@@ -183,49 +212,74 @@
 }
 
 .nova-svo__info li {
-  padding-left: 1px;
   font-size: 14px;
   line-height: 1.5;
 }
 
 .nova-svo__info li + li {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
+/* ===== Ações ===== */
 .nova-svo__acoes {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 1px 0 12px;
+  padding: 0 0 12px;
 }
 
 .nova-svo__botao {
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 16px;
-  border-radius: 6px;
+  border-radius: var(--svo-raio-controle);
+  font: inherit;
   font-size: 14px;
-  font-weight: 700;
-}
-
-.nova-svo__botao--secundario {
-  border: 1px solid #cfd7e2;
-  color: #34445a;
-  background: #fff;
+  font-weight: 500;
   cursor: pointer;
 }
 
+.nova-svo__botao--secundario {
+  border: 1px solid var(--svo-input);
+  background: var(--svo-branco);
+  box-shadow: var(--svo-sombra-controle);
+  color: var(--svo-texto);
+}
+
+.nova-svo__botao--secundario:hover {
+  background: var(--svo-neutro);
+}
+
 .nova-svo__botao--primario {
-  border: 1px solid #1468c7;
+  border: 1px solid var(--svo-primaria);
+  background: var(--svo-primaria);
   color: #fff;
-  background: #1468c7;
+}
+
+.nova-svo__botao--primario:hover:not(:disabled) {
+  border-color: var(--svo-primaria-hover);
+  background: var(--svo-primaria-hover);
 }
 
 .nova-svo__botao--primario:disabled {
-  border-color: #aebdce;
-  background: #aebdce;
+  border-color: #9fc2ef;
+  background: #9fc2ef;
   cursor: not-allowed;
 }
 
+.nova-svo__nota {
+  color: var(--svo-suave);
+  font-size: 13px;
+  text-align: right;
+}
+
+.nova-svo__pendencia {
+  padding: 0 24px 20px;
+  color: var(--svo-suave);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ===== Responsivo ===== */
 @media (max-width: 980px) {
   .nova-svo__layout {
     grid-template-columns: 1fr;
@@ -245,6 +299,15 @@
     grid-column: auto;
   }
 
+  .nova-svo__grid,
+  .nova-svo__card > label {
+    padding: 16px;
+  }
+
+  .nova-svo__titulo-secao {
+    padding: 12px 16px;
+  }
+
   .nova-svo__acoes {
     flex-direction: column-reverse;
   }
@@ -254,12 +317,3 @@
   }
 }
 
-.nova-svo__nota { color:#52647b; font-size:14px; text-align:right; }
-.nova-svo__pendencia { padding:0 24px 20px; color:#52647b; font-size:13px; line-height:1.5; }
-.nova-svo__grid label { min-width:0; }
-.nova-svo input:focus-visible, .nova-svo select:focus-visible, .nova-svo textarea:focus-visible {
-  outline:2px solid #2869aa;
-  outline-offset:1px;
-}
-
-.nova-svo__campos { display:grid; gap:24px; min-width:0; border:0; padding:0; margin:0; }

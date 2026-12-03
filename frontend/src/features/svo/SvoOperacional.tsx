@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, navegar } from '../../app/routes/router'
-import { ROTAS, rotaTriagemSvo, rotaSolicitacaoSvo, rotaOrdemSvo } from '../../app/routes/rotas'
+import { ROTAS, rotaTriagemSvo, rotaSolicitacaoSvo, rotaOrdemSvo, rotaDespachoSvo } from '../../app/routes/rotas'
 import { useRemoteData } from '../../shared/api/useRemoteData'
 import { ApiError } from '../../shared/api/errors'
 import { criarSolicitacaoSvo, finalizarTriagemSvo, consultarOrdensSvo, consultarSolicitacoesSvo, consultarSolicitacaoSvo, salvarTriagemSvo } from '../../shared/services/svo.service'
@@ -120,9 +120,36 @@ export function ListaOrdensIntegrada() {
         <option value="">Todos os status</option>{Object.entries(estadosOrdem).map(([codigo,nome])=><option key={codigo} value={codigo}>{nome}</option>)}
       </select></label><div className="svo-acoes"><button onClick={()=>aplicar({page:1})}>Limpar filtro</button><button onClick={remoto.retry}>Atualizar ordens</button></div></div>
       {remoto.loading ? <p role="status">Carregando ordens…</p> : remoto.error ? <div className="svo-acoes"><p role="alert">{remoto.error}</p><button onClick={remoto.retry}>Tentar novamente</button></div>
-        : remoto.data && <><div className="svo-tabela svo-tabela--lista" tabIndex={0} role="region" aria-label="Ordens de coleta"><table><thead><tr><th>Ordem</th><th>Solicitação</th><th>Quantidade de corpos</th><th>Status</th></tr></thead>
-          <tbody>{remoto.data.data.map(item=><tr key={item.id}><td>{/^[1-9]\d*$/.test(item.id) ? <Link className="svo-tabela__protocolo" para={rotaOrdemSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td><td>{/^[1-9]\d*$/.test(item.solicitacaoId) ? <Link className="svo-tabela__protocolo" para={rotaSolicitacaoSvo(item.solicitacaoId)}>{item.solicitacaoCodigo}</Link> : item.solicitacaoCodigo}</td><td>{item.quantidadeCorpos ?? 'Não informada'}</td><td><span className="svo-listagem__status" data-status={item.status ?? undefined}>{nomeStatusSvo(item.status,estadosOrdem)}</span></td></tr>)}
-          {!remoto.data.data.length && <tr><td colSpan={4}>Nenhuma ordem encontrada para o filtro desta página.</td></tr>}</tbody></table></div>
+        : remoto.data && <><div className="svo-tabela svo-tabela--lista" tabIndex={0} role="region" aria-label="Ordens de coleta"><table><thead><tr><th>Ordem</th><th>Solicitação</th><th>Quantidade de corpos</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>{remoto.data.data.map(item=>{
+            const idValido=/^[1-9]\d*$/.test(item.id)
+            const solicitacaoIdValido=/^[1-9]\d*$/.test(item.solicitacaoId)
+            const podePreparar=item.status==='PENDENTE_ALOCACAO'
+
+            return <tr key={item.id}>
+              <td>{idValido ? <Link className="svo-tabela__protocolo" para={rotaOrdemSvo(item.id)}>{item.codigo}</Link> : item.codigo}</td>
+              <td>{solicitacaoIdValido ? <Link className="svo-tabela__protocolo" para={rotaSolicitacaoSvo(item.solicitacaoId)}>{item.solicitacaoCodigo}</Link> : item.solicitacaoCodigo}</td>
+              <td>{item.quantidadeCorpos ?? 'Não informada'}</td>
+              <td><span className="svo-listagem__status" data-status={item.status ?? undefined}>{nomeStatusSvo(item.status,estadosOrdem)}</span></td>
+              <td className="svo-ordem__acoes">
+                {idValido ? <>
+                  <Link className="svo-atalho" para={podePreparar ? rotaDespachoSvo(item.id) : rotaOrdemSvo(item.id)}>
+                    {podePreparar ? 'Preparar despacho' : 'Visualizar'}
+                  </Link>
+                <details className="svo-ordem__menu">
+                    <summary aria-label={`Mais ações para ${item.codigo}`} title="Mais ações">…</summary>
+                    <div className="svo-ordem__menu-itens">
+                    <Link para={rotaOrdemSvo(item.id)}>Visualizar</Link>
+                      {solicitacaoIdValido && (
+                    <Link para={rotaSolicitacaoSvo(item.solicitacaoId)}>Ver solicitação</Link>
+                    )}
+                  </div>
+              </details>
+                </> : 'Consulta indisponível'}
+              </td>
+            </tr>
+          })}
+          {!remoto.data.data.length && <tr><td colSpan={5}>Nenhuma ordem encontrada para o filtro desta página.</td></tr>}</tbody></table></div>
           <Paginacao meta={remoto.data.meta} mudar={page=>aplicar({...filtros,page})}/></>}
 
     </Painel>
