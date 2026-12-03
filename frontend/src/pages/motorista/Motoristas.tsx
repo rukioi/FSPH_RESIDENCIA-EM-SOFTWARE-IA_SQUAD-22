@@ -1171,6 +1171,12 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                           motorista.nome || "motorista"
                         }`}
                       >
+
+                        <button type="button" className="motorista-card__menu-item" role="menuitem" onClick={() => { setMenuMotoristaAberto(null); navegar(rotaMotorista(motorista.id)); }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M8 15h2M14 15h2" /></svg>
+                          Escalas e situação profissional
+                        </button>
+                        
                         <button
                           type="button"
                           className="motorista-card__menu-item"
@@ -1217,10 +1223,6 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                             />
                           </svg>
                           <span>Remover</span>
-                        </button>
-                        <button type="button" className="motorista-card__menu-item" role="menuitem" onClick={() => { setMenuMotoristaAberto(null); navegar(rotaMotorista(motorista.id)); }}>
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M8 15h2M14 15h2" /></svg>
-                          Escalas e situação profissional
                         </button>
                       </div>
                     )}
