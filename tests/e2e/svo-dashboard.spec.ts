@@ -71,7 +71,6 @@ for (const width of [390, 768, 1280]) {
       if (['error', 'warning'].includes(msg.type()) && !msg.text().includes('503 (Service Unavailable)')) erros.push(msg.text())
     })
     let falhar = true
-    let falharRecursos = false
     await page.route(url => url.pathname.startsWith('/api/'), async route => {
     if (await responderNotificacoesVazias(route)) return;
       const path = new URL(route.request().url()).pathname
@@ -90,9 +89,7 @@ for (const width of [390, 768, 1280]) {
         error: { code: 'ERRO_INTERNO', message: 'Consulta temporariamente indisponível.' },
       } })
       if(path==='/api/svo/dashboard/filas') return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:0,itens:[]}}})
-      if (path === '/api/svo/recursos-disponiveis') return route.fulfill(falharRecursos
-        ? { status: 503, json: { error: { code: 'ERRO_INTERNO', message: 'Recursos indisponíveis.' } } }
-        : { json: { motoristas: [], veiculos: [] } })
+      if (path === '/api/svo/recursos-disponiveis') return route.fulfill({ json: { motoristas: [], veiculos: [] } })
       inesperadas.push(path)
       return route.abort()
     })
@@ -116,10 +113,6 @@ for (const width of [390, 768, 1280]) {
     await expect(page.getByRole('heading', { name: 'Nova Solicitação SVO', exact: true })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('heading', { name: 'Dashboard SVO', exact: true })).toBeVisible()
-    falharRecursos = true
-    await page.reload()
-    await expect(page.getByRole('alert')).toContainText('Recursos indisponíveis.')
-    await expect(page.getByText('Nenhuma ordem aguardando despacho.')).toBeVisible()
     expect(inesperadas).toEqual([])
     expect(erros).toEqual([])
   })

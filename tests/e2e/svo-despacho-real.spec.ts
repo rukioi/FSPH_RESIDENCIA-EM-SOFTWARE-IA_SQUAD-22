@@ -52,24 +52,25 @@ async function preparar(page: Page, ordemId: number, motoristaId: number, uso: n
   const dados = await candidatos.json();
   expect(dados.motoristas).toContainEqual(expect.objectContaining({ id: String(motoristaId) }));
   expect(dados.veiculos).toContainEqual(expect.objectContaining({ id: String(veiculo), ocupacao: uso, capacidade: 4, disponivel: true }));
-  const modal = page.getByRole('dialog', { name: 'Preparar despacho' });
+  await expect(page).toHaveURL(new RegExp(`/svo/ordens/${ordemId}/despacho$`));
+  const tela = page.locator('.svo-despachar');
   const [capacidade] = await Promise.all([
-    resposta(page, ocupacao), selecionarRecurso(modal, 'Veículo', String(veiculo)),
+    resposta(page, ocupacao), selecionarRecurso(tela, 'Veículo', String(veiculo)),
   ]);
   expect(capacidade.status()).toBe(200);
   expect(await capacidade.json()).toMatchObject({ id: String(veiculo), ocupacao: uso, capacidade: 4 });
-  await expect(modal.getByText(`Ocupação atual: ${uso}/4`, { exact: true })).toBeVisible();
-  await selecionarRecurso(modal, 'Motorista', String(motoristaId));
-  await expect(modal.getByRole('button', botaoConfirmar)).toBeEnabled();
+  await expect(tela.getByText('Ocupação atual', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText(`${uso}/4`);
+  await selecionarRecurso(tela, 'Motorista', String(motoristaId));
+  await expect(tela.getByRole('button', botaoConfirmar)).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  return modal;
+  return tela;
 }
 
 async function despachar(page: Page, ordemId: number, motoristaId: number, usoFinal: number) {
-  const modal = page.getByRole('dialog', { name: 'Preparar despacho' });
+  const tela = page.locator('.svo-despachar');
   const [gravacao, reconsulta] = await Promise.all([
     resposta(page, `/api/svo/ordens-coleta/${ordemId}/despachar`, 'PATCH'), resposta(page, recursos),
-    modal.getByRole('button', botaoConfirmar).press('Enter'),
+    tela.getByRole('button', botaoConfirmar).press('Enter'),
   ]);
   expect(gravacao.status()).toBe(200);
   const ordem = await gravacao.json();
@@ -78,7 +79,7 @@ async function despachar(page: Page, ordemId: number, motoristaId: number, usoFi
   expect((await reconsulta.json()).veiculos).toContainEqual(expect.objectContaining({
     id: String(veiculo), ocupacao: usoFinal, capacidade: 4, disponivel: usoFinal < 4,
   }));
-  await expect(modal).toHaveCount(0);
+  await expect(tela.getByRole('heading', { name: 'Despacho confirmado' })).toBeVisible();
   return ordem;
 }
 
@@ -389,13 +390,14 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
     await page.getByRole('link', { name: codigo, exact: true }).press('Enter');
     await expect(page.getByRole('heading', { name: codigo })).toBeVisible();
     await expect(page.locator('nav [aria-current=page]')).toHaveText('Ordens de Coleta');
-    await page.getByRole('button', { name: 'Preparar despacho' }).press('Enter');
-    const modal = page.getByRole('dialog', { name: 'Preparar despacho' });
-    await expect(modal.getByText('Atendimento de teste isolado', { exact: true })).toBeVisible();
-    await expect(modal.getByText('Observação da fixture oficial para SVO', { exact: true })).toBeVisible();
-    await selecionarRecurso(modal, 'Veículo', String(veiculo));
-    await expect(modal.getByText('Ocupação atual: 0/4')).toBeVisible();
-    await selecionarRecurso(modal, 'Motorista', String(motoristas[0]));
+    await page.getByRole('link', { name: 'Preparar despacho' }).press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/svo/ordens/${id}/despacho$`));
+    const tela = page.locator('.svo-despachar');
+    await expect(tela.getByText('Atendimento de teste isolado', { exact: true })).toBeVisible();
+    await expect(tela.getByText('Observação da fixture oficial para SVO', { exact: true })).toBeVisible();
+    await selecionarRecurso(tela, 'Veículo', String(veiculo));
+    await expect(tela.getByText('Ocupação atual', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText('0/4');
+    await selecionarRecurso(tela, 'Motorista', String(motoristas[0]));
     await capturar(page, 'despacho');
     await despachar(page, Number(id), motoristas[0], 3);
     await page.reload();

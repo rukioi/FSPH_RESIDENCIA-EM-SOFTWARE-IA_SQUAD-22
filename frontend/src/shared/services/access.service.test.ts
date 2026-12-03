@@ -85,3 +85,14 @@ describe('acesso integrado a motoristas, veículos e manutenções', () => {
     },
   )
 })
+
+describe('acesso à preparação de despacho SVO', () => {
+  const caminho = '/svo/ordens/12/despacho'
+
+  it('reconhece e permite somente ao atendente SVO', () => {
+    expect(rotaConhecida(caminho)).toBe(true)
+    for (const perfil of perfis) {
+      expect(perfilPodeAcessar(caminho, perfil)).toBe(perfil === 'ATENDENTE_SVO')
+    }
+  })
+})

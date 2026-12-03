@@ -1,5 +1,3 @@
-
-
 // App do perfil Administrador e Gestor de Frota.
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { ComponentType } from "react";
@@ -751,4 +749,3 @@ function AppContent({
     </LayoutOperacional>
   );
 }
-

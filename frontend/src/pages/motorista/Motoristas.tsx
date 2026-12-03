@@ -1,7 +1,7 @@
 import { DatePicker } from '../../shared/components/DatePicker';
 import { Select } from '../../shared/components/Select';
 import { IconeGestor } from '../../shared/components/IconeGestor'
-import { EtiquetaStatusMotorista, StatusMotorista, useStatusEscalaMotoristas } from '../../features/motoristas/StatusMotorista'
+import { StatusMotorista } from '../../features/motoristas/StatusMotorista'
 import { useConsultaMotorista } from '../../features/motoristas/useConsultaMotorista';
 import { MotoristaDisponibilidade } from '../../features/motoristas/MotoristaDisponibilidade';
 import { BotaoMotorista, DialogMotorista } from '../../features/motoristas/DialogMotorista';
@@ -38,6 +38,7 @@ type Motorista = MotoristaDto & {
   historico_chamados?: HistoricoMotorista[]; historico_rotas?: HistoricoMotorista[];
 };
 
+type StatusFormularioMotorista = NonNullable<CriarMotoristaDto['status']>;
 const categoriasFormulario = ["A", "B", "C", "D", "E"] as const satisfies readonly CriarMotoristaDto['categoria_cnh'][];
 
 type NovoMotorista = {
@@ -48,6 +49,7 @@ type NovoMotorista = {
   cnh: string;
   categoria_cnh: CriarMotoristaDto['categoria_cnh'] | '';
   validade_cnh: string;
+  status: StatusFormularioMotorista;
 };
 
 const cadastroInicial: NovoMotorista = {
@@ -58,6 +60,7 @@ const cadastroInicial: NovoMotorista = {
   cnh: "",
   categoria_cnh: "A",
   validade_cnh: "",
+  status: "DISPONIVEL",
 };
 
 const statusLegiveis: Record<string, string> = {
@@ -66,8 +69,6 @@ const statusLegiveis: Record<string, string> = {
   INDISPONIVEL: "Indisponível",
   FOLGA: "Folga",
   AFASTADO: "Afastado",
-  FORA_DE_ESCALA: "Fora de escala",
-  INATIVO: "Inativo",
 };
 
 function normalizar(valor?: string | null) {
@@ -105,6 +106,15 @@ function formatarDataInput(valor?: string | null) {
 }
 
 function motoristaParaFormulario(motorista: Motorista): NovoMotorista {
+  const statusNormalizado = normalizar(motorista.status);
+  const statusValido: StatusFormularioMotorista =
+    statusNormalizado === "DISPONIVEL" ||
+    statusNormalizado === "EM_VIAGEM" ||
+    statusNormalizado === "FOLGA" ||
+    statusNormalizado === "AFASTADO"
+      ? statusNormalizado
+      : "DISPONIVEL";
+
   return {
     nome: motorista.nome ?? "",
     cpf: motorista.cpf ?? "",
@@ -113,6 +123,7 @@ function motoristaParaFormulario(motorista: Motorista): NovoMotorista {
     cnh: motorista.numero_cnh ?? motorista.cnh ?? "",
     categoria_cnh: categoriaParaFormulario(categoriaCnh(motorista)),
     validade_cnh: formatarDataInput(motorista.validade_cnh),
+    status: statusValido,
   };
 }
 
@@ -205,9 +216,6 @@ export function Motoristas({ motoristaId, perfil = '' }: { motoristaId?: string;
 function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; perfil: string }) {
   const { data: registros, carregando, erro, atualizar: retry } = useConsultaMotorista(buscarMotoristas);
   const motoristas: Motorista[] = registros ?? [];
-  // Status vem apenas da tela de escala (escalas, ausências e situação profissional).
-  const listaParaStatus = useMemo(() => (motoristaId ? [] : registros ?? []), [motoristaId, registros]);
-  const { mapa: statusEscala } = useStatusEscalaMotoristas(listaParaStatus);
   const vivo = useRef(false);
   const enviando = useRef(false);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -319,11 +327,6 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
     if (enviando.current) return;
     if (!novoMotorista.nome.trim() || !novoMotorista.cnh.trim()) { setErroCadastro('Nome e CNH são obrigatórios e não podem conter somente espaços.'); return; }
     if (!novoMotorista.categoria_cnh) { setErroCadastro('Selecione uma categoria de CNH aceita pelo contrato.'); return; }
-    if (!editando) {
-      const emailInformado = novoMotorista.email.trim();
-      if (!emailInformado) { setErroCadastro('Informe o e-mail de acesso do motorista.'); return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInformado)) { setErroCadastro('Informe um e-mail de acesso válido.'); return; }
-    }
     setErroCadastro("");
     enviando.current = true;
     setSalvandoCadastro(true);
@@ -333,14 +336,14 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
       const emailLimpo = novoMotorista.email.trim().toLowerCase() || null;
       const cpfLimpo = novoMotorista.cpf.trim() || null;
       const telefoneLimpo = novoMotorista.telefone.trim() || null;
+      const statusSeguro: StatusFormularioMotorista = novoMotorista.status ?? "DISPONIVEL";
 
-      // O status não é enviado: no cadastro a API assume DISPONIVEL e, na edição,
-      // mantém o valor atual. Ele passa a ser controlado apenas pela tela de escala.
       const entrada = {
         nome: novoMotorista.nome.trim(),
         cnh: novoMotorista.cnh.trim(),
         categoria_cnh: novoMotorista.categoria_cnh,
         validade_cnh: novoMotorista.validade_cnh,
+        status: statusSeguro,
         cpf: cpfLimpo,
         telefone: telefoneLimpo,
       };
@@ -419,7 +422,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
         .join(" ")
         .toLocaleLowerCase("pt-BR");
 
-      const status = statusEscala.get(String(motorista.id));
+      const status = normalizar(motorista.status);
       const combinaDisponibilidade =
         filtroDisponibilidade === "TODOS" ||
         status === filtroDisponibilidade;
@@ -430,16 +433,15 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
         || (motorista.grupo_operacional ?? "SEM_GRUPO") === filtroGrupo;
       return texto.includes(termo) && combinaDisponibilidade && combinaCnh && combinaGrupo;
     });
-  }, [busca, filtroDisponibilidade, filtroCnh, motoristas, statusEscala]);
+  }, [busca, filtroDisponibilidade, filtroCnh, filtroGrupo, motoristas]);
 
   const disponiveis = motoristas.filter(
-    (motorista) => statusEscala.get(String(motorista.id)) === "DISPONIVEL",
+    (motorista) => normalizar(motorista.status) === "DISPONIVEL",
   ).length;
 
-  const indisponiveis = motoristas.filter((motorista) => {
-    const status = statusEscala.get(String(motorista.id));
-    return status !== undefined && status !== "DISPONIVEL";
-  }).length;
+  const emViagem = motoristas.filter(
+    (motorista) => normalizar(motorista.status) === "EM_VIAGEM",
+  ).length;
 
   const comAlertaCnh = motoristas.filter((motorista) => {
     const dias = diasAteVencimento(motorista.validade_cnh);
@@ -478,7 +480,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
               <p>{motorista.email || "E-mail não informado"}</p>
             </div>
 
-            <StatusMotorista motoristaId={motorista.id} legivel={statusLegivel} classe={classeStatus} />
+            <StatusMotorista motoristaId={motorista.id} status={motorista.status} legivel={statusLegivel} classe={classeStatus} />
           </header>
 
           <div className="motorista-detalhe-campos cartao-identidade__conteudo">
@@ -511,7 +513,13 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
             <div>
               <span>STATUS</span>
               <strong>
-                <StatusMotorista motoristaId={motorista.id} legivel={statusLegivel} classe={classeStatus} />
+                <span
+                  className={`motorista-status motorista-status--${classeStatus(
+                    motorista.status,
+                  )}`}
+                >
+                  {statusLegivel(motorista.status)}
+                </span>
               </strong>
             </div>
             <div>
@@ -742,12 +750,11 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                   />
                 </label>
 
-                {/* E-mail obrigatório do usuário com perfil MOTORISTA (validado no backend) */}
+                {/* Novo: e-mail do usuário MOTORISTA que terá acesso às viagens */}
                 <label>
-                  E-mail de acesso
+                  E-mail de acesso (opcional)
                   <input
                     type="email"
-                    required={!editando}
                     placeholder="motorista@frota.gov.br"
                     autoComplete="off"
                     readOnly={editando}
@@ -759,6 +766,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                       })
                     }
                   />
+                  <small>{editando ? "O vínculo é definido no cadastro." : "Precisa ser um usuário com perfil Motorista."}</small>
                 </label>
 
                 <label>
@@ -811,6 +819,25 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                       })
                     }
                   />
+                </label>
+
+                <label>
+                  Status
+                  <Select
+                    value={novoMotorista.status}
+                    onChange={(evento) =>
+                      setNovoMotorista({
+                        ...novoMotorista,
+                        status: evento.target.value as StatusFormularioMotorista,
+                      })
+                    }
+                  >
+                    <option value="">Não informado</option>
+                    <option value="DISPONIVEL">Disponível</option>
+                    <option value="EM_VIAGEM">Em viagem</option>
+                    <option value="FOLGA">Folga</option>
+                    <option value="AFASTADO">Afastado</option>
+                  </Select>
                 </label>
               </fieldset>
 
@@ -881,12 +908,12 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
             </span>
           </div>
           <strong>{disponiveis}</strong>
-          <small>Conforme a escala vigente</small>
+          <small>Status operacional disponível</small>
         </article>
 
         <article className="motoristas-indicador">
           <div className="motoristas-indicador__topo">
-            <span>Indisponíveis</span>
+            <span>Em viagem</span>
             <span
               className="motoristas-icone motoristas-icone--azul"
               aria-hidden="true"
@@ -894,8 +921,8 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
               <IconeGestor nome="rota" tamanho={18} />
             </span>
           </div>
-          <strong>{indisponiveis}</strong>
-          <small>Folga, afastamento, fora de escala ou inativo</small>
+          <strong>{emViagem}</strong>
+          <small>Em atendimento agora</small>
         </article>
 
         <article className="motoristas-indicador">
@@ -939,10 +966,9 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
           >
             <option value="TODOS">Disponibilidade: todas</option>
             <option value="DISPONIVEL">Disponível</option>
+            <option value="EM_VIAGEM">Em viagem</option>
             <option value="FOLGA">Folga</option>
             <option value="AFASTADO">Afastado</option>
-            <option value="FORA_DE_ESCALA">Fora de escala</option>
-            <option value="INATIVO">Inativo</option>
           </Select>
         </label>
 
@@ -1016,12 +1042,12 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
             );
 
             return (
-              <article className={`motorista-card motorista-card--${classeStatus(statusEscala.get(String(motorista.id)))}`} key={chave}>
+              <article className={`motorista-card motorista-card--${classeStatus(motorista.status)}`} key={chave}>
                 <div className="motorista-card__topo">
                   <span className="motorista-avatar" aria-hidden="true">
                     {iniciais(motorista.nome)}
                   </span>
-                  <EtiquetaStatusMotorista codigo={statusEscala.get(String(motorista.id))} legivel={statusLegivel} classe={classeStatus} />
+                  <StatusMotorista motoristaId={motorista.id} status={motorista.status} legivel={statusLegivel} classe={classeStatus} />
                 </div>
 
                 <h2>{motorista.nome || "Motorista"}</h2>

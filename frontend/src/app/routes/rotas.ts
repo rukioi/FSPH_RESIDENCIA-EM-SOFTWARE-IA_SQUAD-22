@@ -1,5 +1,3 @@
-
-
 import { idValido } from '../../shared/api/bigint';
 
 export const ROTAS = {
@@ -55,7 +53,7 @@ export function rotaOrdemSvo(id: string | number): string {
   return `/svo/ordens/${encodeURIComponent(String(id))}`;
 }
 
-/** Monta "/svo/ordens/:id/despacho", página de preparo do despacho. */
+/** Monta a URL para preparar o despacho de uma ordem SVO. */
 export function rotaDespachoSvo(id: string | number): string {
   return `/svo/ordens/${encodeURIComponent(String(id))}/despacho`;
 }
@@ -77,8 +75,8 @@ export function lerDetalheSvo(caminho: string) {
       tela: solicitacao[2] === "triagem" ? ("triagem" as const) : ("solicitacao" as const),
     };
   }
-  const ordem = /^\/svo\/ordens\/([1-9]\d*)(\/despacho)?$/.exec(caminho);
-  if (ordem) return { id: ordem[1], tela: ordem[2] ? ("despacho" as const) : ("ordem" as const) };
+  const ordem = /^\/svo\/ordens\/([1-9]\d*)(?:\/(despacho))?$/.exec(caminho);
+  if (ordem) return { id: ordem[1], tela: ordem[2] ? "despacho" as const : "ordem" as const };
   const equipe = /^\/svo\/equipe\/ordens\/([1-9]\d*)\/execucao$/.exec(caminho);
   return equipe ? { id: equipe[1], tela: "execucao" as const } : null;
 }
@@ -203,4 +201,3 @@ export function rotaMotorista(id: string): string {
   if (idValidado === null) throw new Error('ID de motorista inválido.');
   return `${ROTAS.motoristasGestor}/${idValidado}`;
 }
-
