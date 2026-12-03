@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
+import { schemas } from '../../src/shared/contract/registry.js';
+import * as indicadores from '../../src/modules/abastecimentos/abastecimentos.indicadores.js';
 import { prepararAnexos } from '../helpers/anexos-fixture.js';
 
 const app = createApp();
@@ -47,7 +49,9 @@ test('agrega 0, 1 e 3 registros SVO em datas civis, sem inferir distância de km
 
   const response = await get(filtro, 'GESTOR_FROTA');
   expect(response.status).toBe(200);
-  const { data } = await response.json();
+  const resposta = await response.json();
+  expect(schemas.IndicadoresAbastecimentos.parse(resposta)).toEqual(resposta);
+  const { data } = resposta;
   const [persistido] = await fixture.sql`SELECT count(*)::int AS quantidade,
     sum(litragem)::text AS "totalLitros", sum(valor_total)::text AS "totalCusto"
     FROM public.abastecimento WHERE veiculo_id=92194 AND data_abastecimento BETWEEN '2097-04-10' AND '2097-04-12'`;
@@ -143,4 +147,23 @@ test('quilometragem ausente preserva insuficiência sem criar média fictícia',
   } finally {
     await fixture.sql`DELETE FROM public.abastecimento WHERE id IN (92221,92222,92223)`;
   }
+});
+
+test('indicadores classificam método indevido e falha de fonte sem inventar totais', async () => {
+  const metodo = await fetch(base, { method: 'DELETE', headers: { Authorization: 'Bearer ' + fixture.tokens.ADM } });
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('GET');
+  const falha = vi.spyOn(indicadores, 'obterIndicadoresAbastecimentos').mockRejectedValueOnce(new Error('fixture privada'));
+  try {
+    const resposta = await get('?veiculoId=92194');
+    expect(resposta.status).toBe(500);
+    expect(resposta.headers.get('x-request-id')).toBeTruthy();
+    const corpo = await resposta.json();
+    expect(corpo).toHaveProperty('error');
+    expect(corpo).not.toHaveProperty('data');
+    expect(JSON.stringify(corpo)).not.toContain('fixture privada');
+  } finally {
+    falha.mockRestore();
+  }
+  expect((await get('?veiculoId=92194')).status).toBe(200);
 });

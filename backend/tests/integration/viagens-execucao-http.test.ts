@@ -1,3 +1,4 @@
+import {viagensSchemas} from '../../src/modules/viagens/viagens.schemas.js';
 import {pngViagem,jpegViagem,pngViagemDeTamanho} from '../viagens-imagens.js';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { AddressInfo } from 'node:net';
@@ -111,6 +112,8 @@ test('falha da auditoria reverte início e estado da solicitação',async()=>{
 test('início concorrente, ocupação após retorno e conclusão com auditoria',async()=>{
   const respostas=await Promise.all([patch(viagem,'iniciar',{quilometragem:1001,foto:fotoInicial},motorista),patch(viagem,'iniciar',{quilometragem:1001,foto:fotoInicial},motorista)]);
   expect(respostas.map(r=>r.status).sort()).toEqual([200,409]);
+  const dtoInicio=await respostas.find(r=>r.status===200)!.json();
+  expect(viagensSchemas.RespostaExecucaoViagem.parse(dtoInicio)).toEqual(dtoInicio);
   const [inicio]=await sql`SELECT v.status,s.status AS solicitacao,v.km_inicial,v.data_inicio FROM public.viagem v JOIN public.solicitacao_viagem s ON s.id=v.solicitacao_id WHERE v.id=${viagem}`;
   expect(inicio).toMatchObject({status:'EM_TRANSPORTE',solicitacao:'EM_ANDAMENTO',km_inicial:1001});expect(inicio.data_inicio).toBeTruthy();
   const [fotoGravada]=await sql`SELECT momento,versao,dados,enviado_por_id::text FROM public.viagem_evidencia WHERE viagem_id=${viagem}`;expect(fotoGravada).toMatchObject({momento:'INICIAL',versao:1,enviado_por_id:'8840001'});expect(fotoGravada.dados).toEqual(bytesInicial);
@@ -132,6 +135,8 @@ test('início concorrente, ocupação após retorno e conclusão com auditoria',
   expect((await patch(viagem,'concluir',{quilometragem:1005},motorista)).status).toBe(400);
   const concluidas=await Promise.all([patch(viagem,'concluir',{quilometragem:1005,foto:fotoFinal},motorista),patch(viagem,'encerrar',{quilometragem:1005,foto:fotoFinal},motorista)]);
   expect(concluidas.map(r=>r.status).sort()).toEqual([200,409]);
+  const dtoFim=await concluidas.find(r=>r.status===200)!.json();
+  expect(viagensSchemas.RespostaExecucaoViagem.parse(dtoFim)).toEqual(dtoFim);
   const depois=await fetch(base+'/api/solicitacoes-viagem/disponibilidade'+periodo,{headers:{Authorization:`Bearer ${gestor}`}});
   const liberados=await depois.json() as {data:{motoristas:{id:string}[];veiculos:{id:string}[]}};
   expect(liberados.data.motoristas.some(m=>m.id==='8840101')).toBe(true);
@@ -183,3 +188,23 @@ test('reatribuicao concorrente devolve 404 ao motorista anterior',async()=>{
     await sql.begin(async tx=>{await tx`DELETE FROM public.viagem WHERE id=8840303`;await tx`DELETE FROM public.solicitacao_viagem WHERE id=8840203`;await tx`DELETE FROM public.motorista WHERE id=8840102`;});
   }
 },12000);
+
+
+test.each(['iniciar','concluir','encerrar'] as const)('%s aplica a mesma proteção de transporte em HTTP',async acao=>{
+  const body={quilometragem:1005,foto:fotoFinal};
+  const url=base+'/api/viagens/'+viagem+'/'+acao;
+  const metodo=await fetch(url,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toBe('PATCH');
+  expect((await patch(viagem,acao,body)).status).toBe(401);
+  expect((await patch(viagem,acao,body,gestor)).status).toBe(403);
+  expect((await patch(viagem,acao,body,outro)).status).toBe(404);
+  expect((await patch(viagem,acao,{},motorista)).status).toBe(400);
+  const grande=await fetch(url,{method:'PATCH',body:JSON.stringify({nome:'x'.repeat(1500*1024)}),headers:{
+    Authorization:'Bearer '+motorista,'Content-Type':'application/json',
+  }});
+  expect(grande.status).toBe(413);
+  expect((await fetch(url,{method:'PATCH',body:'fixture',headers:{
+    Authorization:'Bearer '+motorista,'Content-Type':'text/plain',
+  }})).status).toBe(415);
+});

@@ -1,9 +1,11 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.js';
+import * as relatorios from '../../src/modules/relatorios/relatorios.service.js';
+import * as recursos from '../../src/modules/relatorios/relatorios.repository.js';
 import { fecharBanco } from '../../src/database/connection.js';
 import { criarJwt } from '../../src/security/jwt.js';
-import { respostaRelatorioSchema } from '../../src/modules/relatorios/relatorios.schemas.js';
+import { respostaRelatorioSchema, respostaRecursosRelatoriosSchema } from '../../src/modules/relatorios/relatorios.schemas.js';
 import { prepararRelatoriosS10 } from './relatorios-s10.fixture.js';
 
 const server = createApp();
@@ -30,7 +32,9 @@ test.each([
 ])('%s retorna somente as linhas persistidas do recorte (%i)', async (tipo, total) => {
   const response = await consultar(String(tipo), '', tipo === 'svo' ? svo : gestor);
   expect(response.status).toBe(200);
-  const { data } = respostaRelatorioSchema.parse(await response.json());
+  const corpo = await response.json();
+  const { data } = respostaRelatorioSchema.parse(corpo);
+  expect(corpo).toEqual({data});
   expect(data.linhas).toHaveLength(Number(total));
   expect(data.resumo.registros).toBe(Number(total));
   expect(data.linhas.every(row => row.placa === 'REL5A10')).toBe(true);
@@ -73,4 +77,37 @@ test('5001 registros reais retornam 422 em vez de truncamento', async () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ error: { code: 'RELATORIO_MUITO_GRANDE' } });
   } finally { await fixture.sql`DELETE FROM public.solicitacao_viagem WHERE id BETWEEN 7260001 AND 7265001`; }
+});
+
+test.each([
+  {path:'/api/relatorios',gestao:true,recurso:false},
+  {path:'/api/svo/relatorios',gestao:false,recurso:false},
+  {path:'/api/relatorios/recursos',gestao:true,recurso:true},
+  {path:'/api/svo/relatorios/recursos',gestao:false,recurso:true},
+])('GET $path confirma escopo, erros e formato dos filtros',async caso=>{
+  const token=caso.gestao?gestor:svo;
+  const outro=caso.gestao?svo:gestor;
+  const query=caso.recurso?'':'?tipo='+(caso.gestao?'viagens':'svo')+'&inicio=2097-05-01&fim=2097-05-03&veiculoId=7250001';
+  const url=base+caso.path+query;
+  const headers={Authorization:'Bearer '+token};
+  expect((await fetch(url)).status).toBe(401);
+  expect((await fetch(url,{headers:{Authorization:'Bearer '+outro}})).status).toBe(403);
+  expect((await fetch(base+caso.path+'?extra=x',{headers})).status).toBe(400);
+  const method=await fetch(url,{method:'DELETE',headers});
+  expect(method.status).toBe(405);
+  expect(method.headers.get('allow')).toBe('GET');
+  if(caso.recurso){
+    const ok=await fetch(url,{headers});
+    expect(ok.status).toBe(200);
+    const corpo=await ok.json();
+    expect(respostaRecursosRelatoriosSchema.parse(corpo)).toEqual(corpo);
+    expect(corpo.data.veiculos.some((v:{id:string})=>v.id==='7250001')).toBe(true);
+  }
+  const falha=caso.recurso?vi.spyOn(recursos,'consultarRecursosRelatorios'):vi.spyOn(relatorios,'gerarRelatorio');
+  falha.mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const r=await fetch(url,{headers});
+    expect(r.status).toBe(500);
+    expect(await r.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
 });

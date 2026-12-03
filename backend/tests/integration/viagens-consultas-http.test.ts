@@ -1,5 +1,6 @@
 import {pngViagem} from '../viagens-imagens.js';
-import {afterAll,beforeAll,expect,test} from 'vitest';
+import {afterAll,beforeAll,expect,test,vi} from 'vitest';
+import * as controller from '../../src/modules/viagens/viagens.controller.js';
 import type {AddressInfo} from 'node:net';
 import {verifiedSql} from '../../src/database/scripts/verify-test-db.js';
 import {criarJwt} from '../../src/security/jwt.js';
@@ -122,4 +123,43 @@ test('viagem cancelada respeita consultas, filtro, autorizacao e bloqueio de tra
   } finally {
     await sql.begin(async tx=>{await tx`DELETE FROM public.viagem WHERE id=8870310`;await tx`DELETE FROM public.solicitacao_viagem WHERE id=8870210`;});
   }
+});
+
+test.each([
+  {path:'',bad:'?limit=0',schema:viagensSchemas.ListaViagens,handler:'listarPedido',methods:['GET','POST'],individual:false},
+  {path:'/minhas',bad:'/minhas?limit=0',schema:viagensSchemas.ListaMinhasViagens,handler:'consultarMinhas',methods:['GET'],individual:false},
+  {path:'/pendentes-validacao',bad:'/pendentes-validacao?pagina=0',schema:viagensSchemas.ListaViagens,handler:'pendentesPedido',methods:['GET'],individual:false},
+  {path:'/8870301',bad:'/9223372036854775808',schema:viagensSchemas.DetalheViagem,handler:'detalhePedido',methods:['GET'],individual:true},
+  {path:'/8870301/historico',bad:'/8870301/historico?limit=0',schema:viagensSchemas.HistoricoViagem,handler:'historicoPedido',methods:['GET'],individual:true},
+] as const)('GET viagens$path confirma DTO, escopo e erros da consulta',async caso=>{
+  const ator=caso.individual||caso.path==='/minhas'?a:gestor;
+  const ok=await get(caso.path,ator);
+  expect(ok.status).toBe(200);
+  const corpo=await ok.json();
+  expect(caso.schema.parse(corpo)).toEqual(corpo);
+  if(caso.path==='/minhas'){
+    const minha=viagensSchemas.ListaMinhasViagens.parse(corpo);
+    const outra=viagensSchemas.ListaMinhasViagens.parse(await (await get(caso.path,b)).json());
+    expect(minha.data.map(v=>v.id)).toContain('8870301');
+    expect(minha.data.map(v=>v.id)).not.toContain('8870302');
+    expect(outra.data.map(v=>v.id)).not.toContain('8870301');
+  }
+  if(caso.individual){
+    const cruzado=await get(caso.path,b);
+    const ausente=await get(caso.path.replace('8870301','999999999'),a);
+    expect([cruzado.status,ausente.status]).toEqual([404,404]);
+    expect(await cruzado.json()).toEqual(await ausente.json());
+  }
+  expect((await get(caso.bad,ator)).status).toBe(400);
+  expect((await get(caso.path)).status).toBe(401);
+  expect((await get(caso.path,solicitante)).status).toBe(403);
+  const metodo=await fetch(base+'/api/viagens'+caso.path,{method:'DELETE',headers:{Authorization:'Bearer '+ator}});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual([...caso.methods].sort());
+  const falha=vi.spyOn(controller,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await get(caso.path,ator);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
 });

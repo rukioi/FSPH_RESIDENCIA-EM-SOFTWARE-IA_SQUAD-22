@@ -187,3 +187,10 @@ test('conexão interrompida antes do corpo completo não grava anexo nem derruba
   expect(await fixture.sql`SELECT id FROM anexo WHERE abastecimento_id=92194`).toHaveLength(0);
   expect((await enviar()).status).toBe(201);
 });
+
+
+test('comprovante anuncia somente os dois métodos publicados',async()=>{
+  const metodo=await fetch(base+caminho,{method:'DELETE'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')?.split(',').map(v=>v.trim()).sort()).toEqual(['GET','POST']);
+});

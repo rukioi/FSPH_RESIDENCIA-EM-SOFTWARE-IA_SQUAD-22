@@ -103,3 +103,10 @@ test('gestor consulta quilometragens e fotos antes de validar com auditoria',asy
     await sql.begin(async tx=>{await tx`DELETE FROM public.log_atividade WHERE solicitacao_viagem_id=8860204`;await tx`DELETE FROM public.viagem WHERE id=8860304`;await tx`DELETE FROM public.solicitacao_viagem WHERE id=8860204`;});
   }
 });
+
+
+test('validação anuncia somente PATCH para a rota de decisão',async()=>{
+  const r=await fetch(base+'/api/viagens/8860301/validar',{method:'DELETE'});
+  expect(r.status).toBe(405);
+  expect(r.headers.get('allow')).toBe('PATCH');
+});

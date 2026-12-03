@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 
 const mocks=vi.hoisted(()=>({verifiedSql:vi.fn(),events:[] as string[],history:[] as {name:string;sha256:string}[],failure:''}));
-vi.mock('../../src/database/scripts/verify-test-db.js',()=>({root:process.cwd(),verifiedSql:mocks.verifiedSql,isS10:false,testProfile:'t1'}));
+vi.mock('../../src/database/scripts/verify-test-db.js',()=>({root:process.cwd(),verifiedSql:mocks.verifiedSql,usesStrictDedicatedProfile:false,testProfile:'t1'}));
 import {prepare} from '../../src/database/scripts/apply-test-migrations.js';
 const directory=resolve('backend/src/database/supabase/migrations');
 const migrations=readdirSync(directory).filter(name=>/^\d+_[a-z0-9_-]+\.sql$/.test(name)).sort().map(name=>({
