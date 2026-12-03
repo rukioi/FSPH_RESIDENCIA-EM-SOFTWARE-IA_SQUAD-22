@@ -7,6 +7,7 @@ import { buscarVeiculos, cadastrarVeiculo as salvarVeiculo, salvarFotoVeiculo, t
 import type { VeiculoDto } from "../../shared/services/veiculos.service";
 import { VehiclePhoto, VehiclePhotoInput } from './VehiclePhoto';
 import { VehicleDetails } from "./VehicleDetails";
+import { FornecedorVeiculo } from './FornecedorVeiculo';
 import { navegar } from '../../app/routes/router';
 import { ROTAS } from '../../app/routes/rotas';
 import { VehicleStatusBadge, vehicleTitle, vehicleTypeLabel, formatarQuilometragem } from "./VehiclePresentation";
@@ -24,6 +25,8 @@ type FormularioVeiculo = {
   quilometragem_atual: string;
   status: string;
   is_svo: boolean;
+  vinculo: 'PROPRIO' | 'LOCADO';
+  fornecedor_locacao_id: string;
 };
 
 const formularioInicial: FormularioVeiculo = {
@@ -36,6 +39,8 @@ const formularioInicial: FormularioVeiculo = {
   quilometragem_atual: "",
   status: "DISPONIVEL",
   is_svo: false,
+  vinculo: 'PROPRIO',
+  fornecedor_locacao_id: '',
 };
 
 function normalizarStatus(status?: string | null) {
@@ -145,6 +150,10 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
   async function cadastrarVeiculo(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setErro("");
+    if (formulario.vinculo === 'LOCADO' && !formulario.fornecedor_locacao_id) {
+      setErro('Selecione um fornecedor de locação.');
+      return;
+    }
 
     try {
       setSalvando(true);
@@ -159,6 +168,8 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
           quilometragem_atual: Number(formulario.quilometragem_atual || 0),
           status: formulario.status,
           is_svo: formulario.is_svo,
+          vinculo: formulario.vinculo,
+          ...(formulario.vinculo === 'LOCADO' ? { fornecedor_locacao_id: formulario.fornecedor_locacao_id } : {}),
       });
       setVeiculos((atuais) => [novoVeiculo, ...atuais]);
       let mensagem = 'Veículo cadastrado com sucesso.';
@@ -526,6 +537,13 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
                   <option value="INDISPONIVEL">Indisponível</option>
                 </Select>
               </label>
+
+              <label>Vínculo<Select value={formulario.vinculo} onChange={e => {
+                const vinculo = e.target.value === 'LOCADO' ? 'LOCADO' : 'PROPRIO';
+                setFormulario(atual => ({ ...atual, vinculo, fornecedor_locacao_id: '' }));
+              }}><option value="PROPRIO">Próprio</option><option value="LOCADO">Locado</option></Select></label>
+              {formulario.vinculo === 'LOCADO' && <FornecedorVeiculo valor={formulario.fornecedor_locacao_id}
+                alterar={id => atualizarCampo('fornecedor_locacao_id', id)} />}
 
               <label className="veiculos-formulario__checkbox">
                 <input

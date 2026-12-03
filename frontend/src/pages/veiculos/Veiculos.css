@@ -376,3 +376,4 @@
 .veiculos-foto-input input { max-width: 100%; min-height: 40px; }
 .veiculos-foto-input small { color: var(--texto-suave); }
 .veiculos-foto-input__preview { width: min(100%, 280px); max-height: 160px; object-fit: contain; border-radius: 8px; }
+.fornecedor-veiculo { display: grid; gap: 6px; min-width: 0; grid-column: 1 / -1; }
