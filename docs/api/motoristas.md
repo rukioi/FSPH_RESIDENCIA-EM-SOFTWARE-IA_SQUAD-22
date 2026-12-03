@@ -73,6 +73,8 @@ Exemplo para JSON malformado. Erros de campo e envelopes de domínio existentes 
 
 ### 404 — Caminho desconhecido
 
+No cadastro, um e-mail informado sem conta cadastrada retorna `USUARIO_NAO_ENCONTRADO`. Nenhum motorista é criado.
+
 Exemplo de caminho desconhecido; ausência de registro na edição mantém o erro de domínio atual.
 
 ```json

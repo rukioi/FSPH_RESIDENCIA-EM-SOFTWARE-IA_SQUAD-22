@@ -8,6 +8,7 @@ import { criarJwt } from '../../src/security/jwt.js';
 import { criarRotaManutencoes } from '../../src/modules/manutencoes/manutencoes.routes.js';
 import { ErroHttp } from '../../src/shared/http/errors.js';
 import { criarEscritaManutencao, consultarManutencao } from '../../src/modules/manutencoes/manutencoes.service.js';
+import * as consultasManutencao from '../../src/modules/manutencoes/manutencoes.service.js';
 import { cadastrarManutencao, editarManutencao, manutencaoId, manutencoesSchemas, transicaoManutencao } from '../../src/modules/manutencoes/manutencoes.schemas.js';
 
 const relogio = vi.hoisted(() => ({ instante: undefined as string | undefined }));
@@ -407,4 +408,65 @@ test('schemas de alertas aceitam até 20 itens sem limitar o total', () => {
       if (resultado.success) expect(resultado.data.total).toBe(37);
     }
   }
+});
+
+test.each([
+  {path:'/api/manutencoes?limit=100',bad:'/api/manutencoes?limit=0',schema:manutencoesSchemas.ListaManutencoes,handler:'consultarListaManutencoes'},
+  {path:'/api/veiculos/-27003/manutencoes?limit=100',bad:'/api/veiculos/-27003/manutencoes?limit=0',schema:manutencoesSchemas.ListaManutencoes,handler:'consultarListaManutencoes'},
+  {path:'/api/manutencoes/{id}',bad:'/api/manutencoes/9223372036854775808',schema:manutencoesSchemas.RespostaManutencao,handler:'consultarManutencao'},
+  {path:'/api/manutencoes/{id}/historico',bad:'/api/manutencoes/{id}/historico?limit=0',schema:manutencoesSchemas.HistoricoManutencao,handler:'consultarHistoricoManutencao'},
+] as const)('GET $path confirma DTO real e respostas declaradas',async caso=>{
+  const record=await cadastro();
+  const path=caso.path.replace('{id}',record.id);
+  const bad=caso.bad.replace('{id}',record.id);
+  const ok=await http(path,{token:gestor});
+  expect(ok.status).toBe(200);
+  const corpo=await ok.json();
+  expect(caso.schema.parse(corpo)).toEqual(corpo);
+  if(caso.handler==='consultarListaManutencoes')expect(corpo.data.some((x:{id:string})=>x.id===record.id)).toBe(true);
+  if(caso.handler==='consultarManutencao'){
+    expect(corpo.data.id).toBe(record.id);
+    expect(ok.headers.get('etag')).toBe(corpo.data.versao);
+  }
+  expect((await http(bad)).status).toBe(400);
+  expect((await http(path,{token:''})).status).toBe(401);
+  expect((await http(path,{token:svo})).status).toBe(403);
+  if(path.includes('/veiculos/'))expect((await http('/api/veiculos/9223372036854775807/manutencoes')).status).toBe(404);
+  if(caso.handler!=='consultarListaManutencoes')expect((await http(path.replace(record.id,'9223372036854775807'))).status).toBe(404);
+  const metodo=await http(path,{method:'OPTIONS'});
+  expect(metodo.status).toBe(405);
+  const permitidos=caso.handler==='consultarManutencao'?['GET','PATCH']:path.startsWith('/api/manutencoes?')?['GET','POST']:['GET'];
+  expect(metodo.headers.get('allow')?.split(',').map(x=>x.trim()).sort()).toEqual(permitidos);
+  const falha=vi.spyOn(consultasManutencao,caso.handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const erro=await http(path);
+    expect(erro.status).toBe(500);
+    expect(await erro.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+
+test.each([
+  ['POST','',dto],
+  ['PATCH','/999999999',{custo:'1'}],
+  ['PATCH','/999999999/status',{acao:'INICIAR'}],
+] as const)('%s /api/manutencoes%s recusa acesso ou transporte antes de gravar',async(method,suffix,body)=>{
+  const path='/api/manutencoes'+suffix;
+  const versao='"m1_'+ 'a'.repeat(33)+'"';
+  const opcoes={method,body,version:versao};
+  expect((await http(path,{...opcoes,token:''})).status).toBe(401);
+  expect((await http(path,{...opcoes,token:svo})).status).toBe(403);
+  const naoPermitido=await fetch(base+path,{method:'DELETE'});
+  expect(naoPermitido.status).toBe(405);
+  expect(naoPermitido.headers.get('allow')).toContain(method);
+  for(const [tipo,dados,status] of [
+    ['text/plain','fixture',415],['application/json',JSON.stringify({descricao:'x'.repeat(66*1024)}),413],
+  ] as const){
+    const r=await fetch(base+path,{method,body:dados,headers:{
+      Authorization:'Bearer '+admin,'Content-Type':tipo,'If-Match':versao,
+    }});
+    expect(r.status).toBe(status);
+  }
+  const inexistente=method==='POST'?{...opcoes,body:{...dto,veiculoId:'999999999'}}:opcoes;
+  expect((await http(path,inexistente)).status).toBe(404);
 });

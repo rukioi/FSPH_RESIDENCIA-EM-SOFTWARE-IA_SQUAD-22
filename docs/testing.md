@@ -22,6 +22,36 @@ npm run test:e2e  # quando alterar telas, rotas ou fluxos
 
 Para preparar o navegador uma vez: `npx playwright install chromium`. O E2E inicia os serviços; mantenha 3000 e 5173 livres.
 
+## Perfis locais da Sprint 11
+
+Os perfis Sprint 11 exigem Windows e a raiz física da worktree sob
+`%USERPROFILE%\AppData\Local`. Use `%LOCALAPPDATA%` somente quando ele apontar
+para esse caminho. O harness compara a raiz resolvida com o diretório do
+usuário e rejeita um checkout diferente antes de provisionar.
+
+| Worktree exigida | Perfis | Portas PostgreSQL em loopback |
+| --- | --- | --- |
+| `%USERPROFILE%\AppData\Local\FSPH-sprint11-backend` | `s11-backend`, `s11-backend-integracao` | 55529, 55531 |
+| `%USERPROFILE%\AppData\Local\FSPH-sprint11-frontend` | `s11-frontend`, `s11-frontend-integracao` | 55530, 55532 |
+
+Os perfis usam componentes Docker separados. Os perfis de integração exigem
+a versão do harness que os declara. O nome do perfil e a porta não substituem
+as verificações de identidade do banco, manifesto e container.
+
+Em um terminal de testes sem configuração de homologação, selecione o perfil
+da worktree. Para o primeiro provisionamento, use:
+
+```powershell
+npm.cmd run db:test:s9-full:provision -- --s11-only
+npm.cmd run db:test:start
+npm.cmd run db:test:prepare
+```
+
+Defina `FSPH_TEST_PROFILE` para o perfil correspondente à worktree na tabela
+antes dos comandos. O provisionador cria e verifica o banco vazio. Execute
+`db:test:prepare` para aplicar migrations e fixtures. As suítes que usam
+as portas 3000 e 5173 devem rodar uma por vez.
+
 ## Onde e o que testar
 
 | Tipo | Local | Cobertura mínima |

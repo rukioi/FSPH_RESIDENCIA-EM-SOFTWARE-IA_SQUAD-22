@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { evidenciaArquivoSchema } from '../../modules/viagens/viagens.evidencias.schemas.js';
-import { command, database, isS10, root, verifiedSql, verifyContainer } from './verify-test-db.js';
+import { command, database, usesStrictDedicatedProfile, root, verifiedSql, verifyContainer } from './verify-test-db.js';
 
 const { containerId } = verifyContainer();
 const supabase = resolve(root, 'backend/src/database/supabase');
@@ -179,7 +179,7 @@ function verifyRecovery(db: string, checkUpgrade?: () => void, task = 'SCRUM-204
 }
 
 function criarLedgerDeEnsaio(db: string) {
-  const grants = isS10 ? `
+  const grants = usesStrictDedicatedProfile ? `
     GRANT USAGE ON SCHEMA fsph_test_harness TO postgres;
     GRANT SELECT ON fsph_test_harness.migrations TO postgres;
   ` : '';

@@ -1,6 +1,8 @@
+import {schemas} from '../../src/shared/contract/registry.js';
+import * as viagens from '../../src/modules/viagens/viagens.controller.js';
 import {jpegViagem,pngViagem} from '../viagens-imagens.js';
 import {verificarDownloadPrivado} from '../helpers/download-privado.js';
-import {afterAll,beforeAll,expect,test} from 'vitest';
+import {afterAll,beforeAll,expect,test,vi} from 'vitest';
 import type {AddressInfo} from 'node:net';
 import {verifiedSql} from '../../src/database/scripts/verify-test-db.js';
 import {criarJwt} from '../../src/security/jwt.js';
@@ -40,6 +42,7 @@ test('metadados são paginados e protegidos por perfil e vínculo',async()=>{
   expect((await get('/8880301/evidencias?limit=0',motorista)).status).toBe(400);
   const resposta=await get('/8880301/evidencias?limit=1',motorista);expect(resposta.status).toBe(200);
   const body=await resposta.json() as {data:Record<string,unknown>[];meta:{total:number}};
+  expect(schemas.ListaEvidenciasViagem.parse(body)).toEqual(body);
   expect(body.meta.total).toBe(2);expect(body.data[0]).toMatchObject({id:'8880401',versao:1,momento:'INICIAL',enviadoPorId:'8880001'});
   expect(body.data[0]).not.toHaveProperty('dados');expect((await get('/8880301/evidencias',gestor)).status).toBe(200);
 });
@@ -75,4 +78,24 @@ test('downloads privados preservam duas versões e revalidam o motorista após r
   } finally {
     await reatribuir(8880101);
   }
+});
+
+
+test.each([
+  ['/8880301/evidencias','listarEvidenciasPedido'],
+  ['/evidencias/8880401','baixarEvidenciaPedido'],
+] as const)('GET %s anuncia Allow e sanitiza falha da consulta',async(path,handler)=>{
+  const metodo=await fetch(base+'/api/viagens'+path,{method:'OPTIONS'});
+  expect(metodo.status).toBe(405);
+  expect(metodo.headers.get('allow')).toContain('GET');
+  const falha=vi.spyOn(viagens,handler).mockRejectedValueOnce(new Error('fixture privada'));
+  try{
+    const resposta=await get(path,gestor);
+    expect(resposta.status).toBe(500);
+    expect(await resposta.text()).not.toContain('fixture privada');
+  }finally{falha.mockRestore();}
+});
+
+test('download rejeita identificador fora do BIGINT antes de consultar a evidência',async()=>{
+  expect((await get('/evidencias/9223372036854775808',motorista)).status).toBe(400);
 });
