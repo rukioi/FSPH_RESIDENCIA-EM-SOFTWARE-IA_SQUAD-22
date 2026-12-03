@@ -93,7 +93,6 @@ function montarSolicitacao(dados: DadosDetalhe): Solicitacao {
     destino: dados.destino,
     passageiros: dados.qtdPassageiros ?? 0,
     finalidade: dados.finalidade ?? 'Não informada',
-    observacao: '',
     documentos: '',
     status: converterStatus(dados.status),
     criadaEm: '—',
@@ -418,7 +417,6 @@ export function DetalheSolicitacao({
       </section>
 
       {perfil !== 'gestor' && <ComentariosCard
-        observacao=""
         comentariosIniciais={[] as Comentario[]}
         autor={autor}
       />}

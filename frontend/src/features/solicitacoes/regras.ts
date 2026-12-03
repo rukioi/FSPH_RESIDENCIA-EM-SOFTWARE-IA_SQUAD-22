@@ -40,7 +40,6 @@ export type Solicitacao = {
   destino: string
   passageiros: number
   finalidade: string
-  observacao: string
   documentos: string
   status: StatusSolicitacao
   criadaEm: string // dd/mm/aaaa hh:mm
@@ -59,7 +58,6 @@ export type ValoresFormulario = {
   destino: string
   passageiros: string
   finalidade: string
-  observacao: string
   documentos: string
 }
 
@@ -136,7 +134,6 @@ export function paraFormulario(s: Solicitacao): ValoresFormulario {
     destino: s.destino,
     passageiros: String(s.passageiros),
     finalidade: s.finalidade,
-    observacao: s.observacao,
     documentos: s.documentos,
   }
 }
