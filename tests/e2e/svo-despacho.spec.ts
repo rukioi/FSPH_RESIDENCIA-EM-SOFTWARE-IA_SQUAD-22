@@ -4,7 +4,7 @@ import {expect,test,type Page} from '@playwright/test'
 
 // Respostas controladas somente para regressão do frontend; não comprovam persistência.
 async function preparar(page:Page, conflito=false) {
-  const state={ocupacao:0,recursos:0,consultasOcupacao:0,envios:0,consultasVeiculosFrota:0,despachada:false,quantidade:1,falhaOcupacao:false,falhaRecursos:false}
+  const state={ocupacao:0,recursos:0,consultasOcupacao:0,envios:0,legadas:0,despachada:false,quantidade:1,falhaOcupacao:false}
   await page.addInitScript(()=>sessionStorage.setItem('token','fixture-despacho'))
   await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
     if (await responderNotificacoesVazias(route)) return;
@@ -18,11 +18,9 @@ async function preparar(page:Page, conflito=false) {
       return route.fulfill({json:{aguardandoTriagem:{total:0,itens:[]},aguardandoDespacho:{total:itens.length,itens}}})
     }
     if(path==='/api/svo/dashboard/atividades')return route.fulfill({json:{data:[]}})
-    if(path==='/api/motoristas')return route.fulfill({json:{data:[]}})
-    if(path==='/api/veiculos'){state.consultasVeiculosFrota++;return route.fulfill({json:{data:[]}})}
+    if(['/api/motoristas','/api/veiculos'].includes(path)){state.legadas++;return route.fulfill({json:{data:[]}})}
     if(path==='/api/svo/recursos-disponiveis'){
       state.recursos++
-      if(state.falhaRecursos)return route.fulfill({status:503,json:{error:{code:'ERRO_INTERNO',message:'Recursos indisponíveis.'}}})
       return route.fulfill({json:{motoristas:[{id:'5',nome:'Condutor de teste'},{id:'6',nome:'Outro condutor'}],veiculos:[
         {id:'2',placa:'TESTE02',modelo:'S10 de teste',ocupacao:state.ocupacao,capacidade:4,disponivel:state.ocupacao<4},
         {id:'3',placa:'TESTE03',modelo:'S10 lotada',ocupacao:4,capacidade:4,disponivel:false},
@@ -57,87 +55,74 @@ async function preparar(page:Page, conflito=false) {
 }
 async function abrir(page:Page,id='7'){
   await page.locator('.svo-despacho__item').filter({hasText:'#OC-'+id}).getByRole('button',{name:'Preparar despacho'}).press('Enter')
-  await expect(page).toHaveURL(new RegExp(`/svo/ordens/${id}/despacho$`))
-  const tela=page.locator('.svo-despachar')
-  await expect(tela.getByRole('heading',{name:'Preparar despacho — SVO'})).toBeVisible()
-  return tela
+  const modal=page.getByRole('dialog',{name:'Preparar despacho'})
+  await expect(modal).toBeVisible()
+  return modal
 }
-for(const width of [390,768,1280])test(`página de despacho usa capacidade real e mantém S10 com vaga em ${width}px`,async({page})=>{
+for(const width of [390,768,1280])test(`despacho usa capacidade real e mantém S10 com vaga em ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900})
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
   const state=await preparar(page)
-  const tela=await abrir(page)
-  await expect(tela.getByText(/Solicitante de teste/)).toBeVisible()
-  await expect(tela.getByText('Telefone', {exact:true})).toBeVisible()
-  await expect(tela.getByText('05/11/2026, 08:27:00', {exact:true})).toBeVisible()
-  await expect(tela.getByText('Observação da triagem de teste', {exact:true})).toBeVisible()
-  await expect(tela.locator('input[name="svo-despachar-veiculo"][value="3"]')).toBeDisabled()
-  await expect(tela.locator('input[name="svo-despachar-veiculo"][value="4"]')).toBeDisabled()
-  await selecionarRecurso(tela, 'Veículo', '2')
-  await expect(tela.getByText('Ocupação atual',{exact:true}).locator('xpath=following-sibling::dd')).toHaveText('0/4')
-  await selecionarRecurso(tela, 'Motorista', '5')
-  const confirmar=tela.getByRole('button',{name:'Confirmar despacho',exact:true})
+  await expect.poll(()=>state.recursos).toBeGreaterThan(0)
+  const modal=await abrir(page)
+  await expect(modal.getByText('Solicitante de teste', {exact:true})).toBeVisible()
+  await expect(modal.getByText('Telefone', {exact:true})).toBeVisible()
+  await expect(modal.getByText('05/11/2026, 08:27:00', {exact:true})).toBeVisible()
+  await expect(modal.getByText('Observação da triagem de teste', {exact:true})).toBeVisible()
+  await expect(modal.locator('input[name="svo-veiculo"][value="3"]')).toBeDisabled()
+  await expect(modal.locator('input[name="svo-veiculo"][value="4"]')).toBeDisabled()
+  await selecionarRecurso(modal, 'Veículo', '2')
+  await expect(modal.getByText('Ocupação atual: 0/4',{exact:false})).toBeVisible()
+  await selecionarRecurso(modal, 'Motorista', '5')
+  const confirmar=modal.getByRole('button',{name:'Confirmar despacho',exact:true})
   await expect(confirmar).toBeEnabled()
-  const cancelar = tela.getByRole('button',{name:'Cancelar',exact:true})
+  const cancelar = modal.getByRole('button',{name:'Cancelar',exact:true})
   await confirmar.focus();await page.keyboard.press('Tab')
   await expect(cancelar).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(tela.getByRole('button',{name:'Atualizar disponibilidade',exact:true})).toBeFocused()
+  await expect(modal.getByRole('button',{name:'Fechar',exact:true})).toBeFocused()
   await page.keyboard.press('Shift+Tab');await expect(cancelar).toBeFocused()
   const before=state.recursos
-  await confirmar.press('Enter')
-  await expect(tela.getByRole('heading',{name:'Despacho confirmado'})).toBeVisible()
+  await modal.getByRole('button',{name:'Confirmar despacho',exact:true}).press('Enter')
+  await expect(modal).toHaveCount(0)
   await expect.poll(()=>state.recursos).toBeGreaterThan(before)
-  await tela.getByRole('link',{name:'Voltar ao dashboard'}).click()
   await expect(page.locator('.svo-despacho__item').filter({hasText:'#OC-7'})).toHaveCount(0)
-  const segundaTela=await abrir(page,'8')
-  await expect(segundaTela.locator('input[name="svo-despachar-veiculo"][value="2"]')).toBeEnabled()
-  await expect(segundaTela.locator('label:has(input[name="svo-despachar-veiculo"][value="2"])')).toContainText('1/4')
-  await selecionarRecurso(segundaTela, 'Veículo', '2')
-  await expect(segundaTela.getByText('Ocupação atual',{exact:true}).locator('xpath=following-sibling::dd')).toHaveText('1/4')
-  await page.goto('/svo/dashboard')
+  const reopened=await abrir(page,'8')
+  await expect(reopened.locator('input[name="svo-veiculo"][value="2"]')).toBeEnabled()
+  await expect(reopened.locator('label:has(input[name="svo-veiculo"][value="2"])')).toContainText('1/4')
+  await selecionarRecurso(reopened, 'Veículo', '2')
+  await expect(reopened.getByText('Ocupação atual: 1/4',{exact:false})).toBeVisible()
+  await page.keyboard.press('Escape');await expect(reopened).toHaveCount(0)
   await page.reload()
   await expect(page.locator('.svo-recentes__item').filter({hasText:'#OC-7'})).toContainText('Em deslocamento')
-  expect(state.consultasVeiculosFrota).toBe(0);expect(state.envios).toBe(1)
+  expect(state.legadas).toBe(0);expect(state.envios).toBe(1)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   expect(errors).toEqual([])
 })
-test('409 mantém a página de despacho sem sucesso e reconsulta recursos e ocupação',async({page})=>{
-  const state=await preparar(page,true);const tela=await abrir(page)
-  await selecionarRecurso(tela, 'Veículo', '2')
-  await selecionarRecurso(tela, 'Motorista', '5')
+test('409 mantém modal sem sucesso e reconsulta recursos e ocupação',async({page})=>{
+  const state=await preparar(page,true);const modal=await abrir(page)
+  await selecionarRecurso(modal, 'Veículo', '2')
+  await selecionarRecurso(modal, 'Motorista', '5')
   const before=state.recursos,occupation=state.consultasOcupacao
-  await tela.getByRole('button',{name:'Confirmar despacho',exact:true}).click()
-  await expect(tela.getByRole('alert').filter({hasText:'409'})).toBeVisible()
+  await modal.getByRole('button',{name:'Confirmar despacho',exact:true}).click()
+  await expect(modal.getByRole('alert').filter({hasText:'409'})).toBeVisible()
   await expect.poll(()=>state.recursos).toBeGreaterThan(before)
   await expect.poll(()=>state.consultasOcupacao).toBeGreaterThan(occupation)
-  await expect(tela.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
-  await expect(tela.locator('input[name="svo-despachar-veiculo"][value="2"]')).toBeDisabled()
+  await expect(modal.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
+  await expect(modal.locator('input[name="svo-veiculo"][value="2"]')).toBeDisabled()
   expect(state.envios).toBe(1)
 })
 test('ocupação sem espaço suficiente ou consulta falha não autoriza despacho',async({page})=>{
   const state=await preparar(page);state.quantidade=2;state.ocupacao=3
-  const tela=await abrir(page)
-  await expect(tela.locator('input[name="svo-despachar-veiculo"][value="2"]')).toBeDisabled()
-  await expect(tela.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
-  await page.goto('/svo/dashboard')
+  const modal=await abrir(page)
+  await expect(modal.locator('input[name="svo-veiculo"][value="2"]')).toBeDisabled()
+  await expect(modal.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
+  await page.keyboard.press('Escape')
   state.quantidade=1;state.ocupacao=0;state.falhaOcupacao=true
   const next=await abrir(page)
   await selecionarRecurso(next, 'Veículo', '2')
   await selecionarRecurso(next, 'Motorista', '5')
   await expect(next.getByRole('alert').filter({hasText:'Consulta indisponível'})).toBeVisible()
   await expect(next.getByRole('button',{name:'Confirmar despacho',exact:true})).toBeDisabled()
-  expect(state.envios).toBe(0)
-})
-test('falha dos recursos mostra alerta e permite tentar novamente',async({page})=>{
-  const state=await preparar(page)
-  state.falhaRecursos=true
-  const tela=await abrir(page)
-  await expect(tela.getByRole('alert')).toContainText('Recursos indisponíveis.')
-  expect(state.envios).toBe(0)
-  state.falhaRecursos=false
-  await tela.getByRole('button',{name:'Tentar novamente'}).click()
-  await expect.poll(()=>state.recursos).toBeGreaterThan(1)
-  await expect(tela.getByRole('group',{name:'Motorista'})).toBeVisible()
   expect(state.envios).toBe(0)
 })

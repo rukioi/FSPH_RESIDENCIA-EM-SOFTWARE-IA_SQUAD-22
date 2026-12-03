@@ -2,11 +2,10 @@ import { expect, type Locator, type Route } from '@playwright/test';
 
 /** Seleciona o candidato usando o grupo e o identificador retornado pela API. */
 export async function selecionarRecurso(modal: Locator, rotulo: string, valor: string) {
-  const grupo = modal.getByRole('group', { name: rotulo, exact: true });
-  const controle = grupo.locator(`input[type="radio"][value="${valor}"]`);
+  const controle = modal.getByRole('group', { name: rotulo, exact: true })
+    .locator(`input[type="radio"][value="${valor}"]`);
   await expect(controle).toBeEnabled();
-  await controle.locator('xpath=..').click();
-  await expect(controle).toBeChecked();
+  await controle.check();
 }
 
 /** A caixa compartilhada veio da main; respostas controladas não são evidência de integração. */

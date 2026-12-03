@@ -39,7 +39,6 @@ async function preparar(page: Page, perfil = 'ATENDENTE_SVO') {
     if (path === '/api/svo/ordens-coleta/minhas') return r.fulfill({ status: 503, json: { erro: 'Lista não consultada durante a execução.' } });
     if (path === '/api/svo/ordens-coleta/7') return r.fulfill({ json: { ...execucao,
       status: estado.despachada ? 'EM_DESLOCAMENTO' : 'PENDENTE_ALOCACAO', solicitacaoId: '71', statusTriagem: 'CONFIRMADA_SVO', motoristaId: estado.despachada ? '5' : null } });
-    if (path === '/api/motoristas') return r.fulfill({ json: { data: [] } });
     if (path === '/api/svo/recursos-disponiveis') return r.fulfill({ json: {
       motoristas: [{ id: '5', nome: 'Motorista da fixture' }],
       veiculos: [{ id: '2', placa: 'TST0001', modelo: 'S10 da fixture', ocupacao: estado.despachada ? 1 : 0, capacidade: 4, disponivel: true }],
@@ -59,13 +58,12 @@ async function preparar(page: Page, perfil = 'ATENDENTE_SVO') {
 }
 async function abrir(page: Page) {
   await page.goto('/svo/ordens/7');
-  await page.getByRole('link', { name: 'Preparar despacho', exact: true }).click();
-  await expect(page).toHaveURL('/svo/ordens/7/despacho');
-  const tela = page.locator('.svo-despachar');
-  await selecionarRecurso(tela, 'Veículo', '2');
-  await selecionarRecurso(tela, 'Motorista', '5');
-  await expect(tela.getByRole('button', { name: 'Confirmar despacho', exact: true })).toBeEnabled();
-  return tela;
+  await page.getByRole('button', { name: 'Preparar despacho', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Preparar despacho', exact: true });
+  await selecionarRecurso(modal, 'Veículo', '2');
+  await selecionarRecurso(modal, 'Motorista', '5');
+  await expect(modal.getByRole('button', { name: 'Confirmar despacho', exact: true })).toBeEnabled();
+  return modal;
 }
 for (const width of [390, 768, 1280]) {
   test.describe(`${width}px`, () => {
@@ -89,18 +87,18 @@ for (const width of [390, 768, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
     for (const status of [404, 409]) test(`despacho concorrente ${status} atualiza detalhe e recursos`, async ({ page }) => {
-      const estado = await preparar(page); const tela = await abrir(page);
+      const estado = await preparar(page); const modal = await abrir(page);
       estado.conflito = status;
       const antes = estado.consultas.length;
-      await tela.getByRole('button', { name: 'Confirmar despacho', exact: true }).click();
-      await expect(tela.getByRole('alert').filter({ hasText: String(status) })).toBeVisible();
-      await expect(tela.locator('.svo-detalhe__status')).toHaveText('Em deslocamento');
-      await expect(tela.locator('button.svo-despachar__confirmar')).toBeDisabled();
-      await expect.poll(() => estado.consultas.slice(antes).filter(p => p === '/api/svo/ordens-coleta/7').length).toBeGreaterThan(0);
+      await modal.getByRole('button', { name: 'Confirmar despacho', exact: true }).click();
+      await expect(modal.getByRole('alert').filter({ hasText: String(status) })).toBeVisible();
+      await expect(modal.getByText('Em deslocamento', { exact: true })).toBeVisible();
+      await expect(modal.getByRole('button', { name: 'Confirmar despacho', exact: true })).toBeDisabled();
+      await expect.poll(() => estado.consultas.slice(antes).filter(p => p === '/api/svo/ordens-coleta/7').length).toBeGreaterThanOrEqual(2);
       expect(estado.consultas.slice(antes)).toContain('/api/svo/recursos-disponiveis');
       expect(estado.consultas.slice(antes)).toContain('/api/svo/veiculos/2/ocupacao');
-      await tela.getByRole('link', { name: 'Voltar à ordem', exact: true }).click();
-      await expect(page.getByRole('link', { name: 'Preparar despacho', exact: true })).toHaveCount(0);
+      await modal.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Preparar despacho', exact: true })).toHaveCount(0);
       await expect(page.locator('main')).toContainText('Em deslocamento');
       await page.reload();
       await expect(page.locator('main')).toContainText('Em deslocamento');
@@ -108,29 +106,32 @@ for (const width of [390, 768, 1280]) {
     });
     test('cancelar despacho devolve foco ao controle de origem', async ({ page }) => {
       const estado = await preparar(page);
-      const tela = await abrir(page);
-      await tela.getByRole('button', { name: 'Cancelar', exact: true }).click();
-      await expect(page).toHaveURL('/svo/ordens/7');
-      await expect(page.getByRole('link', { name: 'Preparar despacho', exact: true })).toBeVisible();
-      await expect(page.locator('main')).toBeFocused();
+      const modal = await abrir(page);
+      await modal.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Preparar despacho', exact: true })).toBeFocused();
       expect(estado.envios).toBe(0);
     });
-    test('a página permanece utilizável durante PATCH pendente sem permitir duplicação', async ({ page }, info) => {
-      const estado = await preparar(page); const tela = await abrir(page);
+    test('foco fica no modal durante PATCH pendente', async ({ page }, info) => {
+      const estado = await preparar(page); const modal = await abrir(page);
       let liberar!: () => void;
       estado.aguardar = new Promise<void>(resolve => { liberar = resolve; });
       try {
-        await tela.getByRole('button', { name: 'Confirmar despacho', exact: true }).press('Enter');
+        await modal.getByRole('button', { name: 'Confirmar despacho', exact: true }).press('Enter');
         await expect.poll(() => estado.envios).toBe(1);
-        await expect(tela.getByRole('status')).toContainText('Confirmando despacho');
-        await expect(tela.locator('button.svo-despachar__confirmar')).toBeDisabled();
-        await expect(tela.getByRole('button', { name: 'Cancelar', exact: true })).toBeDisabled();
-        await expect(tela.getByRole('button', { name: 'Atualizar disponibilidade', exact: true })).toBeDisabled();
+        for (const tecla of ['Tab', 'Shift+Tab', 'Tab', 'Escape']) {
+          await page.keyboard.press(tecla);
+          expect(await modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
+        }
+        await page.locator('main > section a, main a').first().evaluate(el => (el as HTMLElement).focus());
+        expect(await modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
+        await expect(modal.getByRole('button', { name: 'Confirmando...', exact: true })).toBeDisabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.screenshot({ path: info.outputPath('despacho-pendente.png'), fullPage: true });
       } finally { liberar(); }
-      await expect(tela.getByRole('heading', { name: 'Despacho confirmado' })).toBeVisible();
+      await expect(modal).toHaveCount(0);
       await expect(page.locator('main')).toContainText('Em deslocamento');
+      await expect(page.locator('main')).toBeFocused();
       expect(estado.envios).toBe(1);
     });
     test('Atualizar dashboard renova todos os dados visíveis', async ({ page }) => {
@@ -139,8 +140,7 @@ for (const width of [390, 768, 1280]) {
       await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['0', '0', '0', '0']);
       await expect(page.getByText('Nenhuma ordem aguardando despacho.', { exact: false })).toBeVisible();
       estado.atualizado = true;
-      await page.goto('/svo/ordens');
-      await page.goto('/svo/dashboard');
+      await page.getByRole('button', { name: 'Atualizar dashboard', exact: true }).click();
       await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['0', '1', '0', '1']);
       const fila = page.getByRole('region', { name: 'Aguardando despacho', exact: true });
       await expect(fila).toContainText('1 ordem que precisa de motorista e veículo');

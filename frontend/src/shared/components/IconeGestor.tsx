@@ -1,4 +1,5 @@
 const icones = {
+  fornecedores: 'M3 21h18 M5 21V6l8-3v18 M13 9h6v12 M8 9h2 M8 13h2 M8 17h2 M16 13h1 M16 17h1',
   alerta: "M10.3 4.4a2 2 0 0 1 3.4 0l7.7 13.2a2 2 0 0 1-1.7 3H4.3a2 2 0 0 1-1.7-3z M12 9v4 M12 17h.01",
   relogio: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 6v6l4 2",
   rota: "M4 6h13l-3-3 M20 18H7l3 3 M17 6l-3 3 M7 18l3-3 M4 5v2 M20 17v2",
