@@ -70,7 +70,7 @@ export async function veiculosRoute(
   }
 
   if (method === 'GET') {
-    await listarVeiculos(req, res);
+    await listarVeiculos(res, usuario.perfil !== 'ATENDENTE_SVO');
     return;
   }
 

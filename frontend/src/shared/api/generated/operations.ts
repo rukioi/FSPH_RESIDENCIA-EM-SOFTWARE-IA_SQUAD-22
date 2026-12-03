@@ -1,5 +1,21 @@
 /* Gerado por client:generate. Não editar. */
 export const apiOperations = {
+  "fornecedores_get__api_fornecedores": {
+    "method": "GET",
+    "path": "/api/fornecedores"
+  },
+  "fornecedores_post__api_fornecedores": {
+    "method": "POST",
+    "path": "/api/fornecedores"
+  },
+  "fornecedores_get__api_fornecedores_id_": {
+    "method": "GET",
+    "path": "/api/fornecedores/{id}"
+  },
+  "fornecedores_patch__api_fornecedores_id_": {
+    "method": "PATCH",
+    "path": "/api/fornecedores/{id}"
+  },
   "viagens_post__api_viagens": {
     "method": "POST",
     "path": "/api/viagens"

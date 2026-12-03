@@ -64,7 +64,7 @@ export type ErroOperacionalSvo =
       erro: string;
     };
 /**
- * Campos extras ignorados. Valores null dos opcionais usam defaults, exceto status. LOCADO exige fornecedor não vazio. Quilometragem decimal passa pela validação atual, mas pode ser recusada pelo INTEGER no banco.
+ * Campos extras ignorados. Valores null dos opcionais usam defaults, exceto status. LOCADO exige texto de fornecedor ou ID de fornecedor ativo. Quilometragem decimal pode ser recusada pelo INTEGER no banco.
  *
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "CriarVeiculo".
@@ -78,13 +78,14 @@ export type CriarVeiculo = {
   status?: 'DISPONIVEL' | 'EM_VIAGEM' | 'EM_MANUTENCAO' | 'INDISPONIVEL';
   vinculo?: ('PROPRIO' | 'LOCADO') | null;
   fornecedor_locacao?: string | null;
+  fornecedor_locacao_id?: string;
   capacidade_obitos?: number | null;
   capacidade_passageiros?: number | null;
   quilometragem_atual?: number | null;
   is_svo?: boolean | null;
 };
 /**
- * PUT e PATCH são parciais; demais campos são ignorados. LOCADO explícito exige fornecedor no mesmo corpo. PROPRIO limpa fornecedor; null não limpa fornecedor de LOCADO.
+ * PUT e PATCH são parciais. LOCADO explícito exige texto ou ID no corpo. PROPRIO limpa o fornecedor; null no texto não limpa fornecedor de LOCADO.
  *
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "EditarVeiculo".
@@ -97,6 +98,7 @@ export type EditarVeiculo = {
   capacidade_passageiros?: number;
   vinculo?: 'PROPRIO' | 'LOCADO';
   fornecedor_locacao?: string | null;
+  fornecedor_locacao_id?: string;
 };
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -272,6 +274,11 @@ export type TransicaoManutencao =
     };
 
 export interface ApiSchemas {
+  CriarFornecedor: CriarFornecedor;
+  EditarFornecedor: EditarFornecedor;
+  RespostaFornecedor: RespostaFornecedor;
+  ListaFornecedores: ListaFornecedores;
+  DetalheFornecedor: DetalheFornecedor;
   DashboardConsolidado: DashboardConsolidado;
   CriarAnotacao: CriarAnotacao;
   Anotacao: Anotacao;
@@ -417,6 +424,129 @@ export interface ApiSchemas {
   RespostaManutencao: RespostaManutencao;
   ListaManutencoes: ListaManutencoes;
   HistoricoManutencao: HistoricoManutencao;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "CriarFornecedor".
+ */
+export interface CriarFornecedor {
+  razao_social: string;
+  nome_fantasia: string;
+  cnpj: string;
+  telefone: string;
+  email: string;
+  endereco: string;
+  ativo?: boolean;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "EditarFornecedor".
+ */
+export interface EditarFornecedor {
+  razao_social?: string;
+  nome_fantasia?: string;
+  cnpj?: string;
+  telefone?: string;
+  email?: string;
+  endereco?: string;
+  ativo?: boolean;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "RespostaFornecedor".
+ */
+export interface RespostaFornecedor {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    razao_social: string;
+    nome_fantasia: string;
+    cnpj: string;
+    telefone: string;
+    email: string;
+    endereco: string;
+    ativo: boolean;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    criado_em: string;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    atualizado_em: string;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "ListaFornecedores".
+ */
+export interface ListaFornecedores {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    razao_social: string;
+    nome_fantasia: string;
+    cnpj: string;
+    telefone: string;
+    email: string;
+    endereco: string;
+    ativo: boolean;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    criado_em: string;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    atualizado_em: string;
+    total_veiculos: number;
+  }[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "DetalheFornecedor".
+ */
+export interface DetalheFornecedor {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    razao_social: string;
+    nome_fantasia: string;
+    cnpj: string;
+    telefone: string;
+    email: string;
+    endereco: string;
+    ativo: boolean;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    criado_em: string;
+    /**
+     * Timestamp sem fuso no banco, serializado pelo driver como ISO; não redefine seu significado histórico.
+     */
+    atualizado_em: string;
+    total_veiculos: number;
+    veiculos: {
+      /**
+       * BIGINT serializado pelo postgres como string; não converter para Number.
+       */
+      id: string;
+      placa: string;
+      modelo: string;
+      status: string | null;
+    }[];
+  };
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -1300,6 +1430,7 @@ export interface Veiculo {
   vinculo: 'PROPRIO' | 'LOCADO';
   fornecedor_locacao: string | null;
   ativo?: boolean | null;
+  fornecedor_locacao_id?: string | null;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -1325,6 +1456,7 @@ export interface RespostaVeiculo {
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
     ativo?: boolean | null;
+    fornecedor_locacao_id?: string | null;
   };
 }
 /**
@@ -1351,6 +1483,7 @@ export interface ListaVeiculos {
     vinculo: 'PROPRIO' | 'LOCADO';
     fornecedor_locacao: string | null;
     ativo?: boolean | null;
+    fornecedor_locacao_id?: string | null;
   }[];
 }
 /**
@@ -3657,6 +3790,10 @@ export interface HistoricoManutencao {
 }
 
 export interface ApiOperations {
+  'fornecedores_get__api_fornecedores': { body: undefined; response: ApiSchemas['ListaFornecedores'] };
+  'fornecedores_post__api_fornecedores': { body: ApiSchemas['CriarFornecedor']; response: ApiSchemas['RespostaFornecedor'] };
+  'fornecedores_get__api_fornecedores_id_': { body: undefined; response: ApiSchemas['DetalheFornecedor'] };
+  'fornecedores_patch__api_fornecedores_id_': { body: ApiSchemas['EditarFornecedor']; response: ApiSchemas['RespostaFornecedor'] };
   'viagens_post__api_viagens': { body: ApiSchemas['CriarViagem']; response: ApiSchemas['DetalheViagem'] };
   'viagens_get__api_viagens': { body: undefined; response: ApiSchemas['ListaViagens'] };
   'viagens_get__api_viagens_pendentes_validacao': { body: undefined; response: ApiSchemas['ListaViagens'] };

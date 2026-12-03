@@ -75,7 +75,9 @@ test('HTTP e PostgreSQL preservam cadastro/defaults, parcialidade, vínculo, dup
   expect(retained.fornecedor_locacao).toBe('Fixture locação');
   const own = respostaVeiculo.parse(await (await call('/api/veiculos/'+row.id,'PATCH',{vinculo:'PROPRIO'})).json()).data;
   expect(own.fornecedor_locacao).toBeNull();
-  expect(veiculo.parse(JSON.parse(JSON.stringify((await sql`SELECT * FROM public.veiculo WHERE id=${row.id}`)[0])))).toEqual(own);
+  expect(own).not.toHaveProperty('fornecedor_locacao_id');
+  expect(veiculo.parse(JSON.parse(JSON.stringify((await sql`SELECT * FROM public.veiculo WHERE id=${row.id}`)[0]))))
+    .toEqual({ ...own, fornecedor_locacao_id: null });
   expect((await call('/api/veiculos/0','PATCH',{})).status).toBe(404);
   expect(await (await call('/api/veiculos/'+row.id,'DELETE')).json()).toEqual({data:{success:true}});
   expect((await call('/api/veiculos/'+row.id,'DELETE')).status).toBe(404);
