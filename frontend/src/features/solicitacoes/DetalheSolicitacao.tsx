@@ -21,7 +21,6 @@ import type {
   PerfilTela,
   StatusSolicitacao as Status,
   Solicitacao,
-  Comentario,
 } from './regras'
 import { StatusSolicitacao } from './StatusSolicitacao'
 import { TimelineAcompanhamento } from './TimelineAcompanhamento'
@@ -430,7 +429,7 @@ export function DetalheSolicitacao({
 
       {perfil !== 'gestor' && <ComentariosCard
         observacao=""
-        comentariosIniciais={[] as Comentario[]}
+        comentariosIniciais={[]}
         autor={autor}
       />}
     </>
