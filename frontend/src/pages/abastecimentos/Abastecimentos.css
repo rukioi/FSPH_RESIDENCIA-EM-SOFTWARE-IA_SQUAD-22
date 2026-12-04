@@ -415,20 +415,90 @@
   margin-bottom: 16px;
 }
 
-.abastecimentos__indicadores-acoes button {
-  padding: 10px 16px;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.abastecimentos__indicadores-acoes button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 @media (max-width: 768px) {
   .abastecimentos__indicadores-filtros {
     grid-template-columns: 1fr;
+  }
+}
+
+
+.abastecimentos__cabecalho-acoes,
+.abastecimentos--indicadores .abastecimentos__indicadores-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.abastecimentos__cabecalho-acoes .btn,
+.abastecimentos--indicadores .btn {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicadores-acoes {
+  margin-bottom: 0;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicadores-filtros {
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  margin: 16px 0;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicadores {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicadores article {
+  align-content: start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicador-titulo h3,
+.abastecimentos--indicadores .abastecimentos__indicadores article p,
+.abastecimentos__indicadores-estado {
+  margin: 0;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicador-titulo h3,
+.abastecimentos--indicadores .abastecimentos__indicador-indisponivel {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.abastecimentos--indicadores .abastecimentos__indicador-titulo i {
+  flex: none;
+}
+
+@media (max-width: 1000px) {
+  .abastecimentos--indicadores .abastecimentos__indicadores-filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .abastecimentos--indicadores .abastecimentos__indicadores-campo:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .abastecimentos--indicadores .abastecimentos__indicadores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .abastecimentos--indicadores .abastecimentos__indicadores-filtros,
+  .abastecimentos--indicadores .abastecimentos__indicadores {
+    grid-template-columns: 1fr;
+  }
+
+  .abastecimentos__cabecalho-acoes,
+  .abastecimentos--indicadores .abastecimentos__indicadores-acoes {
+    justify-content: stretch;
+  }
+
+  .abastecimentos__cabecalho-acoes > *,
+  .abastecimentos--indicadores .abastecimentos__indicadores-acoes > * {
+    flex: 1 1 100%;
   }
 }
