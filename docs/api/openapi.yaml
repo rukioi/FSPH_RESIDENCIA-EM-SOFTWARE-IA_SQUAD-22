@@ -16006,8 +16006,7 @@ components:
                         - comEscalaIntegral
                         - semEscalaIntegral
                         - impedidos
-
-                        cadastroAusente:
+                    cadastroAusente:
                       description: Presente quando a consulta confirma que não há cadastro de motoristas. O contador zero acompanha o formato legado e não representa avaliação de elegibilidade.
                       type: boolean
                       const: true
