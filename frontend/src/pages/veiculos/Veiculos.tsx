@@ -116,7 +116,8 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
       const combinaSvo =
         filtroSvo === "TODOS" ||
         (filtroSvo === "SVO" && veiculo.is_svo === true) ||
-        (filtroSvo === "ADMINISTRATIVO" && veiculo.is_svo !== true);
+        (filtroSvo === "ADMINISTRATIVO" && veiculo.is_svo === false) ||
+        (filtroSvo === "SEM_CATEGORIA" && veiculo.is_svo === null);
 
       const situacao = veiculo.ativo == null ? "SEM_SITUACAO" : veiculo.ativo ? "ATIVO" : "INATIVO";
       const combinaAtivo = filtroAtivo === "TODOS" || situacao === filtroAtivo;
@@ -343,6 +344,7 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
             <option value="TODOS">Todas as categorias</option>
             <option value="ADMINISTRATIVO">Administrativo</option>
             <option value="SVO">SVO</option>
+            <option value="SEM_CATEGORIA">Sem categoria informada</option>
           </Select>
         </label>
 
