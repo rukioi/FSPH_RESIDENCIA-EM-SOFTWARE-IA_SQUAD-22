@@ -9,12 +9,16 @@ import type {
   DocumentoGestao,
   FiltrosDocumentos,
 } from '../../shared/services/documentos.service'
+import type { FiltrosMultas } from '../../shared/services/multas.service'
 
 const mocks = vi.hoisted(() => ({
   consultar: vi.fn(),
   detalhar: vi.fn(),
   historico: vi.fn(),
   editar: vi.fn(),
+  consultarMultas: vi.fn(),
+  cadastrarMulta: vi.fn(),
+  buscarVeiculos: vi.fn(),
 }))
 
 vi.mock('../../shared/services/documentos.service', () => ({
@@ -22,6 +26,16 @@ vi.mock('../../shared/services/documentos.service', () => ({
   buscarDetalheDocumento: mocks.detalhar,
   buscarHistoricoDocumento: mocks.historico,
   editarDocumento: mocks.editar,
+}))
+
+vi.mock('../../shared/services/multas.service', () => ({
+  consultarMultas: mocks.consultarMultas,
+  cadastrarMulta: mocks.cadastrarMulta,
+  baixarArquivoMulta: vi.fn(),
+}))
+
+vi.mock('../../shared/services/veiculos.service', () => ({
+  buscarVeiculos: mocks.buscarVeiculos,
 }))
 
 const cnh: DocumentoGestao = {
@@ -35,6 +49,19 @@ const cnh: DocumentoGestao = {
   regular: false,
   diasRestantes: 20,
   versao: 1,
+}
+
+const multa = {
+  id: '19',
+  veiculoId: '10',
+  placa: 'ABC1234',
+  autoInfracao: 'AI-334',
+  dataRecebimento: '2026-12-01',
+  dataInfracao: '2026-11-29',
+  descricao: 'Excesso de velocidade',
+  valor: '250.00',
+  dataVencimento: '2027-01-15',
+  arquivoNome: null,
 }
 
 beforeAll(() => {
@@ -52,6 +79,9 @@ beforeEach(() => {
   mocks.detalhar.mockReset()
   mocks.historico.mockReset()
   mocks.editar.mockReset()
+  mocks.consultarMultas.mockReset()
+  mocks.cadastrarMulta.mockReset()
+  mocks.buscarVeiculos.mockReset()
   mocks.consultar.mockImplementation((filtros: FiltrosDocumentos = {}) =>
     Promise.resolve({
       data: filtros.limit === 20 ? [cnh] : [],
@@ -60,6 +90,16 @@ beforeEach(() => {
   )
   mocks.detalhar.mockResolvedValue({ data: cnh })
   mocks.historico.mockResolvedValue({ data: [], meta: { total: 0 } })
+  mocks.consultarMultas.mockImplementation((filtros: FiltrosMultas = {}) =>
+    Promise.resolve({
+      data: filtros.limit === 20 ? [multa] : [],
+      meta: { total: filtros.limit === 20 ? 1 : 0 },
+    }),
+  )
+  mocks.cadastrarMulta.mockResolvedValue(multa)
+  mocks.buscarVeiculos.mockResolvedValue([
+    { id: '10', placa: 'ABC1234', modelo: 'Van de teste', ativo: true },
+  ])
 })
 
 afterEach(cleanup)
@@ -114,6 +154,94 @@ describe('Gestão de documentos integrada ao service', () => {
         expect.any(AbortSignal),
       )
     })
+  })
+
+  it('filtra multas por placa, auto de infração e período de recebimento', async () => {
+    render(<Documentos />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Multas' }))
+    expect(await screen.findByText('AI-334')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Filtros de multas'))
+    fireEvent.change(screen.getByLabelText('Placa do veículo'), {
+      target: { value: 'ABC' },
+    })
+    fireEvent.change(screen.getByLabelText('Auto de infração'), {
+      target: { value: 'AI-334' },
+    })
+    fireEvent.change(screen.getByLabelText('Recebida a partir de'), {
+      target: { value: '2026-12-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Recebida até'), {
+      target: { value: '2026-12-31' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => {
+      expect(mocks.consultarMultas).toHaveBeenCalledWith(
+        {
+          placa: 'ABC',
+          autoInfracao: 'AI-334',
+          inicio: '2026-12-01',
+          fim: '2026-12-31',
+          page: 1,
+          limit: 20,
+        },
+        expect.any(AbortSignal),
+      )
+    })
+  })
+
+  it('abre o formulário e persiste uma multa recebida', async () => {
+    render(<Documentos />)
+
+    const titulo = screen.getByRole('heading', { name: 'Documentos' })
+    const botao = screen.getByRole('button', { name: /Registrar Multa/i })
+    const cartoes = screen.getByLabelText('Resumo de vencimentos')
+    expect(titulo.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(botao.compareDocumentPosition(cartoes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(botao)
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Registrar multa recebida' }),
+    ).toBeInTheDocument()
+    fireEvent.change(
+      await screen.findByLabelText('Veículo'),
+      { target: { value: '10' } },
+    )
+    fireEvent.change(screen.getByLabelText('Número do auto de infração'), {
+      target: { value: 'AI-334' },
+    })
+    fireEvent.change(screen.getByLabelText('Data de recebimento'), {
+      target: { value: '2026-12-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Data da infração'), {
+      target: { value: '2026-11-29' },
+    })
+    fireEvent.change(screen.getByLabelText('Descrição da infração'), {
+      target: { value: 'Excesso de velocidade' },
+    })
+    fireEvent.change(screen.getByLabelText('Valor da multa (R$)'), {
+      target: { value: '250.00' },
+    })
+    expect(screen.getByLabelText('Anexar notificação (opcional)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar multa' }))
+
+    expect(
+      await screen.findByText('Multa registrada com sucesso.'),
+    ).toBeInTheDocument()
+    expect(mocks.cadastrarMulta).toHaveBeenCalledWith(
+      {
+        veiculoId: '10',
+        autoInfracao: 'AI-334',
+        dataRecebimento: '2026-12-01',
+        dataInfracao: '2026-11-29',
+        descricao: 'Excesso de velocidade',
+        valor: '250.00',
+        dataVencimento: null,
+      },
+      undefined,
+    )
   })
 
   it('busca os detalhes e edita a CNH com a versão atual', async () => {

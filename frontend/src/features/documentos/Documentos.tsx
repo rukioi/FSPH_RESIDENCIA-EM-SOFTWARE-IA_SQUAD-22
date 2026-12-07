@@ -10,6 +10,14 @@ import type {
 import { DocumentoDetalhes } from './DocumentoDetalhes'
 import { DocumentosFiltros } from './DocumentosFiltros'
 import { DocumentosTabela } from './DocumentosTabela'
+import { MultasFiltros } from './MultasFiltros'
+import { MultasTabela } from './MultasTabela'
+import { NovaMultaDialog } from './NovaMultaDialog'
+import { consultarMultas } from '../../shared/services/multas.service'
+import type {
+  FiltrosMultas,
+  ListaMultasRecebidas,
+} from '../../shared/services/multas.service'
 import {
   ABAS_DOCUMENTOS,
   filtrosDaAba,
@@ -25,20 +33,41 @@ type Resumo = Record<SituacaoResumo, number>
 
 export function Documentos() {
   const [lista, setLista] = useState<ListaDocumentos | null>(null)
+  const [listaMultas, setListaMultas] = useState<ListaMultasRecebidas | null>(null)
   const [resumo, setResumo] = useState<Resumo | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
   const [erroResumo, setErroResumo] = useState<string | null>(null)
   const [aba, setAba] = useState<AbaDocumentos | null>('TODOS')
   const [filtros, setFiltros] = useState<FiltrosDocumentos>({})
+  const [filtrosMultas, setFiltrosMultas] = useState<FiltrosMultas>({})
   const [pagina, setPagina] = useState(1)
   const [atualizacao, setAtualizacao] = useState(0)
   const [selecionado, setSelecionado] = useState<DocumentoGestao | null>(null)
+  const [novaMultaAberta, setNovaMultaAberta] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     setCarregando(true)
     setErro(null)
+
+    if (aba === 'MULTAS') {
+      consultarMultas(
+        { ...filtrosMultas, page: pagina, limit: ITENS_POR_PAGINA },
+        controller.signal,
+      )
+        .then(setListaMultas)
+        .catch((falha: unknown) => {
+          if (!foiCancelamento(falha)) {
+            setErro(mensagemErroDocumentos(falha))
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setCarregando(false)
+        })
+
+      return () => controller.abort()
+    }
 
     consultarDocumentos(
       { ...filtros, page: pagina, limit: ITENS_POR_PAGINA },
@@ -55,7 +84,7 @@ export function Documentos() {
       })
 
     return () => controller.abort()
-  }, [filtros, pagina, atualizacao])
+  }, [aba, filtros, filtrosMultas, pagina, atualizacao])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -87,7 +116,13 @@ export function Documentos() {
 
   function mudarAba(novaAba: AbaDocumentos) {
     setAba(novaAba)
-    setFiltros((atuais) => filtrosDaAba(novaAba, atuais))
+    if (novaAba === 'MULTAS') {
+      setFiltros({})
+      setFiltrosMultas({})
+    } else {
+      setFiltros((atuais) => filtrosDaAba(novaAba, atuais))
+      setFiltrosMultas({})
+    }
     setPagina(1)
   }
 
@@ -97,8 +132,14 @@ export function Documentos() {
     setPagina(1)
   }
 
+  function aplicarFiltrosMultas(novosFiltros: FiltrosMultas) {
+    setFiltrosMultas(novosFiltros)
+    setPagina(1)
+  }
+
   function limparFiltros() {
     setFiltros({})
+    setFiltrosMultas({})
     setAba('TODOS')
     setPagina(1)
   }
@@ -108,15 +149,29 @@ export function Documentos() {
   }
 
   const documentos = lista?.data ?? []
-  const total = lista?.meta.total ?? 0
+  const multas = listaMultas?.data ?? []
+  const total = aba === 'MULTAS'
+    ? listaMultas?.meta.total ?? 0
+    : lista?.meta.total ?? 0
   const totalPaginas = Math.max(1, Math.ceil(total / ITENS_POR_PAGINA))
-  const haFiltros = Object.keys(filtros).length > 0
+  const haFiltros = aba === 'MULTAS'
+    ? Object.keys(filtrosMultas).length > 0
+    : Object.keys(filtros).length > 0
 
   return (
     <section className="docs">
       <header className="docs__topo">
-        <h1>Documentos</h1>
-        <p>Acompanhe a validade dos documentos da frota e dos motoristas.</p>
+        <div>
+          <h1>Documentos</h1>
+          <p>Acompanhe a validade dos documentos da frota e dos motoristas.</p>
+        </div>
+        <button
+          type="button"
+          className="docs__botao docs__botao--primario docs__novo"
+          onClick={() => setNovaMultaAberta(true)}
+        >
+          <span aria-hidden="true">+</span> Registrar Multa
+        </button>
       </header>
 
       <div className="docs__cards" aria-label="Resumo de vencimentos">
@@ -172,12 +227,24 @@ export function Documentos() {
           </span>
         </div>
 
-        <DocumentosFiltros
-          valores={filtros}
-          carregando={carregando}
-          aoAplicar={aplicarFiltros}
-          aoLimpar={limparFiltros}
-        />
+        {aba === 'MULTAS' ? (
+          <MultasFiltros
+            valores={filtrosMultas}
+            carregando={carregando}
+            aoAplicar={aplicarFiltrosMultas}
+            aoLimpar={() => {
+              setFiltrosMultas({})
+              setPagina(1)
+            }}
+          />
+        ) : (
+          <DocumentosFiltros
+            valores={filtros}
+            carregando={carregando}
+            aoAplicar={aplicarFiltros}
+            aoLimpar={limparFiltros}
+          />
+        )}
 
         {carregando ? (
           <p className="docs__estado" role="status">
@@ -190,6 +257,16 @@ export function Documentos() {
               Tentar novamente
             </button>
           </div>
+        ) : aba === 'MULTAS' ? (
+          multas.length === 0 ? (
+            <p className="docs__estado">
+              {haFiltros
+                ? 'Nenhuma multa corresponde aos filtros informados.'
+                : 'Nenhuma multa cadastrada.'}
+            </p>
+          ) : (
+            <MultasTabela multas={multas} />
+          )
         ) : documentos.length === 0 ? (
           <p className="docs__estado">
             {haFiltros
@@ -236,6 +313,12 @@ export function Documentos() {
           inicial={selecionado}
           aoFechar={() => setSelecionado(null)}
           aoAlterar={atualizarDados}
+        />
+      )}
+      {novaMultaAberta && (
+        <NovaMultaDialog
+          aoFechar={() => setNovaMultaAberta(false)}
+          aoSalvar={atualizarDados}
         />
       )}
     </section>

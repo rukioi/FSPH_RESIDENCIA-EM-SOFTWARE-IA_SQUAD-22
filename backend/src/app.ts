@@ -17,6 +17,7 @@ import { auditoriaRoute } from './modules/auditoria/auditoria.routes.js';
 import { viagensRoute } from './modules/viagens/viagens.routes.js';
 import { solicitacoesRoute } from './modules/solicitacoes/solicitacoes.routes.js';
 import { relatoriosRoute } from './modules/relatorios/relatorios.routes.js';
+import { multasRoute } from './modules/multas/multas.routes.js';
 
 import { enviarErro } from './shared/http/json.js';
 import { tratarErroTecnico } from './shared/http/errors.js';
@@ -31,7 +32,7 @@ export function isolarFalhaDaRequisicao(response: ServerResponse, operacao: Prom
 
 const handlers = { manutencoes: criarRotaManutencoes(guardarDisponibilidadeManutencao), anotacoes: anotacoesRoute, anexos: anexosRoute, relatorios: relatoriosRoute, notificacoes: notificacoesRoute, auth: authRoute, usuarios: usuariosRoute, auditoria: auditoriaRoute,
   dashboard: dashboardRoute, svo: svoRoute, veiculos: veiculosRoute, fornecedores: fornecedoresRoute, motoristas: motoristasRoute,
-  abastecimentos: abastecimentosRoute, documentos: documentosRoute, solicitacoes: solicitacoesRoute, viagens: viagensRoute };
+  abastecimentos: abastecimentosRoute, documentos: documentosRoute, multas: multasRoute, solicitacoes: solicitacoesRoute, viagens: viagensRoute };
 const rotas = operations.map(operation => ({ path: routePattern(operation),
   methods: operations.filter(item => item.path === operation.path).map(item => item.method.toUpperCase()),
   handler: handlers[operation.modulo] }));

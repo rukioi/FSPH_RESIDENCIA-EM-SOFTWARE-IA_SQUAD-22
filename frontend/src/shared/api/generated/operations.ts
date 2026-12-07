@@ -460,6 +460,18 @@ export const apiOperations = {
     "method": "GET",
     "path": "/api/documentos/pendencias"
   },
+  "multas_get__api_multas": {
+    "method": "GET",
+    "path": "/api/multas"
+  },
+  "multas_post__api_multas": {
+    "method": "POST",
+    "path": "/api/multas"
+  },
+  "multas_get__api_multas_id_arquivo": {
+    "method": "GET",
+    "path": "/api/multas/{id}/arquivo"
+  },
   "manutencoes_get__api_manutencoes": {
     "method": "GET",
     "path": "/api/manutencoes"

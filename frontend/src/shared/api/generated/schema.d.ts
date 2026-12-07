@@ -154,6 +154,13 @@ export type Auditoria =
  */
 export type ComprovanteAbastecimento = string;
 /**
+ * Bytes privados de uma notificação PDF/JPEG/PNG.
+ *
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "ArquivoMulta".
+ */
+export type ArquivoMulta = string;
+/**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "StatusTriagem".
  */
@@ -366,6 +373,11 @@ export interface ApiSchemas {
   DetalheDocumental: DetalheDocumental;
   HistoricoDocumental: HistoricoDocumental;
   AlterarDocumento: AlterarDocumento;
+  CriarMultaRecebida: CriarMultaRecebida;
+  MultaRecebida: MultaRecebida;
+  ListaMultasRecebidas: ListaMultasRecebidas;
+  RespostaMultaRecebida: RespostaMultaRecebida;
+  ArquivoMulta: ArquivoMulta;
   AlertasDocumentais: AlertasDocumentais;
   GraficosPeriodo: GraficosPeriodo;
   DashboardGestorIndicadores: DashboardGestorIndicadores;
@@ -2542,6 +2554,94 @@ export interface AlterarDocumento {
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "CriarMultaRecebida".
+ */
+export interface CriarMultaRecebida {
+  veiculoId: string;
+  autoInfracao: string;
+  dataRecebimento: string;
+  dataInfracao: string;
+  descricao: string;
+  valor: string;
+  dataVencimento?: string | null;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "MultaRecebida".
+ */
+export interface MultaRecebida {
+  /**
+   * BIGINT serializado pelo postgres como string; não converter para Number.
+   */
+  id: string;
+  /**
+   * BIGINT serializado pelo postgres como string; não converter para Number.
+   */
+  veiculoId: string;
+  placa: string;
+  autoInfracao: string;
+  dataRecebimento: string;
+  dataInfracao: string;
+  descricao: string;
+  valor: string;
+  dataVencimento: string | null;
+  arquivoNome: string | null;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "ListaMultasRecebidas".
+ */
+export interface ListaMultasRecebidas {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    veiculoId: string;
+    placa: string;
+    autoInfracao: string;
+    dataRecebimento: string;
+    dataInfracao: string;
+    descricao: string;
+    valor: string;
+    dataVencimento: string | null;
+    arquivoNome: string | null;
+  }[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "RespostaMultaRecebida".
+ */
+export interface RespostaMultaRecebida {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    veiculoId: string;
+    placa: string;
+    autoInfracao: string;
+    dataRecebimento: string;
+    dataInfracao: string;
+    descricao: string;
+    valor: string;
+    dataVencimento: string | null;
+    arquivoNome: string | null;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "AlertasDocumentais".
  */
 export interface AlertasDocumentais {
@@ -3912,6 +4012,9 @@ export interface ApiOperations {
   'documentos_post__api_documentos': { body: ApiSchemas['CriarDocumento']; response: ApiSchemas['RespostaDocumento'] };
   'documentos_get__api_documentos_alertas': { body: undefined; response: ApiSchemas['AlertasDocumentais'] };
   'documentos_get__api_documentos_pendencias': { body: undefined; response: ApiSchemas['PendenciasDocumentos'] };
+  'multas_get__api_multas': { body: undefined; response: ApiSchemas['ListaMultasRecebidas'] };
+  'multas_post__api_multas': { body: ApiSchemas['CriarMultaRecebida']; response: ApiSchemas['RespostaMultaRecebida'] };
+  'multas_get__api_multas_id_arquivo': { body: undefined; response: Blob };
   'manutencoes_get__api_manutencoes': { body: undefined; response: ApiSchemas['ListaManutencoes'] };
   'manutencoes_post__api_manutencoes': { body: ApiSchemas['CadastroManutencao']; response: ApiSchemas['RespostaManutencao'] };
   'manutencoes_get__api_manutencoes_indicadores': { body: undefined; response: ApiSchemas['IndicadoresManutencao'] };

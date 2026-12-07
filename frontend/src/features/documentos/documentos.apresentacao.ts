@@ -10,6 +10,7 @@ export type AbaDocumentos =
   | 'MOTORISTAS'
   | 'A_VENCER'
   | 'VENCIDO'
+  | 'MULTAS'
 
 export type SituacaoVisual = 'REGULAR' | 'A_VENCER' | 'HOJE' | 'VENCIDO'
 
@@ -19,6 +20,7 @@ export const ABAS_DOCUMENTOS: { id: AbaDocumentos; nome: string }[] = [
   { id: 'MOTORISTAS', nome: 'Motoristas' },
   { id: 'A_VENCER', nome: 'A vencer' },
   { id: 'VENCIDO', nome: 'Vencidos' },
+  { id: 'MULTAS', nome: 'Multas' },
 ]
 
 export const ROTULO_SITUACAO: Record<SituacaoVisual, string> = {
@@ -49,6 +51,12 @@ export function filtrosDaAba(
   }
   if (aba === 'A_VENCER') filtros.situacao = 'A_VENCER'
   if (aba === 'VENCIDO') filtros.situacao = 'VENCIDO'
+  if (aba === 'MULTAS') {
+    delete filtros.veiculoId
+    delete filtros.motoristaId
+    delete filtros.inicio
+    delete filtros.fim
+  }
 
   return filtros
 }

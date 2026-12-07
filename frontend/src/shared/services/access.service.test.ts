@@ -20,6 +20,25 @@ describe('acesso a detalhes de motoristas', () => {
   )
 })
 
+describe('acesso ao fluxo de escala do motorista', () => {
+  it('permite gerir escalas somente a ADM e GESTOR_FROTA no detalhe do motorista', () => {
+    const caminho = '/gestor/motoristas/12'
+    expect(rotaConhecida(caminho)).toBe(true)
+    expect(perfilPodeAcessar(caminho, 'ADM')).toBe(true)
+    expect(perfilPodeAcessar(caminho, 'GESTOR_FROTA')).toBe(true)
+    for (const perfil of ['SOLICITANTE_INTERNO', 'MOTORISTA', 'ATENDENTE_SVO']) {
+      expect(perfilPodeAcessar(caminho, perfil)).toBe(false)
+    }
+  })
+
+  it.each(['/gestor/motoristas/9223372036854775808', '/gestor/motoristas/invalido'])(
+    'não permite acessar a gestão de escala por detalhe inválido %s', caminho => {
+      expect(rotaConhecida(caminho)).toBe(false)
+      for (const perfil of perfis) expect(perfilPodeAcessar(caminho, perfil)).toBe(false)
+    },
+  )
+})
+
 describe('acesso aos detalhes e edição de solicitações', () => {
   it.each(['/solicitante/minhas-solicitacoes/12', '/solicitante/minhas-solicitacoes/12/editar'])(
     'restaura acesso SOLICITANTE_INTERNO a %s', caminho => {
