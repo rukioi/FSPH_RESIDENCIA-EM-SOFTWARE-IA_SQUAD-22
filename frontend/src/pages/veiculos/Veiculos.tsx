@@ -344,7 +344,7 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
             <option value="TODOS">Todas as categorias</option>
             <option value="ADMINISTRATIVO">Administrativo</option>
             <option value="SVO">SVO</option>
-            <option value="SEM_CATEGORIA">Sem categoria informada</option>
+            <option value="SEM_CATEGORIA">Sem categoria</option>
           </Select>
         </label>
 
