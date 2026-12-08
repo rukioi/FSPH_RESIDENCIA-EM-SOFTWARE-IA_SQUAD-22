@@ -81,6 +81,22 @@ export const indicadoresAbastecimentos = indicadoresAbastecimentosAntesDeConsumo
   data: indicadoresAbastecimentosAntesDeConsumo.shape.data.extend({ consumoPorDistancia }),
 });
 
+/** Agregados adicionais usados somente nos gráficos do dashboard consolidado. */
+export const indicadoresAbastecimentosDashboard = indicadoresAbastecimentos.extend({
+  data: indicadoresAbastecimentos.shape.data.extend({
+    litrosPorMes: z.array(z.object({
+      mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      litros: decimal,
+    })),
+    litrosPorVeiculo: z.array(z.object({
+      veiculoId: identificadorAbastecimento,
+      placa: z.string(),
+      modelo: z.string(),
+      litros: decimal,
+    })),
+  }),
+});
+
 export const notaIndicadoresAntesDeConsumo = 'SCRUM-188: agregação de registros reais no período civil inclusivo, com filtro por veículo. Consumo por distância indisponível até definição da regra.';
 export const notaIndicadoresAbastecimentos = 'SCRUM-188: agregação de registros reais no período civil inclusivo, com filtro por veículo. Consumo cheio a cheio em km/L, com insuficiência explícita.';
 

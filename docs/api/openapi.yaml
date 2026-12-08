@@ -16059,6 +16059,40 @@ components:
                             - trechosValidos
                             - unidade
                             - porVeiculo
+                    litrosPorMes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          mes:
+                            type: string
+                            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+                          litros:
+                            type: string
+                            description: NUMERIC serializado pelo driver como string, preservando precisão.
+                        required:
+                          - mes
+                          - litros
+                    litrosPorVeiculo:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          veiculoId:
+                            type: string
+                            pattern: ^[1-9]\d{0,18}$
+                          placa:
+                            type: string
+                          modelo:
+                            type: string
+                          litros:
+                            type: string
+                            description: NUMERIC serializado pelo driver como string, preservando precisão.
+                        required:
+                          - veiculoId
+                          - placa
+                          - modelo
+                          - litros
                   required:
                     - estado
                     - quantidade
@@ -16068,6 +16102,8 @@ components:
                     - periodoObservado
                     - kmObservadosPorVeiculo
                     - consumoPorDistancia
+                    - litrosPorMes
+                    - litrosPorVeiculo
                 documentos:
                   type: object
                   properties:

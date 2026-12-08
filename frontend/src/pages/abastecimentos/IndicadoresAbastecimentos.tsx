@@ -142,10 +142,6 @@ export function IndicadoresAbastecimentos() {
             <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Distância percorrida</h3><i aria-hidden="true"><IconeGestor nome="veiculos" tamanho={16} /></i></div>
               <p>Distância total indisponível para este recorte.</p>
             </article>
-            <article className="abastecimentos__painel"><div className="abastecimentos__indicador-titulo"><h3>Consumo médio</h3><i aria-hidden="true"><IconeGestor nome="dashboard" tamanho={16} /></i></div>
-              <strong className={dados.consumoPorDistancia.estado === 'DISPONIVEL' ? undefined : 'abastecimentos__indicador-indisponivel'}>{dados.consumoPorDistancia.estado === 'DISPONIVEL'
-                ? formatarDecimal(dados.consumoPorDistancia.valor) + ' km/L' : 'Dados insuficientes'}</strong>
-            </article>
           </div>
       )}
       <section className="abastecimentos__painel" aria-labelledby="evolucao-consumo">

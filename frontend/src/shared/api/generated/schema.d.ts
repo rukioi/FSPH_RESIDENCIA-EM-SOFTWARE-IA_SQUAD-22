@@ -776,6 +776,22 @@ export interface DashboardConsolidado {
                     }
                 )[];
               };
+          litrosPorMes: {
+            mes: string;
+            /**
+             * NUMERIC serializado pelo driver como string, preservando precisão.
+             */
+            litros: string;
+          }[];
+          litrosPorVeiculo: {
+            veiculoId: string;
+            placa: string;
+            modelo: string;
+            /**
+             * NUMERIC serializado pelo driver como string, preservando precisão.
+             */
+            litros: string;
+          }[];
         };
         documentos: {
           criterio: 'ESTADO_ATUAL';
