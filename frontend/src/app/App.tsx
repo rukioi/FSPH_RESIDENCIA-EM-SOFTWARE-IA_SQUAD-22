@@ -55,6 +55,11 @@ const DashboardAdmin = lazy(() =>
     default: module.DashboardAdmin,
   })),
 );
+const SolicitacoesSvoAdm = lazy(() =>
+  import("../pages/administrador/SolicitacoesSvoAdm").then((module) => ({
+    default: module.SolicitacoesSvoAdm,
+  })),
+);
 const Configuracoes = lazy(() =>
   import("../pages/administrador/Configuracoes").then((module) => ({
     default: module.Configuracoes,
@@ -216,6 +221,7 @@ const TriagemSvo = lazy(() =>
 // Páginas administrativas associadas diretamente às rotas
 const paginas: Record<string, ComponentType> = {
   [ROTAS.dashboard]: DashboardAdmin,
+  [ROTAS.svoAdmin]: SolicitacoesSvoAdm,
   [ROTAS.configuracoes]: Configuracoes,
   [ROTAS.auditoria]: Auditoria,
   [ROTAS.documentosAdm]: DocumentosAdm,

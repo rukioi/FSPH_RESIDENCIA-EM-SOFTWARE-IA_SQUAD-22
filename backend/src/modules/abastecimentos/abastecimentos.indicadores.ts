@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { sql } from '../../database/connection.js';
 import { ErroHttp } from '../../shared/http/errors.js';
-import { filtroIndicadoresAbastecimentos, indicadoresAbastecimentos } from './abastecimentos.schemas.js';
+import { filtroIndicadoresAbastecimentos, indicadoresAbastecimentos, indicadoresAbastecimentosDashboard } from './abastecimentos.schemas.js';
 
 type Filtro = z.infer<typeof filtroIndicadoresAbastecimentos>;
 type Janela = { inicio: string; fim: string };
@@ -16,7 +16,7 @@ function medirConsumo(resultado?: ResultadoConsumo) {
 
 const periodoInvalido = () => new ErroHttp(400, 'DADOS_INVALIDOS', 'Informe veículo e datas válidas para os indicadores.');
 
-async function agregarIndicadores(filtro: Filtro, janela?: Janela) {
+async function agregarIndicadores(filtro: Filtro, janela?: Janela, incluirSeriesDashboard = false) {
   return sql.begin('isolation level repeatable read read only', async tx => {
     if (filtro.veiculoId) {
       const [veiculo] = await tx`SELECT id FROM public.veiculo WHERE id = ${filtro.veiculoId}`;
@@ -81,13 +81,31 @@ async function agregarIndicadores(filtro: Filtro, janela?: Janela) {
       veiculoId, ...medirConsumo(porId.get(veiculoId)),
     }));
 
-    return indicadoresAbastecimentos.parse({ data: {
+    const litrosPorMes = incluirSeriesDashboard ? await tx<{mes:string;litros:string}[]>`
+      SELECT to_char(date_trunc('month', a.data_abastecimento), 'YYYY-MM') AS mes,
+        sum(a.litragem)::text AS litros
+      FROM public.abastecimento a ${onde}
+      GROUP BY date_trunc('month', a.data_abastecimento)
+      ORDER BY date_trunc('month', a.data_abastecimento)` : undefined;
+    const litrosPorVeiculo = incluirSeriesDashboard ? await tx<{veiculoId:string;placa:string;modelo:string;litros:string}[]>`
+      SELECT a.veiculo_id::text AS "veiculoId", v.placa::text AS placa, v.modelo::text AS modelo,
+        sum(a.litragem)::text AS litros
+      FROM public.abastecimento a
+      JOIN public.veiculo v ON v.id = a.veiculo_id ${onde}
+      GROUP BY a.veiculo_id, v.placa, v.modelo
+      ORDER BY sum(a.litragem) DESC, v.placa ASC` : undefined;
+
+    const data = {
       estado: totais.quantidade === 0 ? 'SEM_ABASTECIMENTOS' : 'DISPONIVEL',
       quantidade: totais.quantidade, totalLitros: totais.totalLitros, totalCusto: totais.totalCusto,
       custoPorLitro: totais.custoPorLitro, periodoObservado: { inicio: totais.inicio, fim: totais.fim },
       kmObservadosPorVeiculo: leituras,
       consumoPorDistancia: { ...medirConsumo(porId.get(null)), unidade: 'km/L', porVeiculo },
-    } });
+      ...(incluirSeriesDashboard ? { litrosPorMes, litrosPorVeiculo } : {}),
+    };
+    return incluirSeriesDashboard
+      ? indicadoresAbastecimentosDashboard.parse({ data })
+      : indicadoresAbastecimentos.parse({ data });
   });
 }
 
@@ -103,5 +121,5 @@ export async function obterIndicadoresAbastecimentos(params: URLSearchParams) {
 
 /** Converte o período validado do painel nos dias civis abrangidos. */
 export async function obterIndicadoresAbastecimentosDoDashboard(janela: Janela) {
-  return agregarIndicadores({}, janela);
+  return agregarIndicadores({}, janela, true);
 }

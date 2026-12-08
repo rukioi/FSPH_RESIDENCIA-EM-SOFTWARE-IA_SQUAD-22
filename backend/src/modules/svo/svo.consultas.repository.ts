@@ -8,6 +8,7 @@ export interface FiltroSolicitacoes extends ConsultaPagina {
 export interface FiltroOrdens extends ConsultaPagina {
   status?: 'PENDENTE_ALOCACAO' | 'EM_DESLOCAMENTO' | 'EM_TRANSPORTE' | 'CONCLUIDA' | 'CANCELADA';
 }
+export interface FiltroSolicitacoesAdm extends FiltroSolicitacoes { busca?: string }
 
 /** Recebe a string civil selecionada pelo SQL, nunca converte timestamp sem fuso em UTC. */
 function instante(valor: unknown): string | null {
@@ -36,6 +37,43 @@ export async function consultarAcompanhamentoSvo(p: ConsultaPagina) {
     `;
     const [contagem] = await tx`SELECT count(*)::text AS total FROM public.solicitacao_obito`;
     return { data, meta: { page: p.page, limit: p.limit, total: totalSeguro(contagem.total) } };
+  });
+}
+
+/** Lista administrativa somente de leitura; omite telefone, endereço detalhado e dados clínicos. */
+export async function consultarSolicitacoesSvoAdm(f: FiltroSolicitacoesAdm) {
+  const status = f.status ?? null, inicio = f.inicio ?? null, fim = f.fim ?? null;
+  const busca = f.busca ? `%${f.busca}%` : null;
+  return sql.begin('isolation level repeatable read read only', async tx => {
+    const data = await tx`
+      SELECT so.id::text AS id, so.codigo AS protocolo,
+        to_char(so.criado_em, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS criado_em,
+        so.solicitante_nome, so.local_falecimento, u.nome AS atendente_nome,
+        so.status_triagem::text AS status_triagem, oc.status::text AS status_ordem
+      FROM public.solicitacao_obito so
+      LEFT JOIN public.usuario u ON u.id=so.atendente_id
+      LEFT JOIN public.ordem_coleta oc ON oc.solicitacao_obito_id=so.id
+      WHERE (${status}::text IS NULL OR so.status_triagem::text = ${status})
+        AND (${inicio}::date IS NULL OR so.criado_em >= ${inicio}::date)
+        AND (${fim}::date IS NULL OR so.criado_em < (${fim}::date + interval '1 day'))
+        AND (${busca}::text IS NULL OR so.codigo ILIKE ${busca}
+          OR so.solicitante_nome ILIKE ${busca} OR so.local_falecimento ILIKE ${busca})
+      ORDER BY so.criado_em DESC NULLS LAST, so.id DESC
+      LIMIT ${f.limit} OFFSET ${f.offset}
+    `;
+    const [contagem] = await tx`
+      SELECT count(*)::text AS total FROM public.solicitacao_obito so
+      WHERE (${status}::text IS NULL OR so.status_triagem::text = ${status})
+        AND (${inicio}::date IS NULL OR so.criado_em >= ${inicio}::date)
+        AND (${fim}::date IS NULL OR so.criado_em < (${fim}::date + interval '1 day'))
+        AND (${busca}::text IS NULL OR so.codigo ILIKE ${busca}
+          OR so.solicitante_nome ILIKE ${busca} OR so.local_falecimento ILIKE ${busca})
+    `;
+    return { data: data.map(r => ({ id: String(r.id), protocolo: String(r.protocolo),
+      criadoEm: instante(r.criado_em), solicitanteNome: String(r.solicitante_nome),
+      localFalecimento: String(r.local_falecimento), atendenteNome: optTexto(r.atendente_nome),
+      statusTriagem: optTexto(r.status_triagem), statusOrdem: optTexto(r.status_ordem) })),
+    meta: { page: f.page, limit: f.limit, total: totalSeguro(contagem.total) } };
   });
 }
 

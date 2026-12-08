@@ -148,18 +148,6 @@ button:focus-visible {
   background: var(--azul-medio);
   color: #fff;
 }
-/* Marcador amarelo no item ativo */
-.menu__item--ativo::before {
-  content: '';
-  position: absolute;
-  left: -14px;
-  top: 10px;
-  bottom: 10px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: var(--amarelo);
-}
-
 .menu__usuario {
   display: flex;
   align-items: center;

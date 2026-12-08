@@ -12,7 +12,7 @@ import {
   finalizarTriagemController,
 } from './svo.controller.js';
 import {
-  listarSolicitacoesPaginadasController, listarOrdensPaginadasController,
+  listarSolicitacoesPaginadasController, listarSolicitacoesSvoAdmController, listarOrdensPaginadasController,
   detalharSvoController, historicoSvoController, acompanharSvoController,
 } from './svo.consultas.controller.js';
 import { perfisAcompanhamentoSvo } from './svo.consultas.schemas.js';
@@ -38,6 +38,16 @@ export async function svoRoute(
 
   const url = new URL(request.url ?? '/', 'http://localhost');
   const caminho = url.pathname;
+  if (request.method === 'GET' && caminho === '/api/svo/solicitacoes-adm') {
+    if (!autorizarPerfis(usuario, ['ADM'], response)) return;
+    await listarSolicitacoesSvoAdmController(response, url.searchParams);
+    return;
+  }
+  if (request.method === 'GET' && caminho === '/api/svo/dashboard') {
+    if (!autorizarPerfis(usuario, ['ADM', 'ATENDENTE_SVO'], response)) return;
+    await dashboardSvoController(response, url.searchParams);
+    return;
+  }
   if (request.method === 'GET' && caminho === '/api/svo/acompanhamento') {
     if (!autorizarPerfis(usuario, perfisAcompanhamentoSvo, response)) return;
     await acompanharSvoController(response, url.searchParams);
@@ -137,10 +147,6 @@ try {
     return;
   }
   // SCRUM-149: indicadores SVO não compartilham contrato com dashboard institucional.
-  if (request.method === 'GET' && caminho === '/api/svo/dashboard') {
-    await dashboardSvoController(response, url.searchParams);
-    return;
-  }
   if (request.method === 'GET' && caminho === '/api/svo/dashboard/filas') {
     await filasSvoController(response, url.searchParams);
     return;

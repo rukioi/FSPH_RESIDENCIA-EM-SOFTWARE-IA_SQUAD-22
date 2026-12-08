@@ -17,6 +17,7 @@ type ItemMenu = { nome: string; icone: NomeIcone; rota?: string }
 const itensMenu: ItemMenu[] = [
   { nome: 'Dashboard', icone: 'dashboard', rota: ROTAS.dashboard },
   { nome: 'Solicitações', icone: 'solicitacoes', rota: ROTAS.solicitacoesGestor },
+  { nome: 'SVO', icone: 'svo', rota: ROTAS.svoAdmin },
   { nome: 'Calendário', icone: 'calendario', rota: ROTAS.calendarioGestor },
   { nome: 'Veículos', icone: 'veiculos', rota: ROTAS.veiculosGestor },
   { nome: 'Motoristas', icone: 'motoristas', rota: ROTAS.motoristasGestor },

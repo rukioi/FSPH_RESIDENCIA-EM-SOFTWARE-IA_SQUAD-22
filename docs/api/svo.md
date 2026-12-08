@@ -2,19 +2,21 @@
 
 ## Registro telefônico e consulta inicial
 
-Todas as rotas SVO exigem JWT Bearer de usuário ativo. Registro telefônico, triagem, consultas operacionais, dashboard, elegibilidade, despacho e cancelamento exigem o perfil `ATENDENTE_SVO`. A consulta das próprias ordens e as etapas de execução exigem `MOTORISTA`, com vínculo obrigatório por `motorista.usuario_id`. A população comunica ocorrências por telefone, sem conta ou token. O backend extrai `atendente_id` da sessão autenticada, nunca do corpo JSON.
+Todas as rotas SVO exigem JWT Bearer de usuário ativo. Registro telefônico, triagem, consultas operacionais, elegibilidade, despacho e cancelamento exigem o perfil `ATENDENTE_SVO`. O dashboard de indicadores é somente leitura e pode ser consultado por `ATENDENTE_SVO` e `ADM`. A lista administrativa resumida também é somente leitura e exclusiva de `ADM`; ela não inclui telefone, endereço de remoção ou informações clínicas. A consulta das próprias ordens e as etapas de execução exigem `MOTORISTA`, com vínculo obrigatório por `motorista.usuario_id`. A população comunica ocorrências por telefone, sem conta ou token. O backend extrai `atendente_id` da sessão autenticada, nunca do corpo JSON.
 
 | Método | Rota | Responsabilidade |
 | --- | --- | --- |
 | POST | `/api/svo/solicitacoes` | Registrar **somente** ocorrência pendente; não cria ordem de coleta |
 | GET | `/api/svo/solicitacoes` | Consultar até 20 solicitações recentes, sem informação pessoal |
 | GET | `/api/svo/solicitacoes?status=AGUARDANDO_TRIAGEM` | Filtrar por triagem; aceita também CONFIRMADA_SVO e ENCAMINHADA_IML |
+| GET | `/api/svo/solicitacoes-adm` | Lista administrativa paginada, filtrável e somente leitura; perfil ADM |
+| GET | `/api/svo/dashboard?periodo=hoje` | Indicadores agregados; perfis ATENDENTE_SVO e ADM |
 | GET | `/api/svo/ordens-coleta?status=AGUARDANDO_DESPACHO` | Legado: consulta ordens já existentes aguardando despacho |
 | PATCH | `/api/svo/solicitacoes/:id/triagem` | Salvar rascunho sem decidir nem criar ordem |
 | POST | `/api/svo/solicitacoes/:id/triagem` | Finalizar SVO ou IML; ordem apenas para SVO confirmado |
 | PATCH | `/api/svo/ordens-coleta/:id/despachar` | Legado: despacho; refatoração na SCRUM-132 |
 
-Filtros de período, paginação extensiva, detalhe, consulta por ID e histórico pertencem à SCRUM-146. Dashboard de indicadores é SCRUM-149.
+Filtros de período, paginação extensiva, detalhe, consulta por ID e histórico pertencem à SCRUM-146. Dashboard de indicadores é SCRUM-149. A tela administrativa usa uma rota separada para que o acompanhamento gerencial legado continue sem dados pessoais; a triagem permanece exclusiva do atendente SVO.
 
 ## POST /api/svo/solicitacoes
 

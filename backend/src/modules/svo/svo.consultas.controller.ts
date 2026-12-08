@@ -2,11 +2,11 @@ import type { ServerResponse } from 'node:http';
 import { enviarErro, enviarJson } from '../../shared/http/json.js';
 import { registrarFalha } from '../../shared/logging/logger.js';
 import {
-  consultaSvoFiltroSolicitacoes, consultaSvoFiltroOrdens,
+  consultaSvoFiltroSolicitacoes, consultaSvoFiltroOrdens, consultaSvoListaAdm,
   consultaSvoPaginacao, parsePaginacao, svoConsultasSchemas,
 } from './svo.consultas.schemas.js';
 import {
-  consultarSolicitacoesPaginadas, consultarOrdensPaginadas,
+  consultarSolicitacoesPaginadas, consultarOrdensPaginadas, consultarSolicitacoesSvoAdm,
   consultarSolicitacaoDetalhada, consultarOrdemDetalhada, consultarHistoricoSvo, consultarAcompanhamentoSvo,
 } from './svo.consultas.repository.js';
 
@@ -18,6 +18,27 @@ function parametros(params: URLSearchParams): Record<string, string> | null {
     resultado[key] = value;
   }
   return resultado;
+}
+
+/** Lista resumida de solicitações SVO para consulta do perfil ADM. */
+export async function listarSolicitacoesSvoAdmController(response: ServerResponse, params: URLSearchParams): Promise<void> {
+  const raw = parametros(params);
+  const parsed = raw === null ? null : consultaSvoListaAdm.safeParse(raw);
+  if (!parsed?.success) {
+    enviarErro(response, 400, 'DADOS_INVALIDOS', 'Filtros das solicitações SVO inválidos.');
+    return;
+  }
+  const paginacao = parsePaginacao(parsed.data);
+  if (!paginacao) {
+    enviarErro(response, 400, 'DADOS_INVALIDOS', 'Paginação inválida.');
+    return;
+  }
+  try {
+    const resultado = await consultarSolicitacoesSvoAdm({ ...paginacao,
+      status: parsed.data.status, inicio: parsed.data.inicio, fim: parsed.data.fim,
+      busca: parsed.data.busca });
+    enviarJson(response, 200, svoConsultasSchemas.ListaSolicitacoesSvoAdm.parse(resultado));
+  } catch (erro) { erroConsulta(response, erro); }
 }
 
 function erroConsulta(response: ServerResponse, erro: unknown): void {

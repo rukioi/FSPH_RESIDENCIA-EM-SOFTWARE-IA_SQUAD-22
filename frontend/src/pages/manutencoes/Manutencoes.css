@@ -171,3 +171,8 @@ button.manutencoes__indicador:hover { border-color: var(--azul-medio); }
 @media (max-width: 480px) {
   .manutencoes__modal-fechar { top: -9px; right: -8px; }
 }
+
+/* Mantém títulos e cartões no padrão do dashboard ADM/Gestor. */
+.manutencoes h1 { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.2; }
+.manutencoes__card { border-radius: 16px; }
+.manutencoes__modal { border-radius: 16px; }

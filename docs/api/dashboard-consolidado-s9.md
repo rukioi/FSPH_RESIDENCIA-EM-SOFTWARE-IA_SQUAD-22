@@ -27,5 +27,5 @@ Escala, jornada e aptidão para um veículo específico ainda exigem confirmaç�
 ## Outros indicadores e integração
 
 - IND-09. Documentos de veículo e CNHs a vencer incluem as fases MES, SEMANA e HOJE da janela RF46. O total exclui vencidos, que têm contagem própria. O período histórico de viagens não interfere na posição documental atual.
-- Abastecimentos. A visão Gestão reutiliza os [indicadores da SCRUM-188](./abastecimentos.md#indicadores-de-abastecimentos--scrum-188) nos dias civis abrangidos pela seleção, em America/Maceio. O consumo usa trechos cheio a cheio em km/L e informa dados insuficientes quando a janela não contém um trecho válido.
+- Abastecimentos. A visão Gestão reutiliza os [indicadores da SCRUM-188](./abastecimentos.md#indicadores-de-abastecimentos--scrum-188) nos dias civis abrangidos pela seleção, em America/Maceio. Custo, litros, consumo em km/L e as séries `litrosPorMes` (`mes` em `YYYY-MM`) e `litrosPorVeiculo` (`veiculoId`, `placa`, `modelo`, `litros`) usam a mesma janela. Valores NUMERIC permanecem strings decimais. As séries são vazias quando não há registros. O consumo usa trechos cheio a cheio em km/L e informa dados insuficientes quando a janela não contém um trecho válido.
 - A adoção no frontend está na SCRUM-199. A visão consolidada acrescenta campos ao antigo envelope vazio de `/api/dashboard`.

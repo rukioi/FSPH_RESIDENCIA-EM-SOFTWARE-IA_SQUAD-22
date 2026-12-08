@@ -256,13 +256,13 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
 
         <article className="veiculos-indicador">
           <div className="veiculos-indicador__topo">
-            <span>Disponíveis</span>
+            <span>Status disponível</span>
             <span className="veiculos-indicador__icone veiculos-indicador__icone--verde">
               <IconeGestor nome="confirmado" tamanho={18} />
             </span>
           </div>
           <strong>{carregando || erro ? "—" : totalDisponiveis}</strong>
-
+          <small>Status atual do cadastro; não desconta reservas ou categoria SVO.</small>
         </article>
 
         <article className="veiculos-indicador">
