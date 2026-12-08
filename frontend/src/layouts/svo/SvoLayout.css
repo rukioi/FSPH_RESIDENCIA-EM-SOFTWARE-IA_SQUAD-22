@@ -149,18 +149,6 @@
   font-weight: 500;
 }
 
-/* Marcador azul à esquerda do item ativo */
-.svo-shell .svo-menu__item--ativo::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--svo-menu-marcador);
-}
-
 .svo-shell .svo-menu__item--indisponivel {
   cursor: not-allowed;
   opacity: 0.5;
