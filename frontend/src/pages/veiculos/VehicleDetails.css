@@ -58,6 +58,10 @@
 .vehicle-document-status--proxima_do_vencimento { color: #785609; background: #fff5cf; }
 .vehicle-document-status--vencida { color: #a1272c; background: #fdebed; }
 
+.vehicle-details__hero,
+.vehicle-details__panel { border-radius: 16px; }
+.vehicle-details h1 { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.2; }
+
 .vehicle-details__edit, .vehicle-details__actions button, .vehicle-details [role="alert"] button { min-height: 42px; padding: 9px 14px; border: 1px solid var(--borda); border-radius: 7px; background: var(--branco); color: var(--azul-medio); font-weight: 700; }
 .vehicle-details__edit { margin-top: 14px; }
 .vehicle-details__edit:hover, .vehicle-details__actions button:hover { background: var(--fundo); }

@@ -64,7 +64,7 @@ export function DashboardAdmin() {
       <section className="cards-kpis" aria-label="Indicadores">
         <article className="card-kpi"><span>Chamados pendentes</span><strong>{dados.indicadores.pendentes}</strong><small>Fila atual de análise</small><a href="#adm-fila">Ver fila →</a></article>
         <article className="card-kpi"><span>{periodo === 'hoje' ? 'Viagens programadas hoje' : 'Viagens programadas'}</span><strong>{dados.solicitacoesPorStatus.filter(item => item.status === 'AGENDADA' || item.status === 'PRONTA_PARA_INICIAR').reduce((total, item) => total + item.total, 0)}</strong><small>Agendadas ou prontas para iniciar no período</small><a href="#adm-viagens">Ver programação →</a></article>
-        <article className="card-kpi"><span>Veículos disponíveis</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Livres no período · frota administrativa</small><a href="#adm-frota">Ver situação →</a></article>
+        <article className="card-kpi"><span>Veículos livres para viagens</span><strong>{dados.indicadores.veiculosDisponiveis}</strong><small>Frota administrativa · livres durante todo o período selecionado</small><a href="#adm-frota">Ver situação →</a></article>
         <CartaoMotoristasCandidatos disponibilidade={consolidado.disponibilidadeMotoristas} carregando={resumo.loading} falhou={Boolean(resumo.error)} />
       </section>
       <div className="dashboard-modulos">

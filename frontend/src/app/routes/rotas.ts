@@ -10,6 +10,7 @@ export const ROTAS = {
 
   // Administrador
   dashboard: "/admin/dashboard",
+  svoAdmin: "/admin/svo",
   configuracoes: "/admin/configuracoes",
   auditoria: "/admin/auditoria",
 

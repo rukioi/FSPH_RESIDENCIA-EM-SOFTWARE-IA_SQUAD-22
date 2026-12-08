@@ -197,8 +197,8 @@ function GestaoDisponibilidade({ motorista, onAtualizarCadastro }: { motorista: 
     </div>
     {aba !== 'historico' && <>
       <form className="md-filtros" onSubmit={aplicarFiltro}>
-        <label className="md-campo">Início do filtro<input type="datetime-local" min={DATA_MIN} max={DATA_MAX} value={filtroInicio} onChange={e => setFiltroInicio(e.target.value)} /></label>
-        <label className="md-campo">Fim do filtro<input type="datetime-local" min={DATA_MIN} max={DATA_MAX} value={filtroFim} onChange={e => setFiltroFim(e.target.value)} /></label>
+        <label className="md-campo">Início<input type="datetime-local" min={DATA_MIN} max={DATA_MAX} value={filtroInicio} onChange={e => setFiltroInicio(e.target.value)} /></label>
+        <label className="md-campo">Fim<input type="datetime-local" min={DATA_MIN} max={DATA_MAX} value={filtroFim} onChange={e => setFiltroFim(e.target.value)} /></label>
         <div className="md-acoes md-campo--inteiro"><BotaoMotorista type="submit" disabled={salvando}>Filtrar</BotaoMotorista><BotaoMotorista disabled={salvando} onClick={() => { setFiltroInicio(''); setFiltroFim(''); setFiltro({}); setErroFiltro(''); setPaginaEscalas(1); setPaginaAusencias(1); }}>Limpar filtros</BotaoMotorista></div>
       </form>
       <p className="md-ajuda">Datas e horários em America/Maceio (UTC−03:00). O filtro consulta períodos que se sobrepõem ao intervalo informado; início e fim devem ser preenchidos juntos.</p>

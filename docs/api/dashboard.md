@@ -112,8 +112,9 @@ Nem status DISPONIVEL, CNH válida ou ausência de reserva comprovam elegibilida
 Se não houver nenhum motorista cadastrado, zero é uma contagem verdadeira do
 conjunto vazio e o motivo é null. Não se retorna zero em falha de consulta.
 
-`indicadores.veiculosDisponiveis` conta veículos `is_svo=false` com status DISPONIVEL
-e livres para toda a janela, usando a consulta compartilhada de reservas. Veículos
+`indicadores.veiculosDisponiveis` conta veículos `is_svo=false`, não inativados
+(`ativo IS DISTINCT FROM false`), com status DISPONIVEL e livres para toda a janela,
+usando a consulta compartilhada de reservas. Veículos
 marcados SVO ou com marcação indeterminada não são incorporados ao recorte
 administrativo sem decisão. Verifica reservas institucionais ativas e bloqueio
 conservador de SVO EM_DESLOCAMENTO/EM_TRANSPORTE, sem inventar liberação futura.

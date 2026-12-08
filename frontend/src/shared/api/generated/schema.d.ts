@@ -385,6 +385,7 @@ export interface ApiSchemas {
   DespacharSvo: DespacharSvo;
   OrdemDespachada: OrdemDespachada;
   ListaAcompanhamentoSvo: ListaAcompanhamentoSvo;
+  ListaSolicitacoesSvoAdm: ListaSolicitacoesSvoAdm;
   ListaSolicitacoesSvoPaginada: ListaSolicitacoesSvoPaginada;
   ListaOrdensSvoPaginada: ListaOrdensSvoPaginada;
   DetalheSolicitacaoSvo: DetalheSolicitacaoSvo;
@@ -2910,6 +2911,30 @@ export interface ListaAcompanhamentoSvo {
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "ListaSolicitacoesSvoAdm".
+ */
+export interface ListaSolicitacoesSvoAdm {
+  data: {
+    /**
+     * BIGINT serializado pelo postgres como string; não converter para Number.
+     */
+    id: string;
+    protocolo: string;
+    criadoEm: string | null;
+    solicitanteNome: string;
+    localFalecimento: string;
+    atendenteNome: string | null;
+    statusTriagem: ('AGUARDANDO_TRIAGEM' | 'CONFIRMADA_SVO' | 'ENCAMINHADA_IML') | null;
+    statusOrdem: ('PENDENTE_ALOCACAO' | 'EM_DESLOCAMENTO' | 'EM_TRANSPORTE' | 'CONCLUIDA' | 'CANCELADA') | null;
+  }[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "ListaSolicitacoesSvoPaginada".
  */
 export interface ListaSolicitacoesSvoPaginada {
@@ -3862,6 +3887,7 @@ export interface ApiOperations {
   'svo_post__api_svo_solicitacoes_id_triagem': { body: ApiSchemas['FinalizarTriagemSvo']; response: ApiSchemas['TriagemFinalSvo'] };
   'svo_patch__api_svo_ordens_coleta_id_despachar': { body: ApiSchemas['DespacharSvo']; response: ApiSchemas['OrdemDespachada'] };
   'svo_get__api_svo_acompanhamento': { body: undefined; response: ApiSchemas['ListaAcompanhamentoSvo'] };
+  'svo_get__api_svo_solicitacoes_adm': { body: undefined; response: ApiSchemas['ListaSolicitacoesSvoAdm'] };
   'svo_get__api_svo_solicitacoes_paginadas': { body: undefined; response: ApiSchemas['ListaSolicitacoesSvoPaginada'] };
   'svo_get__api_svo_solicitacoes_id_': { body: undefined; response: ApiSchemas['DetalheSolicitacaoSvo'] };
   'svo_get__api_svo_solicitacoes_id_historico': { body: undefined; response: ApiSchemas['HistoricoSvo'] };

@@ -13,7 +13,7 @@
 .menu, .svo-menu { background: var(--azul-escuro); box-shadow: 4px 0 20px #0f1f3812; }
 .menu__marca, .svo-menu__marca { gap: 12px; min-height: 76px; flex-shrink: 0; }
 .menu__item, .svo-menu__item { min-height: 44px; flex-shrink: 0; border-radius: 8px; text-decoration: none; }
-.menu__item--ativo, .svo-menu__item--ativo { background: #ffffff20; box-shadow: inset 3px 0 var(--amarelo); color: #fff; }
+.menu__item--ativo, .svo-menu__item--ativo { background: #ffffff20; color: #fff; }
 .menu__item:disabled { opacity: .55; cursor: default; }
 .menu__grupo { letter-spacing: .08em; font-size: 11px; text-transform: uppercase; color: #b8c9e3; }
 .menu :is(button,a):focus-visible { outline: 2px solid white; outline-offset: -3px; }

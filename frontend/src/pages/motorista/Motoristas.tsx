@@ -908,7 +908,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
             </span>
           </div>
           <strong>{disponiveis}</strong>
-          <small>Status operacional disponível</small>
+          <small>Status cadastral; não valida CNH, vínculo de acesso, reservas ou impedimentos</small>
         </article>
 
         <article className="motoristas-indicador">
