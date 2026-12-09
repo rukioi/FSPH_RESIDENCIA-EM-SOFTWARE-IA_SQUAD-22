@@ -137,16 +137,18 @@ for (const width of [390, 768, 1280]) {
     test('Atualizar dashboard renova todos os dados visíveis', async ({ page }) => {
       const estado = await preparar(page);
       await page.goto('/svo/dashboard');
-      await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['0', '0', '0', '0']);
+      const kpis = page.locator('.svo-dashboard .cards-kpis > .card-kpi > strong');
+      await expect(kpis).toHaveText(['0', '0', '0', '0']);
       await expect(page.getByText('Nenhuma ordem aguardando despacho.', { exact: false })).toBeVisible();
       estado.atualizado = true;
       await page.getByRole('button', { name: 'Atualizar dashboard', exact: true }).click();
-      await expect(page.locator('.svo-dashboard__kpis strong')).toHaveText(['0', '1', '0', '1']);
+      await expect(kpis).toHaveText(['0', '1', '0', '1']);
       const fila = page.getByRole('region', { name: 'Aguardando despacho', exact: true });
       await expect(fila).toContainText('1 ordem que precisa de motorista e veículo');
       await expect(page.getByText('Evento persistido da fixture', { exact: true })).toBeVisible();
       await expect(fila).toContainText('#OC-7');
-      await expect(page.locator('.svo-recentes__item')).toContainText('#OC-7');
+      const recentes = page.getByRole('region', { name: 'Ordens de coleta recentes', exact: true });
+      await expect(recentes.getByRole('listitem')).toContainText('#OC-7');
     });
     test('Limpar filtros descarta datas em edição e aplicadas', async ({ page }) => {
       const estado = await preparar(page);
