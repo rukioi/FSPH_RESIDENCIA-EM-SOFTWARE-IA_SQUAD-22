@@ -85,7 +85,7 @@ export function SvoLayout({ children, usuario }: SvoLayoutProps) {
   const itemsEquipe: ItemMenuLayout[] = [
     { nome: 'Minhas Ordens', icone: 'solicitacoes', rota: ROTAS.svoMinhasOrdens },
   ]
-  const sessao = usuario ?? { id: 0, perfil: 'ATENDENTE_SVO', nome: 'Prévia de desenvolvimento' }
+  const sessao = usuario ?? { id: '0', perfil: 'ATENDENTE_SVO', nome: 'Prévia de desenvolvimento' }
 
   return (
     <AdminLayout
