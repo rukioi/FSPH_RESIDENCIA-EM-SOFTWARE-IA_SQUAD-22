@@ -1,23 +1,57 @@
-import "./AtividadeRecente.css";
-import { Link } from "../../app/routes/router";
-import { ROTAS } from "../../app/routes/rotas";
+import { useState } from 'react';
+import { Link } from '../../app/routes/router';
+import { ROTAS } from '../../app/routes/rotas';
 import type { AtividadesRecentesSvo } from '../../shared/types/svo';
 import { dataCivilSvo } from './apresentacaoSvo';
 
-/** Apresenta eventos persistidos; não reconstrói auditoria a partir de ações locais. */
-export function AtividadeRecente({dados,carregando,erro,tentar}:{dados:AtividadesRecentesSvo|null;carregando:boolean;erro:string;tentar:()=>void}) {
+const ATIVIDADES_POR_PAGINA = 3;
+
+/** Pagina a lista de eventos recentes já devolvida pelo painel SVO. */
+export function AtividadeRecente({ dados, carregando, erro, tentar }: {
+  dados: AtividadesRecentesSvo | null;
+  carregando: boolean;
+  erro: string;
+  tentar: () => void;
+}) {
+  const [paginaEscolhida, setPagina] = useState(1);
+  const eventos = dados?.data ?? [];
+  const totalPaginas = Math.ceil(eventos.length / ATIVIDADES_POR_PAGINA);
+  const pagina = Math.min(paginaEscolhida, Math.max(1, totalPaginas));
+  const inicio = (pagina - 1) * ATIVIDADES_POR_PAGINA;
+
   return (
-    <section className="svo-atividade" aria-labelledby="svo-dashboard-atividade">
-      <header className="svo-atividade__cabecalho"><h2 id="svo-dashboard-atividade">Atividade recente</h2><Link className="svo-atalho" para={ROTAS.notificacoes}>Ver todas</Link></header>
-      <div className="svo-atividade__lista" role="group" aria-label="Eventos recentes"
-        tabIndex={dados && dados.data.length > 4 ? 0 : undefined}>
-        {carregando ? <p className="svo-atividade__vazio" role="status">Carregando atividades…</p> : erro ? <div className="svo-atividade__vazio svo-acoes">
-          <p role="alert">Histórico de atividades indisponível. {erro}</p><button onClick={tentar}>Tentar atividades novamente</button>
-        </div> : dados && (!dados.data.length ? <p className="svo-atividade__vazio">Nenhuma atividade SVO registrada.</p> : dados.data.map(item=><article className="svo-atividade__item" key={item.id}>
-          <span className="svo-atividade__marcador" aria-hidden="true"/><div className="svo-atividade__conteudo"><strong>{item.descricao}</strong><p>{item.usuarioNome ?? 'Responsável não informado'}</p></div>
-          <time dateTime={item.dataHora ?? undefined}>{dataCivilSvo(item.dataHora)}</time>
-        </article>))}
-      </div>
+    <section className="painel-operacional gestor-painel" aria-labelledby="svo-dashboard-atividade">
+      <h2 id="svo-dashboard-atividade">Atividade recente</h2>
+      {carregando && <p role="status">Carregando atividades…</p>}
+      {erro && <div className="gestor-aviso" role="alert">
+        <span>Histórico de atividades indisponível. {erro}</span>
+        <button type="button" onClick={tentar}>Tentar atividades novamente</button>
+      </div>}
+      {!carregando && !erro && dados && (
+        <>
+          <ul className="dashboard-lista" aria-label="Eventos recentes">
+            {eventos.slice(inicio, inicio + ATIVIDADES_POR_PAGINA).map(item => (
+              <li key={item.id}>
+                <span><time dateTime={item.dataHora ?? undefined}>{dataCivilSvo(item.dataHora)}</time> · {item.descricao}
+                  <br />{item.usuarioNome ?? 'Responsável não informado'}</span>
+              </li>
+            ))}
+            {eventos.length === 0 && <li>Nenhuma atividade SVO registrada.</li>}
+          </ul>
+          {totalPaginas > 1 && (
+            <nav className="svo-atividade__paginacao" aria-label="Páginas de atividade recente">
+              <div className="paginacao__botoes">
+                {Array.from({ length: totalPaginas }, (_, indice) => indice + 1).map(numero => (
+                  <button type="button" key={numero} aria-label={`Página ${numero}`}
+                    aria-current={numero === pagina ? 'page' : undefined}
+                    onClick={() => setPagina(numero)}>{numero}</button>
+                ))}
+              </div>
+            </nav>
+          )}
+        </>
+      )}
+      <Link para={ROTAS.notificacoes}>Ver todas</Link>
     </section>
   );
 }

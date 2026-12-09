@@ -2,7 +2,6 @@ import type { ListaOrdensSvo } from '../../shared/types/svo';
 import { Link } from '../../app/routes/router';
 import { ROTAS, rotaOrdemSvo } from '../../app/routes/rotas';
 import { estadosOrdem, nomeStatusSvo } from './apresentacaoSvo';
-import './OrdensColetaRecentes.css';
 
 export type ConsultaRecentes = {
   data: ListaOrdensSvo | null;
@@ -11,78 +10,68 @@ export type ConsultaRecentes = {
   retry: () => void;
 };
 
-type VarianteStatus = 'aguardando' | 'andamento' | 'cancelada' | 'concluida' | 'desconhecido';
+type VarianteStatus = 'amarelo' | 'azul' | 'vermelho' | 'verde' | 'cinza';
 
 function varianteStatus(status: string | null): VarianteStatus {
   switch (status) {
     case 'PENDENTE_ALOCACAO':
-      return 'aguardando';
+      return 'amarelo';
     case 'EM_DESLOCAMENTO':
     case 'EM_TRANSPORTE':
-      return 'andamento';
+      return 'azul';
     case 'CANCELADA':
-      return 'cancelada';
+      return 'vermelho';
     case 'CONCLUIDA':
-      return 'concluida';
+      return 'verde';
     default:
-      return 'desconhecido';
+      return 'cinza';
   }
 }
 
 /** A primeira página da API já vem ordenada por ID decrescente e inclui todos os estados. */
 export function OrdensColetaRecentes({ data, loading, error, retry }: ConsultaRecentes) {
   return (
-    <section className="svo-recentes" aria-labelledby="svo-recentes-titulo">
-      <header className="svo-recentes__cabecalho">
-        <h2 id="svo-recentes-titulo">Ordens de coleta recentes</h2>
-
-        <Link para={ROTAS.svoOrdens} className="svo-recentes__ver-todas">
-          Ver todas
-        </Link>
-      </header>
+    <section id="svo-ordens-recentes" tabIndex={-1} className="painel-operacional gestor-painel" aria-labelledby="svo-recentes-titulo">
+      <h2 id="svo-recentes-titulo">Ordens de coleta recentes</h2>
 
       {loading && <p role="status">Consultando ordens recentes…</p>}
       {error && (
-        <div className="svo-acoes">
-          <p role="alert">{error}</p>
+        <div className="gestor-aviso" role="alert">
+          <span>{error}</span>
           <button type="button" onClick={retry}>Tentar consultar ordens recentes</button>
         </div>
       )}
 
       {!loading && !error && data && (
-        <div className="svo-recentes__lista">
-          {!data.data.length && <p>Nenhuma ordem de coleta registrada.</p>}
+        <ul className="dashboard-lista">
+          {!data.data.length && <li>Nenhuma ordem de coleta registrada.</li>}
 
           {data.data.slice(0, 3).map((ordem) => {
             const variante = varianteStatus(ordem.status);
 
             return (
-              <article key={ordem.id} className="svo-recentes__item">
-                <div>
-                  <div className="svo-recentes__linha">
-                    <strong>{ordem.codigo}</strong>
-
-                    <span className={`svo-recentes__status svo-recentes__status--${variante}`}>
-                      ● {nomeStatusSvo(ordem.status, estadosOrdem)}
-                    </span>
-                  </div>
-
-                  <p>
-                    Solicitação {ordem.solicitacaoCodigo} · Quantidade de corpos:{' '}
-                    {ordem.quantidadeCorpos ?? "não informada"}
-                  </p>
-                </div>
+              <li key={ordem.id} className="svo-dashboard__acoes-linha">
+                <span>
+                  <strong>{ordem.codigo}</strong>{' '}
+                  <span className={`badge badge--${variante}`}>
+                    ● {nomeStatusSvo(ordem.status, estadosOrdem)}
+                  </span>
+                  <br />
+                  Solicitação {ordem.solicitacaoCodigo} · Quantidade de corpos:{' '}
+                  {ordem.quantidadeCorpos ?? "não informada"}
+                </span>
 
                 {/^[1-9]\d*$/.test(ordem.id) && (
-                  <Link para={rotaOrdemSvo(ordem.id)} className="svo-recentes__acao">
+                  <Link para={rotaOrdemSvo(ordem.id)}>
                     Ver ordem
                   </Link>
                 )}
-              </article>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
+      <Link para={ROTAS.svoOrdens}>Ver todas</Link>
     </section>
   );
 }

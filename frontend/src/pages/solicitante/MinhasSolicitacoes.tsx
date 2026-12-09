@@ -324,7 +324,7 @@ export function MinhasSolicitacoes({ usuario }: { usuario: UsuarioSessao }) {
                 <tbody>
                   {pag.visiveis.map((s) => (
                     <tr key={s.id}>
-                      <td className="sol-tabela__ticket">#{s.codigo}</td>
+                      <td className="sol-tabela__ticket">#{s.codigo.replace(/^#+/, '')}</td>
                       <td>{s.criadaEm ? s.criadaEm.slice(0, 10) : '—'}</td>
                       <td>
                         {s.origem} → {s.destino}

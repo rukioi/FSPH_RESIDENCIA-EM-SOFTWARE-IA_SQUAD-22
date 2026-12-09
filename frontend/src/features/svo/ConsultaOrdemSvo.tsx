@@ -21,9 +21,12 @@ export function Consulta<T>({
   return remoto.data === null ? null : children(remoto.data);
 }
 
-export function DadosOrdem({ campos }: { campos: Record<string, string | number | null> }) {
+export function DadosOrdem({ campos, className }: {
+  campos: Record<string, string | number | null>;
+  className?: string;
+}) {
   return (
-    <dl className="svo-campos">
+    <dl className={className ? `svo-campos ${className}` : 'svo-campos'}>
       {Object.entries(campos).map(([nome, valor]) => (
         <div key={nome}>
           <dt>{nome}</dt>

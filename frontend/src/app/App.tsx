@@ -251,14 +251,16 @@ export function App() {
           </div>
         }
       >
-        <AppContent onSessaoConfirmada={setConfirmacao} />
+        <AppContent onSessaoConfirmada={setConfirmacao} tokenConfirmado={confirmacao?.token} />
       </Suspense>
     </NotificacoesProvider>
   );
 }
 function AppContent({
   onSessaoConfirmada,
+  tokenConfirmado,
 }: {
+  tokenConfirmado?: string;
   onSessaoConfirmada: (
     confirmacao: {
       caminho: string;
@@ -406,6 +408,21 @@ function AppContent({
     (rotaConhecida(caminho) &&
       !perfilPodeAcessar(caminho, sessao.perfil))
   ) {
+    if (
+      sessao &&
+      tokenConfirmado &&
+      tokenConfirmado === obterToken() &&
+      ["ATENDENTE_SVO", "MOTORISTA"].includes(sessao.perfil) &&
+      (caminho === ROTAS.svoRaiz || caminho.startsWith("/svo/") ||
+        (caminho === ROTAS.notificacoes && sessao.perfil === "ATENDENTE_SVO")) &&
+      perfilPodeAcessar(caminho, sessao.perfil)
+    ) {
+      return (
+        <SvoLayout usuario={sessao}>
+          <AuthSkeleton caminho={caminho} somenteConteudo />
+        </SvoLayout>
+      );
+    }
     if (
       sessao &&
       ["ADM", "GESTOR_FROTA"].includes(sessao.perfil) &&
@@ -710,7 +727,7 @@ function AppContent({
   if (detalhe) {
     const { id, tela } = detalhe;
     return (
-      <SvoLayout usuario={sessao} key={caminho}>
+      <SvoLayout usuario={sessao}>
         {tela === "solicitacao" && (
           <DetalheSolicitacaoSvo id={id} />
         )}

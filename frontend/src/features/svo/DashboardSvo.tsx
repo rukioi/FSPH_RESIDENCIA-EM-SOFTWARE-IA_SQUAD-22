@@ -2,6 +2,8 @@ import { AguardandoDespacho } from './AguardandoDespacho'
 import { OrdensColetaRecentes, type ConsultaRecentes } from './OrdensColetaRecentes'
 import { ResumoDashboardSvo } from './ResumoDashboardSvo'
 import type { FilasOperacionaisSvo } from '../../shared/types/svo'
+import '../dashboard/Widgets.css'
+import '../../pages/gerente/DashboardGestor.css'
 import './DashboardSvo.css'
 import { navegar } from '../../app/routes/router'
 import { ROTAS, rotaDespachoSvo } from '../../app/routes/rotas'
@@ -21,7 +23,7 @@ export function DashboardSvo({
   const filasAtuais = !filas.loading && !filas.error ? filas.data : null
 
   return (
-    <section className="svo-dashboard">
+    <section className="gestor-dashboard svo-dashboard">
       <ResumoDashboardSvo
         novaSolicitacao={() => navegar(ROTAS.svoNovaSolicitacao)}
       >
@@ -30,14 +32,14 @@ export function DashboardSvo({
         {filas.error && (
           <button
             type="button"
-            className="svo-dashboard__tentar-novamente"
+            className="dashboard-atualizar"
             onClick={onTentarNovamente}
           >
             Tentar novamente
           </button>
         )}
 
-        <div className="svo-dashboard__paineis">
+        <div className="dashboard-modulos svo-dashboard__grade">
           <AguardandoDespacho
             fila={filasAtuais?.aguardandoDespacho ?? null}
             carregando={filas.loading}
