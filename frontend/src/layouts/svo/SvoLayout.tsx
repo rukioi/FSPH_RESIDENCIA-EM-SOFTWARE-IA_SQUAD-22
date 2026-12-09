@@ -59,6 +59,10 @@ export function SvoLayout({ children, usuario }: SvoLayoutProps) {
     if (usuario) conteudo.current?.focus({ preventScroll: true })
   }, [caminho, usuario])
   const preview = telaPreviewSvo(caminho)
+  const detalhe = lerDetalheSvo(caminho)
+  const caminhoAtivo = preview === 'execucao' ? PREVIEW_SVO.equipe
+    : detalhe?.tela === 'execucao' ? ROTAS.svoMinhasOrdens
+      : caminho === ROTAS.svoRaiz ? ROTAS.svoDashboard : caminho
   const equipe = usuario?.perfil === 'MOTORISTA' || preview === 'equipe' || preview === 'execucao'
   const notificacoes = usuario?.perfil === 'ATENDENTE_SVO'
 
@@ -94,7 +98,7 @@ export function SvoLayout({ children, usuario }: SvoLayoutProps) {
         mostrarSair: Boolean(usuario),
         mostrarPerfil: Boolean(usuario),
         cargo: usuario ? equipe ? 'Motorista' : 'Atendente SVO' : 'Prévia de desenvolvimento',
-        caminhoAtivo: caminho === ROTAS.svoRaiz ? ROTAS.svoDashboard : caminho,
+        caminhoAtivo,
         tituloRota: rota => tituloDaPagina(rota),
       }}
     >
