@@ -193,7 +193,7 @@ export function DetalheOrdem({ id }: { id: string }) {
       )}
       <Consulta remoto={remoto}>
         {(o) => (
-          <div className="svo-detalhe">
+          <div className="svo-detalhe svo-detalhe--ordem">
             <div className="svo-detalhe__paineis">
               <Painel titulo="Dados da ordem">
                 <DadosOrdem
@@ -215,11 +215,11 @@ export function DetalheOrdem({ id }: { id: string }) {
                   Motorista: o.motoristaId && '#' + o.motoristaId,
                   Veículo: o.veiculoId && '#' + o.veiculoId,
                 }} />
-                <div className="svo-acoes">
-                  {o.status && ['PENDENTE_ALOCACAO', 'EM_DESLOCAMENTO', 'EM_TRANSPORTE'].includes(o.status) && (
+                {o.status && ['PENDENTE_ALOCACAO', 'EM_DESLOCAMENTO', 'EM_TRANSPORTE'].includes(o.status) && (
+                  <div className="svo-acoes">
                     <ComandoColeta id={id} tipo="cancelar" aoTerminar={atualizar} />
-                  )}
-                </div>
+                  </div>
+                )}
               </Painel>
             </div>
             <Historico key={id} tipo="ordem" id={id} />

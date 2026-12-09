@@ -1,4 +1,5 @@
 import { DatePicker } from '../../shared/components/DatePicker';
+import { Paginacao, usePaginacao } from '../../shared/components/Paginacao';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRemoteData } from '../../shared/api/useRemoteData';
 import { buscarDashboardConsolidado, buscarPendenciasDashboard } from '../../shared/services/dashboard.service';
@@ -39,6 +40,7 @@ export function DashboardAdmin() {
   // O ADM sempre recebe a visão GESTAO; qualquer outra resposta é tratada como ausência de dados.
   const consolidado = resumo.data && resumo.data.visao === 'GESTAO' ? resumo.data : null;
   const dados = consolidado?.gestao ?? null;
+  const atividades = usePaginacao(dados?.indicadores.atividadeRecente ?? [], 3);
   const ultimaAtualizacao = useRef(0);
 
   useEffect(() => {
@@ -56,12 +58,25 @@ export function DashboardAdmin() {
 
   const aplicar = () => {
     const dias = (Date.parse(`${fim}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86400000;
-    if (dias > 0 && dias <= 31) { setErroPeriodo(''); setIntervalo({ inicio, fim }); setPeriodo('personalizado'); } else setErroPeriodo('Informe um intervalo válido de até 31 dias.');
+    if (dias > 0 && dias <= 31) {
+      setErroPeriodo('');
+      setIntervalo({ inicio, fim });
+      setPeriodo('personalizado');
+      atividades.setPagina(1);
+    } else setErroPeriodo('Informe um intervalo válido de até 31 dias.');
   };
+
+  function selecionarPeriodo(valor: Periodo) {
+    setPersonalizadoAberto(valor === 'personalizado');
+    if (valor !== 'personalizado' && valor !== periodo) {
+      setPeriodo(valor);
+      atividades.setPagina(1);
+    }
+  }
 
   return <div className="gestor-dashboard">
     <div className="cabecalho-pagina"><div><h1>Dashboard</h1><p>Visão geral da operação da frota</p></div>
-      <div className="periodo" role="group" aria-label="Período">{periodos.map(([valor, nome]) => <button key={valor} type="button" aria-pressed={periodo === valor} className={`periodo__botao ${periodo === valor ? 'periodo__botao--ativo' : ''}`} onClick={() => valor === 'personalizado' ? setPersonalizadoAberto(true) : (setPersonalizadoAberto(false), setPeriodo(valor))}>{nome}</button>)}</div>
+      <div className="periodo" role="group" aria-label="Período">{periodos.map(([valor, nome]) => <button key={valor} type="button" aria-pressed={periodo === valor} className={`periodo__botao ${periodo === valor ? 'periodo__botao--ativo' : ''}`} onClick={() => selecionarPeriodo(valor)}>{nome}</button>)}</div>
     </div>
     {personalizadoAberto && <div className="dashboard-filtros"><label>Início<DatePicker type="date" value={inicio} onChange={e => setInicio(e.target.value)} /></label><label>Fim exclusivo<DatePicker type="date" value={fim} onChange={e => setFim(e.target.value)} /></label><button type="button" onClick={aplicar}>Aplicar período</button><small>Até 31 dias; a data final não está incluída.</small>{erroPeriodo && <span role="alert">{erroPeriodo}</span>}</div>}
 
@@ -77,7 +92,30 @@ export function DashboardAdmin() {
       </section>
       <div className="dashboard-modulos">
         <section className="painel-operacional gestor-painel"><h2>Visão geral dos chamados</h2><p>Acompanhe as solicitações previstas para o período.</p><DistribuicaoGestor itens={dados.solicitacoesPorStatus} /><Link para={ROTAS.solicitacoesGestor}>Ver solicitações →</Link></section>
-        <section className="painel-operacional gestor-painel"><h2>Atividade recente</h2><p>Últimas movimentações das solicitações do período.</p><ul className="dashboard-lista">{dados.indicadores.atividadeRecente.length ? dados.indicadores.atividadeRecente.map(item => <li key={item.id}><span>{dataCivil(item.dataHora)} · {item.descricao}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.solicitacaoId))}>Ver</Link></li>) : <li>Nenhuma atividade recente neste período.</li>}</ul></section>
+        <section className="painel-operacional gestor-painel dashboard-adm__atividade">
+          <h2>Atividade recente</h2>
+          <p>Últimas movimentações das solicitações do período.</p>
+          <ul className="dashboard-lista">
+            {atividades.visiveis.map(item => (
+              <li key={item.id}>
+                <span>{dataCivil(item.dataHora)} · {item.descricao}</span>
+                <Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.solicitacaoId))}>Ver</Link>
+              </li>
+            ))}
+            {atividades.total === 0 && <li>Nenhuma atividade recente neste período.</li>}
+          </ul>
+          {atividades.totalPaginas > 1 && (
+            <Paginacao
+              pagina={atividades.pagina}
+              totalPaginas={atividades.totalPaginas}
+              de={atividades.de}
+              ate={atividades.ate}
+              total={atividades.total}
+              rotulo="atividades"
+              aoMudar={atividades.setPagina}
+            />
+          )}
+        </section>
         <section className="painel-operacional gestor-painel"><h2 id="adm-frota">Situação da frota</h2><p>Acompanhe a situação atual dos veículos.</p><DistribuicaoGestor itens={dados.veiculosPorStatus} frota /><Link para={ROTAS.veiculosGestor}>Ver veículos →</Link></section>
         <ResumoAbastecimentos dados={consolidado.abastecimentos} />
         <section className="painel-operacional gestor-painel"><h2 id="adm-viagens">Próximas viagens</h2><p>Agendadas ou prontas no período selecionado.</p><ul className="dashboard-lista">{dados.proximasViagens.length ? dados.proximasViagens.map(item => <li key={item.id}><span>{dataCivil(item.data_hora_saida)} · {item.codigo}<br />{item.origem} → {item.destino}<br />{nomeStatus(item.status)}</span><Link para={rotaSolicitacao(ROTAS.solicitacoesGestor, String(item.id))}>Ver</Link></li>) : <li>Nenhuma viagem programada para este período.</li>}</ul></section>

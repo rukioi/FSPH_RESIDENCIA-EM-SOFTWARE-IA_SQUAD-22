@@ -1,5 +1,6 @@
 import { Link } from '../../app/routes/router';
 import { ROTAS } from '../../app/routes/rotas';
+import { AcessoPerfil } from '../gerente/Perfil';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import "./Viagens.css";
@@ -35,6 +36,7 @@ type TripListItem = {
 
 type DriverProfile = {
   displayName: string;
+  email?: string;
   role: string;
   shift: string;
   availability: string;
@@ -700,6 +702,7 @@ function toDriverProfile(raw: unknown): DriverProfile | null {
 
   return {
     displayName: name,
+    email: typeof usuario.email === "string" ? usuario.email : undefined,
     role,
     shift,
     availability,
@@ -1169,7 +1172,16 @@ function HomeScreen({ onViewTrip, onHome, onTrips, onNotifications, onProfile, t
       </header>
       <section className="trips-content">
         <article className="driver-card">
-          <div><span className="eyebrow">{driver?.role ?? "PERFIL"}</span><h2>{driver?.displayName ?? "Dados do perfil indisponíveis"}</h2><p>{driver?.shift ?? ""}</p></div>
+          {driver ? (
+            <AcessoPerfil usuario={{ nome: driver.displayName, email: driver.email }}
+              cargo={driver.role} className="driver-card__perfil">
+              <span>
+                <span className="eyebrow">{driver.role}</span>
+                <strong>{driver.displayName}</strong>
+                <small>{driver.shift}</small>
+              </span>
+            </AcessoPerfil>
+          ) : <div><span className="eyebrow">PERFIL</span><h2>Dados do perfil indisponíveis</h2></div>}
           <span className="availability">{driver?.availability ?? "—"}</span>
         </article>
         <ApiLoadStatus isLoading={isLoading} error={loadError} onRetry={onRetry} />

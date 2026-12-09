@@ -1,13 +1,13 @@
 import { useSidebar } from '../../shared/components/useSidebar'
 import { MarcaInstitucional } from '../../shared/components/MarcaInstitucional'
 import { Sininho } from '../../features/notificacoes/Sininho'
-import { Suspense, useRef } from 'react'
+import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { navegar, useCaminho } from '../../app/routes/router'
 import { ROTAS } from '../../app/routes/rotas'
 import { sair } from '../../shared/services/auth.service'
 import type { UsuarioSessao } from '../../shared/services/auth.service'
-import { Perfil } from '../../pages/gerente/Perfil'
+import { AcessoPerfil } from '../../pages/gerente/Perfil'
 import './GestorLayout.css'
 import { IconeGestor as Icone, type NomeIcone } from '../../shared/components/IconeGestor'
 
@@ -35,7 +35,6 @@ function iniciais(nome: string): string {
 
 /* ---------- Layout ---------- */
 export function GestorLayout({ children, usuario: sessao }: { children: ReactNode; usuario: UsuarioSessao }) {
-  const perfilRef = useRef<HTMLDialogElement>(null)
   const nome = sessao.nome ?? sessao.email ?? 'Usuário'
   const usuario = {
     nome,
@@ -132,14 +131,7 @@ export function GestorLayout({ children, usuario: sessao }: { children: ReactNod
           <div className="cabecalho__direita">
             <Sininho />
 
-            <button type="button" className="cabecalho__usuario" aria-label="Meu perfil" onClick={() => perfilRef.current?.showModal()} disabled={!['ADM', 'GESTOR_FROTA'].includes(sessao.perfil)}>
-              <span className="avatar">{usuario.iniciais}</span>
-              <span className="cabecalho__usuario-texto">
-                <strong>{usuario.nome}</strong>
-                <small>{usuario.cargo}</small>
-              </span>
-              <Icone nome="seta" tamanho={16} />
-            </button>
+            <AcessoPerfil usuario={sessao} cargo={usuario.cargo} />
             <button
               type="button"
               className="botao-icone"
@@ -163,10 +155,6 @@ export function GestorLayout({ children, usuario: sessao }: { children: ReactNod
           </Suspense>
         </main>
       </div>
-      <dialog ref={perfilRef} className="perfil-modal" aria-labelledby="perfil-titulo">
-        <Perfil usuario={sessao} />
-        <button type="button" className="perfil-modal__fechar" onClick={() => perfilRef.current?.close()}>Fechar</button>
-      </dialog>
     </div>
   )
 }

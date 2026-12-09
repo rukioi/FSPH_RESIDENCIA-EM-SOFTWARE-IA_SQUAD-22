@@ -6,6 +6,7 @@ import { ROTAS, rotaOrdemSvo } from '../../app/routes/rotas';
 import { ApiError } from '../../shared/api/errors';
 import { useRemoteData } from '../../shared/api/useRemoteData';
 import { Icone } from '../../shared/components/Icone';
+import { Paginacao, usePaginacao } from '../../shared/components/Paginacao';
 import { buscarMotoristas, type MotoristaDto } from '../../shared/services/motoristas.service';
 import {
   consultarOcupacaoSvo,
@@ -132,6 +133,7 @@ export function DespachoSvo({ id }: { id: string }) {
     () => (recursosAtuais ? montarMotoristas(recursosAtuais.motoristas, frotaAtual) : []),
     [recursosAtuais, frotaAtual],
   );
+  const paginaMotoristas = usePaginacao(motoristas, 4);
   const veiculos = recursosAtuais?.veiculos ?? [];
 
   const quantidade = ordemAtual?.quantidadeCorpos ?? null;
@@ -227,7 +229,7 @@ export function DespachoSvo({ id }: { id: string }) {
             <Consulta remoto={ordem}>
               {o => (
                 <>
-                  <DadosOrdem campos={{
+                  <DadosOrdem className="svo-despachar__resumo" campos={{
                     Ordem: o.codigo,
                     Protocolo: o.solicitacaoCodigo,
                     'Quantidade de corpos': o.quantidadeCorpos,
@@ -273,27 +275,40 @@ export function DespachoSvo({ id }: { id: string }) {
                 </p>
               )}
               {recursosAtuais && (motoristas.length ? (
-                <fieldset className="svo-despachar__opcoes" disabled={bloqueado}>
-                  <legend className="svo-despachar__oculto">Motorista</legend>
-                  {motoristas.map(item => (
-                    <label key={item.id} className="svo-despachar__opcao" data-situacao={item.situacao}>
-                      <input
-                        type="radio"
-                        name="svo-despachar-motorista"
-                        value={item.id}
-                        checked={motoristaId === item.id}
-                        disabled={!item.elegivel}
-                        onChange={() => setMotoristaId(item.id)}
-                      />
-                      <span className="svo-despachar__nome">
-                        <Icone nome="motoristas" tamanho={16} />
-                        {item.nome}
-                      </span>
-                      {item.cnh && <small>{item.cnh}</small>}
-                      <span className="svo-despachar__etiqueta" data-situacao={item.situacao}>{item.rotulo}</span>
-                    </label>
-                  ))}
-                </fieldset>
+                <>
+                  <fieldset className="svo-despachar__opcoes" disabled={bloqueado}>
+                    <legend className="svo-despachar__oculto">Motorista</legend>
+                    {paginaMotoristas.visiveis.map(item => (
+                      <label key={item.id} className="svo-despachar__opcao" data-situacao={item.situacao}>
+                        <input
+                          type="radio"
+                          name="svo-despachar-motorista"
+                          value={item.id}
+                          checked={motoristaId === item.id}
+                          disabled={!item.elegivel}
+                          onChange={() => setMotoristaId(item.id)}
+                        />
+                        <span className="svo-despachar__nome">
+                          <Icone nome="motoristas" tamanho={16} />
+                          {item.nome}
+                        </span>
+                        {item.cnh && <small>{item.cnh}</small>}
+                        <span className="svo-despachar__etiqueta" data-situacao={item.situacao}>{item.rotulo}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  {paginaMotoristas.totalPaginas > 1 && (
+                    <Paginacao
+                      pagina={paginaMotoristas.pagina}
+                      totalPaginas={paginaMotoristas.totalPaginas}
+                      de={paginaMotoristas.de}
+                      ate={paginaMotoristas.ate}
+                      total={paginaMotoristas.total}
+                      rotulo="motoristas"
+                      aoMudar={paginaMotoristas.setPagina}
+                    />
+                  )}
+                </>
               ) : <p>Nenhum motorista retornado pelo servidor.</p>)}
             </div>
           </section>
