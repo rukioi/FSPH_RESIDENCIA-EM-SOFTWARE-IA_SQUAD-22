@@ -70,12 +70,14 @@
 .dashboard-modulos > .painel-operacional a { color: var(--azul-escuro); font-weight: 600; }
 
 /* Grade exclusiva do gestor: os widgets compartilhados mantêm seu contrato visual. */
-.gestor-dashboard { min-width: 0; }
+.gestor-dashboard { width: min(100%, 1400px); min-width: 0; margin-inline: auto; }
 .gestor-dashboard .dashboard-modulos { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
 .gestor-dashboard .gestor-painel { grid-column: span 2; padding: 22px; border-radius: 16px; box-shadow: none; }
 .gestor-dashboard .gestor-painel:nth-child(1),
 .gestor-dashboard .gestor-painel:nth-child(2) { grid-column: span 3; }
+.gestor-dashboard .gestor-painel.dashboard-resumo--abastecimentos { grid-column: span 4; }
 .gestor-dashboard .gestor-painel:last-child { grid-column: 1 / -1; }
+.gestor-dashboard .gestor-painel.dashboard-fila-analise { grid-column: span 2; }
 .gestor-dashboard .gestor-painel h2 { margin: 0; font-size: 17px; line-height: 1.4; }
 .gestor-dashboard .gestor-painel p { font-size: 13px; line-height: 1.6; margin-bottom: 18px; }
 .gestor-dashboard .dashboard-lista { margin: 8px 0 18px; }
@@ -130,6 +132,8 @@
 .gestor-distribuicao--frota { padding-top: 0; }
 @media (max-width: 1200px) {
   .gestor-dashboard .dashboard-modulos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gestor-dashboard .gestor-painel.dashboard-resumo--abastecimentos { grid-column: span 1; }
+  .gestor-dashboard .gestor-painel.dashboard-fila-analise { grid-column: span 1; }
   .gestor-dashboard .gestor-painel,
   .gestor-dashboard .gestor-painel:nth-child(1),
   .gestor-dashboard .gestor-painel:nth-child(2) { grid-column: span 1; }

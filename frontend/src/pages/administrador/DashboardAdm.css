@@ -1,2 +1,7 @@
-/* O Dashboard ADM reutiliza os estilos do Gestor (KpiCards.css, Widgets.css e DashboardGestor.css).
-   Este arquivo fica vazio de propósito para não duplicar regras. */
+.dashboard-adm__atividade .paginacao {
+  padding-inline: 0;
+}
+
+.dashboard-adm__atividade .paginacao__botoes {
+  flex-wrap: wrap;
+}

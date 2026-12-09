@@ -17,10 +17,15 @@ test('SCRUM-149: atividade recente limita resultado sem truncar silenciosamente'
   expect(filtroAtividadesSvo.safeParse({limite:'0'}).success).toBe(false);
 });
 
-test('SCRUM-149: dashboard operacional SVO exclusivo do atendente', () => {
-  for(const path of ['/api/svo/dashboard','/api/svo/dashboard/filas','/api/svo/dashboard/atividades']){
+test('SCRUM-149: dashboard operacional SVO e filas com perfis corretos', () => {
+  const perfisPorRota = new Map([
+    ['/api/svo/dashboard', ['ADM', 'ATENDENTE_SVO']],
+    ['/api/svo/dashboard/filas', ['ATENDENTE_SVO']],
+    ['/api/svo/dashboard/atividades', ['ATENDENTE_SVO']],
+  ]);
+  for(const [path, perfis] of perfisPorRota){
     const itens=operations.filter(o=>o.method==='get'&&o.path===path);
     expect(itens).toHaveLength(1);
-    expect(itens[0]?.perfis).toEqual(['ATENDENTE_SVO']);
+    expect(itens[0]?.perfis).toEqual(perfis);
   }
 });

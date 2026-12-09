@@ -62,7 +62,7 @@ for (const width of [390, 768, 1280]) {
         await expect(page.getByRole('heading', { level: 1, name: titulo, exact: true })).toBeVisible()
         await page.reload({ waitUntil: 'domcontentloaded' })
         await expect(page.getByRole('heading', { level: 1, name: titulo, exact: true })).toBeVisible()
-        await expect(page.locator('.svo-cabecalho__esquerda strong')).toHaveText(path === 'nova-solicitacao' ? 'Nova Solicitação' : titulo)
+        await expect(page.locator('.cabecalho__caminho strong')).toHaveText(path === 'nova-solicitacao' ? 'Nova Solicitação' : titulo)
         await expect(page.getByRole('button', { name: 'Sair' })).toHaveCount(0)
         for (const input of await page.locator('main :is(input, select, textarea, button):visible').all()) {
           await expect(input).toHaveAccessibleName(/.+/)
@@ -73,7 +73,7 @@ for (const width of [390, 768, 1280]) {
         await page.screenshot({ path: join(info.project.outputDir, 'capturas', String(width), path.replaceAll('/', '-') + '.png'), fullPage: true })
         if (width < 900) {
           await page.keyboard.press('Tab')
-          await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+          await expect(page.getByRole('button', { name: 'Expandir menu' })).toBeFocused()
           await page.keyboard.press('Enter')
         }
         await expect(page.locator('nav [aria-current="page"]')).toHaveText(grupo)
@@ -110,7 +110,7 @@ test('expõe os estados alternativos das filas somente quando pedidos pela URL',
 test('navegação móvel, teclado, histórico e formulário de preview', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 })
   await page.goto('/svo-preview')
-  const abrir = page.getByRole('button', { name: 'Abrir menu' })
+  const abrir = page.getByRole('button', { name: /^(Expandir|Recolher) menu$/ })
   await expect(page.getByRole('heading', { name: 'Nova Solicitação SVO' })).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(abrir).toBeFocused()
@@ -119,8 +119,6 @@ test('navegação móvel, teclado, histórico e formulário de preview', async (
   const dashboard = page.getByRole('link', { name: 'Dashboard SVO' })
   await expect(dashboard).toBeFocused()
   expect(await dashboard.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none')
-  await page.keyboard.press('Shift+Tab')
-  await expect(page.locator('#svo-menu').getByRole('button', { name: 'Fechar menu' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(abrir).toBeFocused()
   await expect(dashboard).toHaveCount(0)
@@ -161,13 +159,13 @@ test('decisão local e variantes de conflito, leitura e ocupação no celular', 
 
 test('apresenta a sequência da Sprint 7 e distingue o percurso da equipe', async ({ page }) => {
   await page.goto('/svo-preview')
-  const ajuda = page.getByRole('complementary')
+  const ajuda = page.getByRole('main').getByRole('complementary')
   await expect(ajuda.getByText(/entra na fila Aguardando triagem/)).toBeVisible()
   await expect(ajuda.getByText(/Somente a decisão SVO gera uma ordem/)).toBeVisible()
   await page.getByRole('link', { name: 'Minhas Ordens' }).click()
   await page.getByRole('link', { name: 'Ver execução' }).click()
   await expect(page.getByRole('heading', { name: 'Execução da ordem' })).toBeVisible()
-  await expect(page.locator('.svo-cabecalho__direita strong')).toHaveText('Equipe de coleta')
+  await expect(page.locator('.cabecalho__caminho strong')).toHaveText('Execução da ordem')
   await expect(page.getByRole('button', { name: 'Iniciar execução' })).toBeDisabled()
 })
 

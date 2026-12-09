@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Atalho, Campos, Pagina, Painel, varianteVisual } from './PreviewPainel'
 import { PREVIEW_SVO } from './preview'
+import './DespachoSvo.css'
 
 /** Demonstra as ações de triagem apenas na memória desta tela DEV. */
 export function TriagemPreview() {
@@ -79,8 +80,8 @@ export function DespachoPreview() {
     <p className="svo-aviso">Seleção e confirmação indisponíveis até a consulta de elegibilidade, CNH e ocupação pelo backend. A disponibilidade não é calculada nesta tela.</p>
     {estado === 'loading' && <p role="status">Carregando os recursos para despacho…</p>}
     {estado === 'erro' && <p role="alert">Não foi possível consultar os recursos. Nenhum despacho foi confirmado.</p>}
-    <div className="svo-despacho">
-      <div className="svo-despacho__etapas">
+    <div className="svo-despachar__grade">
+      <div className="svo-despachar__etapas">
         <Painel titulo="1. Resumo da ordem de coleta"><Campos nomes={['Ordem', 'Protocolo', 'Solicitante', 'Canal', 'Data/hora', 'Endereço da ocorrência', 'Status', 'Informações do atendimento']}/></Painel>
         <Painel titulo="2. Selecionar motorista"><label className="svo-campo">Motorista<select disabled><option>Consulta indisponível</option></select></label></Painel>
         <Painel titulo="3. Selecionar veículo"><label className="svo-campo">Veículo SVO<select disabled><option>Consulta indisponível</option></select></label>

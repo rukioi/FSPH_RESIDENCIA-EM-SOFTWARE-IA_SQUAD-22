@@ -21,6 +21,12 @@ export const consultaSvoFiltroSolicitacoes = consultaSvoPaginacao.extend({
   inicio: data.optional(),
   fim: data.optional(),
 }).refine(valor => !valor.inicio || !valor.fim || valor.inicio <= valor.fim, 'Período inválido.');
+export const consultaSvoListaAdm = consultaSvoPaginacao.extend({
+  status: statusTriagem.optional(),
+  inicio: data.optional(),
+  fim: data.optional(),
+  busca: z.string().trim().max(120).optional(),
+}).refine(valor => !valor.inicio || !valor.fim || valor.inicio <= valor.fim, 'Período inválido.');
 export const consultaSvoFiltroOrdens = consultaSvoPaginacao.extend({
   status: statusOrdem.optional(),
 });
@@ -51,6 +57,13 @@ export const svoConsultasSchemas = {
       statusOrdem: statusOrdem.nullable(),
     })),
     meta,
+  }),
+  ListaSolicitacoesSvoAdm: z.object({
+    data: z.array(z.strictObject({
+      id, protocolo: z.string(), criadoEm: instante, solicitanteNome: z.string(),
+      localFalecimento: z.string(), atendenteNome: z.string().nullable(),
+      statusTriagem: statusTriagem.nullable(), statusOrdem: statusOrdem.nullable(),
+    })), meta,
   }),
   ListaSolicitacoesSvoPaginada: z.object({ data: z.array(resumoSolicitacao), meta }),
   ListaOrdensSvoPaginada: z.object({ data: z.array(resumoOrdem), meta }),

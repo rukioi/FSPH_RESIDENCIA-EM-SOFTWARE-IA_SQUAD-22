@@ -95,12 +95,12 @@ test('Notificações preserva a navegação do atendente SVO após o sininho e o
     for (const recarregar of [false, true]) {
       if (recarregar) await page.reload();
       await expect(page.getByRole('heading', { name: 'Notificações', exact: true }).last()).toBeVisible();
-      await expect(page.locator('.svo-menu a[aria-current="page"]')).toHaveText('Notificações');
+      await expect(page.locator('#menu-lateral a[aria-current="page"] .menu__rotulo')).toHaveText('Notificações');
       await expect(page.getByRole('button', { name: 'Todas', exact: true })).toBeEnabled();
       await expect(page.getByText(total + (total === 1 ? ' notificação' : ' notificações'), { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
-    if (width < 901) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    if (width < 901) await page.getByRole('button', { name: 'Expandir menu', exact: true }).click();
     await page.getByRole('link', { name: 'Dashboard SVO', exact: true }).click();
     await expect(page).toHaveURL(/\/svo\/dashboard$/);
   }
@@ -423,12 +423,12 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
     }
     await capturar(motoristaA, 'minhas-ordens');
     {
-      const abrir = motoristaA.getByRole('button', { name: 'Abrir menu' });
+      const abrir = motoristaA.getByRole('button', { name: /^(Expandir|Recolher) menu$/ });
       if (width < 901) {
         await expect(abrir).toHaveAttribute('aria-expanded','false');
         await expect(motoristaA.getByRole('navigation')).toHaveCount(0);
         await abrir.press('Enter');
-        await expect(motoristaA.getByRole('button', { name: 'Fechar menu', exact: true }).and(motoristaA.locator('[aria-controls="svo-menu"]'))).toHaveAttribute('aria-expanded','true');
+        await expect(abrir).toHaveAttribute('aria-expanded','true');
         await expect(motoristaA.locator('nav [aria-current=page]')).toBeFocused();
       }
       await motoristaA.screenshot({ path: info.outputPath('menu-' + width + '.png') });
@@ -438,7 +438,7 @@ for (const width of [390, 768, 1280]) test('Épico 06 — atendimento, duas equi
       }
     }
     await motoristaA.getByRole('link', { name: 'Abrir execução ' + codigo }).press('Enter');
-    await expect(motoristaA.getByRole('main')).toBeFocused();
+    await expect(motoristaA.getByRole('main').locator('.svo-content')).toBeFocused();
     await expect(motoristaA.getByRole('button', { name: 'Iniciar execução' })).toBeDisabled();
     await verificarPermissao(motoristaA, apiOrdens + '/' + id + '/iniciar', 400, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: '{"kmInicial":-1}'});
     const antiga = await context.newPage();

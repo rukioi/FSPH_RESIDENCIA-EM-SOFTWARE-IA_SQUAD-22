@@ -3,6 +3,49 @@ import type postgres from 'postgres';
 import type { EventoAtividade } from '../auditoria/auditoria.service.js';
 import { inserirNotificacao, inserirAtribuicaoViagem } from './notificacoes.repository.js';
 
+const avisosSolicitacaoSvo = {
+  solicitacao_registrada: { titulo: 'Nova solicitação SVO aguardando triagem', categoria: 'atencao' },
+  solicitacao_confirmada: { titulo: 'Solicitação SVO confirmada', categoria: 'sucesso' },
+  triagem_confirmada_svo: { titulo: 'Triagem confirmada · ordem de coleta gerada', categoria: 'sucesso' },
+  triagem_encaminhada_iml: { titulo: 'Triagem encaminhada ao IML', categoria: 'informacao' },
+} as const;
+
+const avisosOrdemSvo = {
+  ordem_despachada: { titulo: 'Ordem de coleta despachada', categoria: 'informacao' },
+  ordem_iniciada: { titulo: 'Execução da ordem de coleta iniciada', categoria: 'informacao' },
+  ordem_transporte: { titulo: 'Ordem de coleta em transporte', categoria: 'informacao' },
+  ordem_concluida: { titulo: 'Ordem de coleta concluída', categoria: 'sucesso' },
+  ordem_cancelada: { titulo: 'Ordem de coleta cancelada', categoria: 'atencao' },
+} as const;
+
+async function notificarAtendentesSvo(tx: postgres.TransactionSql, evento: EventoAtividade) {
+  const { operacao, recursoId } = evento;
+  const solicitacao = Object.hasOwn(avisosSolicitacaoSvo, operacao)
+    ? avisosSolicitacaoSvo[operacao as keyof typeof avisosSolicitacaoSvo]
+    : null;
+  const ordem = Object.hasOwn(avisosOrdemSvo, operacao)
+    ? avisosOrdemSvo[operacao as keyof typeof avisosOrdemSvo]
+    : null;
+  const aviso = solicitacao ?? ordem;
+  if (!aviso) return;
+
+  const idSolicitacao = solicitacao ? tx`${recursoId}::bigint` : tx`(
+    SELECT solicitacao_obito_id FROM public.ordem_coleta WHERE id = ${recursoId}
+  )`;
+
+  const atendentes = await tx<{ id: string }[]>`
+    SELECT u.id::text AS id
+    FROM public.solicitacao_obito s
+    JOIN public.usuario u ON u.id IN (s.atendente_id, s.triado_por_id)
+    WHERE s.id = ${idSolicitacao} AND u.ativo = true AND u.perfil = 'ATENDENTE_SVO'`;
+
+  await inserirNotificacao(
+    tx, atendentes.map(atendente => atendente.id), `svo:${operacao}:${recursoId}`,
+    aviso.titulo, solicitacao ? `Solicitação #SVO-${recursoId}` : `Ordem de coleta #OC-${recursoId}`,
+    aviso.categoria,
+  );
+}
+
 /** Notifica destinatários dos eventos reais na mesma transação, sem dados sensíveis do SVO. */
 export async function notificarAtividades(tx: postgres.TransactionSql, eventos: EventoAtividade[]) {
   for (const evento of eventos) {
@@ -39,5 +82,6 @@ export async function notificarAtividades(tx: postgres.TransactionSql, eventos: 
         evento.operacao === 'ordem_despachada' ? 'Nova demanda atribuída a você' : 'Demanda cancelada',
         `Ordem de coleta #OC-${evento.recursoId}`, 'informacao');
     }
+    await notificarAtendentesSvo(tx, evento);
   }
 }

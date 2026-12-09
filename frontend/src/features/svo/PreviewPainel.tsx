@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from '../../app/routes/router'
 
 export function Pagina({ titulo, descricao, acao, children }: {
   titulo: string; descricao?: string; acao?: ReactNode; children: ReactNode
@@ -24,7 +25,7 @@ export function Campos({ nomes }: { nomes: string[] }) {
 export function Atalho({ href, children, primario = false }: {
   href: string; children: ReactNode; primario?: boolean
 }) {
-  return <a className={'svo-atalho' + (primario ? ' svo-atalho--primario' : '')} href={href}>{children}</a>
+  return <Link className={'svo-atalho' + (primario ? ' svo-atalho--primario' : '')} para={href}>{children}</Link>
 }
 
 /** A variante de apresentação é explícita na URL e nunca representa resposta do servidor. */

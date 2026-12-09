@@ -377,3 +377,48 @@
 .veiculos-foto-input small { color: var(--texto-suave); }
 .veiculos-foto-input__preview { width: min(100%, 280px); max-height: 160px; object-fit: contain; border-radius: 8px; }
 .fornecedor-veiculo { display: grid; gap: 6px; min-width: 0; grid-column: 1 / -1; }
+
+/* Proporções compartilhadas com o dashboard ADM/Gestor. */
+.veiculos-pagina {
+  width: min(100%, 1400px);
+  padding-inline: 0;
+}
+.veiculos-cabecalho {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.veiculos-cabecalho h1 {
+  font-size: 30px;
+  line-height: 1.2;
+}
+.veiculos-indicadores {
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.veiculos-indicador {
+  min-height: 130px;
+  padding: 20px;
+  border-radius: 16px;
+}
+.veiculo-card {
+  border-radius: 16px;
+}
+.veiculos-filtros select,
+.veiculos-busca {
+  height: 42px;
+}
+.veiculos-modal {
+  padding: 24px;
+  border-radius: 16px;
+}
+@container (max-width: 1000px) {
+  .veiculos-indicadores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 600px) {
+  .veiculos-indicadores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

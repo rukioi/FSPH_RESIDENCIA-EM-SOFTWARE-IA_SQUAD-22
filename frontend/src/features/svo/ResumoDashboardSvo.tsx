@@ -11,6 +11,7 @@ import type {
 } from '../../shared/types/svo'
 import { GraficoAtendimentos } from './GraficoAtendimentos'
 import { AtividadeRecente } from './AtividadeRecente'
+import '../dashboard/KpiCards.css'
 
 const periodos: Record<PeriodoDashboardSvo, string> = {
   hoje: 'Hoje',
@@ -23,6 +24,7 @@ const cards = [
     chave: 'aguardandoTriagem',
     icone: 'calendario',
     nome: 'Aguardando triagem',
+    acao: 'Ver fila',
     nota: 'Fila atual, todas as datas',
     url: ROTAS.svoSolicitacoes + '?status=AGUARDANDO_TRIAGEM',
   },
@@ -30,6 +32,7 @@ const cards = [
     chave: 'confirmadasSvo',
     icone: 'auditoria',
     nome: 'Confirmadas SVO',
+    acao: 'Ver confirmadas',
     nota: 'Decisões no período',
     url: ROTAS.svoSolicitacoes + '?status=CONFIRMADA_SVO',
   },
@@ -37,6 +40,7 @@ const cards = [
     chave: 'encaminhadasIml',
     icone: 'documentos',
     nome: 'Encaminhadas ao IML',
+    acao: 'Ver encaminhadas',
     nota: 'Decisões no período',
     url: ROTAS.svoSolicitacoes + '?status=ENCAMINHADA_IML',
   },
@@ -44,8 +48,9 @@ const cards = [
     chave: 'ordensColeta',
     icone: 'solicitacoes',
     nome: 'Ordens de coleta',
+    acao: 'Ver ordens',
     nota: 'Geradas por confirmação no período',
-    url: ROTAS.svoOrdens,
+    ancora: '#svo-ordens-recentes',
   },
 ] as const
 
@@ -102,7 +107,7 @@ export function ResumoDashboardSvo({
 
   return (
     <>
-      <header className="svo-dashboard__cabecalho">
+      <header className="cabecalho-pagina">
         <div>
           <h1>Dashboard SVO</h1>
           <p>Visão geral dos atendimentos</p>
@@ -110,7 +115,7 @@ export function ResumoDashboardSvo({
 
         <div className="svo-dashboard__comandos">
           <div
-            className="svo-dashboard__periodos"
+            className="periodo"
             role="group"
             aria-label="Período dos indicadores"
           >
@@ -119,6 +124,7 @@ export function ResumoDashboardSvo({
                 type="button"
                 key={valor}
                 aria-pressed={periodo === valor}
+                className={periodo === valor ? 'periodo__botao periodo__botao--ativo' : 'periodo__botao'}
                 onClick={() => selecionar(valor as PeriodoDashboardSvo)}
               >
                 {nome}
@@ -128,7 +134,7 @@ export function ResumoDashboardSvo({
 
           <button
             type="button"
-            className="svo-dashboard__nova-solicitacao"
+            className="btn btn--primario"
             onClick={novaSolicitacao}
           >
             <span>+</span> Nova Solicitação
@@ -137,11 +143,11 @@ export function ResumoDashboardSvo({
       </header>
 
       {indicadores.loading && (
-        <p role="status">Carregando indicadores…</p>
+        <p className="gestor-carregando" role="status">Carregando indicadores…</p>
       )}
 
       {indicadores.error && (
-        <div className="svo-acoes">
+        <div className="gestor-aviso">
           <p role="alert">
             Indicadores indisponíveis. {indicadores.error}
           </p>
@@ -151,37 +157,33 @@ export function ResumoDashboardSvo({
         </div>
       )}
 
-      <div className="svo-dashboard__kpis">
+      <div className="cards-kpis">
         {cards.map(card => (
-          <Link
-            className="svo-dashboard__card"
-            key={card.chave}
-            para={card.url}
-          >
-            <span
-              className={`svo-dashboard__card-icone svo-dashboard__card-icone--${card.chave}`}
-            >
-              <Icone nome={card.icone} />
-            </span>
-
-            <div className="svo-dashboard__card-dados">
+          <article className="card-kpi" key={card.chave}>
+            <div className="card-kpi__topo">
               <span>{card.nome}</span>
-              <strong aria-hidden={!dados || undefined}>
-                {dados ? dados.indicadores[card.chave] : '—'}
-              </strong>
-              <small title={dados ? card.nota : undefined}>
-                {dados
-                  ? card.nota
-                  : indicadores.loading
-                    ? 'Carregando indicador'
-                    : 'Indicador indisponível'}
-              </small>
+              <span className={`card-kpi__icone card-kpi__icone--${card.chave === 'aguardandoTriagem' ? 'amarelo' : card.chave === 'confirmadasSvo' ? 'verde' : 'azul'}`} aria-hidden="true">
+                <Icone nome={card.icone} />
+              </span>
             </div>
-          </Link>
+            <strong aria-hidden={!dados || undefined}>
+              {dados ? dados.indicadores[card.chave] : '—'}
+            </strong>
+            <small title={dados ? card.nota : undefined}>
+              {dados
+                ? card.nota
+                : indicadores.loading
+                  ? 'Carregando indicador'
+                  : 'Indicador indisponível'}
+            </small>
+            {'ancora' in card
+              ? <a href={card.ancora}>{card.acao} →</a>
+              : <Link para={card.url}>{card.acao} →</Link>}
+          </article>
         ))}
       </div>
 
-      <div className="svo-dashboard__resumo">
+      <div className="dashboard-modulos svo-dashboard__grade">
         <GraficoAtendimentos
           dados={dados?.visaoGeral ?? null}
           periodo={periodos[periodo]}

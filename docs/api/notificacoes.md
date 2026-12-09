@@ -31,8 +31,13 @@ ausente/alheio, 405 método e 500 técnico genérico. O GET não grava dados.
 
 Solicitação criada/editada/aprovada/recusada/agendada/reagendada avisa ADM/Gestor e
 solicitante; agendamento/reagendamento também avisa o motorista vinculado por
-motorista.usuario_id. Despacho/cancelamento SVO avisa o motorista vinculado, sem
-informações sensíveis. Mudança efetiva do veículo para EM_MANUTENCAO avisa a gestão.
+motorista.usuario_id. Despacho/cancelamento SVO avisa o motorista vinculado.
+Os atendentes SVO ativos que registraram ou finalizaram a triagem recebem avisos
+de registro, decisão de triagem, despacho, início, transporte, conclusão e
+cancelamento. Rascunhos não geram aviso e a ordem gerada pela triagem faz parte
+do aviso de confirmação. Os avisos contêm só o protocolo e o tipo de evento.
+A chave por evento e recurso evita repetição na caixa do mesmo atendente.
+Mudança efetiva do veículo para EM_MANUTENCAO avisa a gestão.
 Avisos e operação confirmam/revertem na mesma transação. Não há backfill de eventos
 históricos nem notificações para contas inativas; destinatários são os atuais no evento.
 

@@ -59,6 +59,25 @@ for (const width of [390,768,1280]) {
     await expect(card).toHaveCount(0);
     await selecionarOpcao(page.getByLabel('Filtrar por status'), 'DISPONIVEL');
     await expect(card).toBeVisible();
+    const categoria = page.getByLabel('Filtrar por categoria');
+    await selecionarOpcao(categoria, 'ADMINISTRATIVO');
+    await expect(card).toBeVisible();
+
+    await sql`UPDATE public.veiculo SET is_svo = NULL WHERE placa = ${`T32E${width}`}`;
+    await page.reload();
+    await page.getByRole('searchbox').fill(`T32E${width}`);
+    await expect(card).toBeVisible();
+    await selecionarOpcao(categoria, 'ADMINISTRATIVO');
+    await expect(card).toHaveCount(0);
+    await page.getByRole('button', {name: 'Limpar filtros'}).click();
+    await page.getByRole('searchbox').fill(`T32E${width}`);
+    await expect(card).toBeVisible();
+    await selecionarOpcao(categoria, 'SVO');
+    await expect(card).toHaveCount(0);
+    await selecionarOpcao(categoria, 'SEM_CATEGORIA');
+    await selecionarOpcao(page.getByLabel('Filtrar situação cadastral'), 'INATIVO');
+    await expect(card).toBeVisible();
+    await expect(page.locator('.veiculos-resultado')).toHaveText(/^1 de \d+ veículos$/);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`veiculos-${width}.png`),fullPage:true});
     const response = await page.request.get('/api/veiculos', {headers: {Authorization: `Bearer ${token}`}});

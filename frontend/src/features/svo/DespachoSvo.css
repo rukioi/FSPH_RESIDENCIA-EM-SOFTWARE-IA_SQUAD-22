@@ -13,26 +13,22 @@
 
 .svo-despachar__grade {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-  gap: 24px;
-  align-items: start;
+  gap: 20px;
 }
 
 .svo-despachar__etapas {
   display: grid;
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
   min-width: 0;
+}
+
+.svo-despachar__etapas > :first-child {
+  grid-column: 1 / -1;
 }
 
 .svo-despachar__lateral {
-  position: sticky;
-  top: 80px;
   min-width: 0;
-}
-
-/* Resumo lateral em uma coluna, como na referência */
-.svo-despachar__lateral .svo-campos {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Cabeçalho de painel com título + subtítulo */
@@ -66,7 +62,7 @@
 /* Cards de motorista e veículo */
 .svo-despachar__opcoes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   min-width: 0;
   margin: 0;
@@ -186,9 +182,11 @@
   color: #a3171a;
 }
 
-/* Coluna "Confirmar despacho" */
+/* Ações do painel de confirmação */
 .svo-despachar__acoes {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
 }
@@ -227,8 +225,21 @@
 }
 
 .svo-despachar__atualizar {
-  border-color: transparent;
   color: var(--svo-despachar-primaria);
+}
+
+@media (min-width: 1100px) {
+  .svo-content dl.svo-campos.svo-despachar__resumo {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr);
+  }
+}
+
+.svo-despachar__etapas .paginacao {
+  padding-inline: 0;
+}
+
+.svo-despachar__etapas .paginacao__botoes {
+  flex-wrap: wrap;
 }
 
 .svo-despachar__cancelar:hover:not(:disabled),
@@ -283,17 +294,17 @@
 }
 
 /* Responsivo */
-@media (max-width: 1100px) {
-  .svo-despachar__grade {
+@media (max-width: 767px) {
+  .svo-despachar__etapas {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .svo-despachar__lateral {
-    position: static;
   }
 }
 
 @media (max-width: 640px) {
+  .svo-despachar__acoes button {
+    flex: 1 1 100%;
+  }
+
   .svo-despachar__cabecalho-painel {
     padding: 12px 16px;
   }

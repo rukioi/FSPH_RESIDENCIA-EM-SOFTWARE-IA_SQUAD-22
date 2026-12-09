@@ -42,8 +42,7 @@
 }
 
 /* ===== Card (Painel) ===== */
-.svo-painel,
-.svo-indicadores section {
+.svo-painel {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--svo-borda);
@@ -288,7 +287,6 @@
 
 /* ===== Campos de leitura (dl) ===== */
 .svo-dupla,
-.svo-indicadores,
 .svo-campos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -368,145 +366,6 @@
 }
 
 /* ===== Indicadores (cards com ícone) ===== */
-.svo-indicadores {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-}
-
-.svo-indicadores section {
-  padding: 16px;
-}
-
-.svo-indicadores h2 {
-  color: var(--svo-suave);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.svo-indicadores strong {
-  display: block;
-  margin: 2px 0;
-  color: var(--svo-texto);
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.svo-indicadores p {
-  color: var(--svo-suave);
-  font-size: 12px;
-}
-
-.svo-indicadores a {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 96px;
-  padding: 16px;
-  border: 1px solid var(--svo-borda);
-  border-radius: var(--svo-raio);
-  background: var(--svo-branco);
-  box-shadow: var(--svo-sombra);
-  color: inherit;
-  text-decoration: none;
-}
-
-.svo-indicadores a:hover {
-  border-color: #b9cdea;
-}
-
-.svo-indicadores a svg {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 10px;
-  border-radius: var(--svo-raio-controle);
-  background: var(--svo-sucesso-suave);
-  color: var(--svo-sucesso);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-}
-
-.svo-indicadores a:nth-child(2) svg {
-  background: var(--svo-alerta-suave);
-  color: var(--svo-alerta);
-}
-
-.svo-indicadores a:nth-child(3) svg {
-  background: var(--svo-info-suave);
-  color: var(--svo-info);
-}
-
-.svo-indicadores a:nth-child(4) svg {
-  background: var(--svo-neutro);
-  color: var(--svo-suave);
-}
-
-/* ===== Gráfico e anel ===== */
-.svo-pagina .svo-grafico {
-  display: grid;
-  place-items: center;
-  min-height: 150px;
-  background: repeating-linear-gradient(to top, var(--svo-borda) 0 1px, transparent 1px 35px);
-}
-
-.svo-pagina .svo-grafico span {
-  padding: 8px;
-  background: var(--svo-branco);
-  color: var(--svo-suave);
-}
-
-.svo-resumo-grafico {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-}
-
-.svo-resumo-grafico div {
-  flex: 1 1 150px;
-}
-
-.svo-anel {
-  display: grid;
-  place-items: center;
-  width: 140px;
-  height: 140px;
-  border: 14px solid var(--svo-neutro);
-  border-radius: 50%;
-  color: var(--svo-texto);
-  font-size: 24px;
-  font-weight: 600;
-}
-
-/* ===== Seletor de período ===== */
-.svo-periodos {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--svo-borda);
-  border-radius: var(--svo-raio-controle);
-  background: var(--svo-branco);
-}
-
-.svo-periodos button {
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--svo-suave);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.svo-periodos button[aria-pressed="true"] {
-  background: var(--svo-primaria);
-  color: #fff;
-}
-
-/* ===== Decisão da triagem ===== */
 .svo-decisao {
   display: flex;
   flex-wrap: wrap;
@@ -626,29 +485,6 @@
   border-radius: 3px;
 }
 
-/* ===== Despacho (duas colunas) ===== */
-.svo-pagina .svo-despacho {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-}
-
-.svo-pagina .svo-despacho__etapas {
-  display: grid;
-  gap: 24px;
-}
-
-.svo-pagina .svo-despacho > .svo-painel .svo-campos,
-.svo-pagina .svo-despacho > .svo-painel .svo-acoes {
-  display: grid;
-  grid-template-columns: 1fr;
-}
-
-.svo-pagina .svo-despacho .svo-acoes a {
-  justify-self: stretch;
-}
-
 /* ===== Dados pendentes ===== */
 .svo-dados-pendentes {
   display: grid;
@@ -748,12 +584,6 @@
 @media (min-width: 1101px) {
   .svo-filtros label:first-child {
     min-width: 265px;
-  }
-}
-
-@media (max-width: 980px) {
-  .svo-pagina .svo-despacho {
-    grid-template-columns: 1fr;
   }
 }
 

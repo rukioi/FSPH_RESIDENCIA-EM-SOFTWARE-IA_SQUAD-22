@@ -2,7 +2,7 @@ import { transicaoOperacaoManutencao, transicaoSchemaManutencao } from './manute
 import { dataHoraInstitucionalSchema } from '../backend/src/modules/solicitacoes/solicitacoes.datas.js';
 import { respostaDisponibilidade } from '../backend/src/modules/solicitacoes/solicitacoes.schemas.js';
 import { indicadoresAbastecimentos, indicadoresAbastecimentosAntesDeConsumo, notasListagemAbastecimentos, parametrosAbastecimentos, abastecimentosSchemas, notaIndicadoresAbastecimentos, notaIndicadoresAntesDeConsumo } from '../backend/src/modules/abastecimentos/abastecimentos.schemas.js';
-import { dashboardConsolidadoAntesDeAbastecimentos, dashboardConsolidadoAntesDeCadastroAusente, dashboardConsolidadoAntesDeCandidatos, dashboardConsolidadoAntesDeCobertura, dashboardConsolidadoAntesDeConsumo, dashboardConsolidadoAntesPeriodoSvo, dashboardConsolidadoAntesRf46, dashboardConsolidadoSchemas, notaDashboardAntesDeAbastecimentos, notaDashboardAntesDeCandidatos, notaDashboardAntesDeConsumo, notaDashboardAntesPeriodoSvo, notaDashboardAntesRf46, notaDashboardConsolidado } from '../backend/src/modules/dashboard/dashboard.consolidado.schemas.js';
+import { dashboardConsolidadoAntesDeAbastecimentos, dashboardConsolidadoAntesDeCadastroAusente, dashboardConsolidadoAntesDeCandidatos, dashboardConsolidadoAntesDeCobertura, dashboardConsolidadoAntesDeConsumo, dashboardConsolidadoAntesDeSeriesAbastecimentos, dashboardConsolidadoAntesPeriodoSvo, dashboardConsolidadoAntesRf46, dashboardConsolidadoSchemas, notaDashboardAntesDeAbastecimentos, notaDashboardAntesDeCandidatos, notaDashboardAntesDeConsumo, notaDashboardAntesPeriodoSvo, notaDashboardAntesRf46, notaDashboardConsolidado } from '../backend/src/modules/dashboard/dashboard.consolidado.schemas.js';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -411,7 +411,9 @@ export function checkCompatibility(previous: Document, current: Document) {
       void coberturaDialect;
       const { $schema: cadastroDialect, ...antesDeCadastroAusente } = z.toJSONSchema(dashboardConsolidadoAntesDeCadastroAusente, { io: 'input' });
       void cadastroDialect;
-      const anteriorReconhecido = [anterior, antesRf46, antesConsumo, antesPeriodoSvo, antesDeCandidatos, antesDeCobertura, antesDeCadastroAusente].some(legado => JSON.stringify(legado) === JSON.stringify(schema));
+      const { $schema: seriesAbastecimentoDialect, ...antesDeSeriesAbastecimentos } = z.toJSONSchema(dashboardConsolidadoAntesDeSeriesAbastecimentos, { io: 'input' });
+      void seriesAbastecimentoDialect;
+      const anteriorReconhecido = [anterior, antesRf46, antesConsumo, antesPeriodoSvo, antesDeCandidatos, antesDeCobertura, antesDeCadastroAusente, antesDeSeriesAbastecimentos].some(legado => JSON.stringify(legado) === JSON.stringify(schema));
       if (anteriorReconhecido && JSON.stringify(candidate) === JSON.stringify(atual)) {
         candidate = structuredClone(schema);
       }

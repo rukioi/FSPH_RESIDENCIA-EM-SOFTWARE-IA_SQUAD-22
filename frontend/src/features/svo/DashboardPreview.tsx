@@ -1,6 +1,10 @@
 import { useState } from 'react'
-import { Atalho, Pagina, Painel } from './PreviewPainel'
 import { PREVIEW_SVO } from './preview'
+import { Link } from '../../app/routes/router'
+import '../dashboard/KpiCards.css'
+import '../dashboard/Widgets.css'
+import '../../pages/gerente/DashboardGestor.css'
+import './DashboardSvo.css'
 
 const indicadores = [
   { nome: 'Aguardando triagem', destino: PREVIEW_SVO.solicitacoes, icone: 'M5 3h14 M5 21h14 M7 3v4l5 5-5 5v4 M17 3v4l-5 5 5 5v4' },
@@ -14,29 +18,40 @@ const indicadores = [
 /** Mostra os períodos e destinos do painel sem gerar indicadores locais. */
 export function DashboardPreview() {
   const [periodo, setPeriodo] = useState('Hoje')
-  return <Pagina titulo="Dashboard SVO" descricao="Visão geral dos atendimentos" acao={
-    <div className="svo-acoes">
-      <div className="svo-periodos" role="group" aria-label="Período">
+  return <div className="gestor-dashboard svo-dashboard">
+    <header className="cabecalho-pagina">
+    <div><h1>Dashboard SVO</h1><p>Visão geral dos atendimentos</p></div>
+    <div className="svo-dashboard__comandos">
+      <div className="periodo" role="group" aria-label="Período">
         {['Hoje', '7 dias', '30 dias'].map(valor => <button type="button" key={valor}
+          className={periodo === valor ? 'periodo__botao periodo__botao--ativo' : 'periodo__botao'}
           aria-pressed={periodo === valor} onClick={() => setPeriodo(valor)}>{valor}</button>)}
       </div>
-      <Atalho href={PREVIEW_SVO.nova} primario>+ Nova solicitação</Atalho>
+      <Link para={PREVIEW_SVO.nova} className="btn btn--primario">+ Nova solicitação</Link>
     </div>
-  }>
+    </header>
     <p className="svo-aviso">Indicadores indisponíveis. A consulta por período depende da integração com o backend; selecionar um período nesta prévia não consulta dados.</p>
-    <div className="svo-indicadores">{indicadores.map(({ nome, destino, icone }) =>
-      <a key={nome} href={destino}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={icone}/></svg>
-        <div><h2>{nome}</h2><strong aria-hidden="true">—</strong><p>Dados indisponíveis no momento</p>
+    <div className="cards-kpis svo-dashboard__kpis-previa">{indicadores.map(({ nome, destino, icone }) =>
+      <article key={nome} className="card-kpi">
+        <div className="card-kpi__topo"><span>{nome}</span>
+          <span className="card-kpi__icone card-kpi__icone--azul"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d={icone}/></svg></span>
+        </div>
+        <strong aria-hidden="true">—</strong><small>Dados indisponíveis no momento</small>
           <small>{nome === 'Aguardando triagem' ? 'Fila atual · independente do período'
-            : nome === 'Aguardando despacho' || nome === 'Prontas para iniciar' ? 'Fila atual' : `Período: ${periodo}`}</small></div></a>)}</div>
-    <div className="svo-dupla">
-      <Painel titulo="Visão geral dos atendimentos"><small>{periodo}</small>
-        <div className="svo-resumo-grafico"><span className="svo-anel" aria-hidden="true">—</span>
+            : nome === 'Aguardando despacho' || nome === 'Prontas para iniciar' ? 'Fila atual' : `Período: ${periodo}`}</small>
+        {nome === 'Aguardando despacho' ? <a href="#svo-fila-despacho">Ver fila de despacho →</a>
+          : nome === 'Ordens de coleta' ? <a href="#svo-ordens-recentes">Ver ordens →</a>
+          : <Link para={destino}>{nome === 'Aguardando triagem' ? 'Ver fila' : destino === PREVIEW_SVO.ordens ? 'Ver ordens' : 'Ver solicitações'} →</Link>}
+      </article>)}</div>
+    <div className="dashboard-modulos svo-dashboard__grade">
+      <section className="painel-operacional gestor-painel"><h2>Visão geral dos atendimentos</h2><small>{periodo}</small>
+        <div className="gestor-distribuicao"><div className="gestor-donut svo-dashboard__donut-previa" aria-hidden="true"><div><strong>—</strong></div></div>
           <div><p>Dados indisponíveis no momento</p><small>Aguardando triagem · Confirmadas SVO · Encaminhadas ao IML</small></div></div>
-      </Painel>
-      <Painel titulo="Atividade recente"><p>Histórico de atividades indisponível no momento.</p></Painel>
-      <Painel titulo="Aguardando despacho"><p>Consulta de ordens indisponível.</p><Atalho href={PREVIEW_SVO.ordens}>Ver ordens de coleta</Atalho></Painel>
-      <Painel titulo="Ordens de coleta recentes"><p>Dados indisponíveis no momento.</p><Atalho href={PREVIEW_SVO.ordens}>Ver todas</Atalho></Painel>
+        <Link para={PREVIEW_SVO.solicitacoes}>Ver solicitações →</Link>
+      </section>
+      <section className="painel-operacional gestor-painel"><h2>Atividade recente</h2><p>Histórico de atividades indisponível no momento.</p></section>
+      <section id="svo-fila-despacho" tabIndex={-1} className="painel-operacional gestor-painel"><h2>Aguardando despacho</h2><p>Consulta de ordens indisponível.</p><Link para={PREVIEW_SVO.ordens}>Ver ordens de coleta</Link></section>
+      <section id="svo-ordens-recentes" tabIndex={-1} className="painel-operacional gestor-painel"><h2>Ordens de coleta recentes</h2><p>Dados indisponíveis no momento.</p><Link para={PREVIEW_SVO.ordens}>Ver todas</Link></section>
     </div>
-  </Pagina>
+  </div>
 }

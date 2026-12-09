@@ -1,4 +1,4 @@
-import { indicadoresAbastecimentos, indicadoresAbastecimentosAntesDeConsumo } from '../abastecimentos/abastecimentos.schemas.js';
+import { indicadoresAbastecimentosDashboard, indicadoresAbastecimentos, indicadoresAbastecimentosAntesDeConsumo } from '../abastecimentos/abastecimentos.schemas.js';
 import { z } from 'zod';
 import { dados,id } from '../../shared/contract/schemas.js';
 import { dashboardSchemas } from './dashboard.schemas.js';
@@ -9,7 +9,7 @@ const alertaAnterior=z.object({estado:z.literal('INDISPONIVEL'),valor:z.null(),m
 const gestao=z.object({visao:z.literal('GESTAO'),gestao:dashboardSchemas.DashboardGestorIndicadores.shape.data,
   viagens:z.object({criterio:z.literal('dataInicio'),quantidade,porStatus:z.array(z.object({status:z.string().nullable(),total:quantidade})),
     proximas:z.array(z.object({id,solicitacaoId:id,saida:z.string(),status:z.string(),veiculoId:id.nullable(),motoristaId:id.nullable()}))}),
-  abastecimentos:indicadoresAbastecimentos.shape.data,
+  abastecimentos:indicadoresAbastecimentosDashboard.shape.data,
   documentos:z.object({criterio:z.literal('ESTADO_ATUAL'),vencidos:quantidade,vencemHoje:quantidade,alertas:z.object({estado:z.literal('DISPONIVEL'),valor:quantidade})})});
 const svo=z.object({visao:z.literal('SVO'),operacional:svoDashboardSchemas.DashboardOperacionalSvo,
   filas:svoDashboardSchemas.FilasOperacionaisSvo,atividades:svoDashboardSchemas.AtividadesRecentesSvo.shape.data});
@@ -48,6 +48,14 @@ const gestaoAtual = gestaoComCobertura.extend({ disponibilidadeMotoristas });
 export const dashboardConsolidadoSchemas = {
   DashboardConsolidado: dados(z.discriminatedUnion('visao', [gestaoAtual, svoComPeriodoPersonalizado])),
 };
+
+const gestaoAntesDeSeriesAbastecimentos = gestaoAtual.extend({
+  abastecimentos: indicadoresAbastecimentos.shape.data,
+});
+export const dashboardConsolidadoAntesDeSeriesAbastecimentos = dados(z.discriminatedUnion('visao', [
+  gestaoAntesDeSeriesAbastecimentos,
+  svoComPeriodoPersonalizado,
+]));
 
 // O painel pode receber um resumo anterior à adoção do indicador. Um indicador presente continua validado.
 export const dashboardConsolidadoParaLeitura = dados(z.discriminatedUnion('visao', [

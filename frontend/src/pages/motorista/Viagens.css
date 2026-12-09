@@ -1,28 +1,16 @@
 * { box-sizing: border-box; }
 
-:root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #102e56;
-  background: #eaf0f5;
+.login-page,
+.trips-page {
+  font-family: 'Lato', system-ui, sans-serif;
+  color: var(--texto, #0f1f38);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-html, body, #root {
-  width: 100%;
-  min-width: 320px;
-  min-height: 100%;
-  margin: 0;
-}
-
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: #eaf0f5;
-}
-
-button, input { font: inherit; }
+.login-page :is(button, input),
+.trips-page :is(button, input) { font: inherit; }
 
 .login-page {
   min-height: 100vh;
@@ -181,7 +169,7 @@ button, input { font: inherit; }
   border-radius: 28px;
   background: #f7f8fa;
   color: #17243a;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Lato', system-ui, sans-serif;
   box-shadow: 0 18px 46px rgba(22, 43, 68, .16);
 }
 
@@ -225,6 +213,21 @@ button, input { font: inherit; }
 
 .eyebrow { color: #58718e; font-size: 12px; }
 .driver-card h2, .next-trip-card h2 { margin: 9px 0 3px; font-size: 16px; }
+.driver-card__perfil {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.driver-card__perfil > svg { flex: none; }
+.driver-card__perfil strong { display: block; margin: 9px 0 3px; font-size: 16px; }
+.driver-card__perfil small { display: block; color: #58718e; font-size: 13px; }
 .driver-card p, .upcoming-date { margin: 0; color: #58718e; font-size: 13px; }
 
 .availability, .status-pill {

@@ -9,6 +9,7 @@ import { Icone } from '../../shared/components/Icone'
 import type { NomeIcone } from '../../shared/components/Icone'
 import { sair } from '../../shared/services/auth.service'
 import type { UsuarioSessao } from '../../shared/services/auth.service'
+import { AcessoPerfil } from '../../pages/gerente/Perfil'
 import '../gestor/GestorLayout.css'
 
 const itensMenu: { nome: string; icone: NomeIcone; rota?: string }[] = [
@@ -96,14 +97,7 @@ export function SolicitanteLayout({ children, usuario: sessao }: { children: Rea
           <div className="cabecalho__direita">
             <Sininho />
 
-            <button type="button" className="cabecalho__usuario">
-              <span className="avatar">{usuario.iniciais}</span>
-              <span className="cabecalho__usuario-texto">
-                <strong>{usuario.nome}</strong>
-                <small>{usuario.cargo}</small>
-              </span>
-              <Icone nome="seta" tamanho={16} />
-            </button>
+            <AcessoPerfil usuario={sessao} cargo={usuario.cargo} />
             <button
               type="button"
               className="botao-icone"

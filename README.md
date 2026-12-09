@@ -4,6 +4,103 @@ Aplicação da Fundação de Saúde Parreiras Horta: React/Vite e backend modula
 Node.js/TypeScript com npm workspaces. A refatoração #22 organiza a base existente;
 não entrega todos os requisitos funcionais.
 
+## Manual do usuário
+
+O sistema da Fundação de Saúde Parreiras Horta (FSPH) reúne a gestão de frota,
+as solicitações de transporte e a operação do Serviço de Verificação de Óbito
+(SVO). Use o endereço informado pela equipe para o seu ambiente. O endereço
+configurado no Netlify é [fshp.netlify.app/login](https://fshp.netlify.app/login).
+Se ele estiver indisponível, solicite à equipe a URL de homologação. Para
+instalação local, consulte [Desenvolvimento](#desenvolvimento).
+
+### Entrar no sistema
+
+1. Abra a tela de login e entre com o e-mail e a senha da conta fornecida pela
+   equipe responsável.
+2. Use o menu do seu perfil para abrir a área de trabalho. Em telas menores,
+   abra o menu pelo botão de navegação quando ele estiver recolhido.
+3. Ao concluir, use **Sair**. Em um computador compartilhado, encerre a sessão
+   antes de deixar o equipamento.
+
+| Perfil | Por onde começar |
+| --- | --- |
+| Administrador (ADM) | **Dashboard**, **Configurações** e **Auditoria**. |
+| Gestor de Frota | **Solicitações** e **Calendário** para operar os pedidos. **Veículos**, **Motoristas**, **Documentos**, **Abastecimentos**, **Manutenções** e **Fornecedores** para gerir a frota. |
+| Solicitante | **Nova Solicitação** para abrir um pedido e **Minhas Solicitações** para acompanhar os pedidos da própria conta. |
+| Motorista | Área do Motorista para acompanhar viagens atribuídas e abrir **Minhas Ordens** quando houver acesso a ordens SVO. |
+| Atendente SVO | **Dashboard SVO**, **Nova Solicitação**, **Solicitações** e **Ordens de Coleta**. |
+
+### Administrador
+
+1. Abra **Configurações** para cadastrar ou editar contas. Confira o perfil
+   antes de confirmar a alteração. Para suspender o acesso, use a ação de
+   inativação disponível na lista de usuários.
+2. Use **Auditoria** para consultar as atividades registradas. Revise os filtros
+   antes de procurar uma ação específica.
+3. Para operar solicitações ou consultar a frota, use os módulos correspondentes
+   no menu administrativo. As ações disponíveis dependem do módulo e do registro.
+
+### Gestor de Frota
+
+1. Em **Solicitações**, abra o pedido pelo protocolo. Confira o trajeto, a data e a
+   quantidade de passageiros antes de aprovar ou reprovar. Preencha a justificativa
+   quando for solicitada.
+2. Para agendar, confirme o período e selecione o veículo e o motorista disponíveis.
+   Abra **Calendário** para conferir as reservas e acompanhar alterações. Depois
+   da execução, abra a viagem concluída para revisar a quilometragem e as evidências
+   antes de validar.
+3. Em **Veículos** ou **Motoristas**, combine a busca com os filtros e abra a ficha
+   para conferir o cadastro. Em Veículos, **Sem categoria** identifica classificação
+   ausente. A situação cadastral aparece em um filtro próprio.
+4. Em **Fornecedores**, use **Cadastrar fornecedor** para registrar uma locadora.
+   No cadastro ou na edição de um veículo locado, selecione o fornecedor
+   correspondente. Confira o vínculo na ficha do veículo.
+5. Em **Abastecimentos**, use **Registrar abastecimento** e informe veículo, data,
+   litragem e gasto. Preencha a quilometragem quando disponível e siga a tela
+   para anexar o comprovante. Consulte o histórico e os indicadores pelo módulo.
+6. Use **Documentos** para consultar vencimentos e histórico, **Manutenções** para
+   acompanhar o estado da frota e **Relatórios** para consultar os dados consolidados.
+
+### Solicitante
+
+1. Abra **Nova Solicitação** e informe origem, destino, finalidade, data e horário
+   da saída e quantidade de passageiros. Revise e envie.
+2. Guarde o protocolo exibido e abra **Minhas Solicitações** para acompanhar a
+   decisão, a alocação e o andamento. Use os filtros se a lista tiver muitos pedidos.
+3. Se o pedido depender de correção ou se o horário mudar, informe o protocolo à
+   equipe de frota para orientar a alteração conforme a situação do registro.
+
+### Motorista
+
+1. Abra uma viagem atribuída à sua conta e confira trajeto, horário e veículo.
+2. Quando a ação estiver disponível, escolha **Iniciar viagem**. Informe a leitura
+   inicial do odômetro e adicione a foto solicitada.
+3. Ao concluir o trajeto, escolha **Finalizar viagem**, informe a leitura final e
+   adicione a evidência pedida pela tela. Confira a confirmação e o status da viagem.
+4. Para uma ordem SVO atribuída, abra **Minhas Ordens**, selecione a ordem e siga
+   as ações que aparecerem para a etapa atual.
+
+### Atendente SVO
+
+1. Em **Nova Solicitação**, registre os dados do atendimento telefônico e guarde
+   o protocolo. Em **Solicitações**, abra o atendimento e escolha **Realizar triagem**.
+2. Salve o andamento se precisar continuar mais tarde. Na decisão final, confira
+   os dados antes de confirmar SVO ou encaminhar ao IML. A confirmação SVO gera
+   ordem de coleta. O encaminhamento ao IML encerra a triagem sem gerar essa ordem.
+3. Abra **Ordens de Coleta** e selecione a ordem pendente para preparar o despacho.
+   Confira a capacidade e os recursos disponíveis antes de confirmar a alocação.
+   Acompanhe o status da ordem na listagem.
+
+### Se algo não aparecer ou não salvar
+
+| Situação | Como conferir |
+| --- | --- |
+| Login recusado | Confira o endereço do ambiente e o e-mail. Peça ao administrador para verificar o perfil e se a conta está ativa. |
+| Uma ação não aparece | Confira se entrou com o perfil correto e se o registro está na etapa em que a ação é permitida. |
+| A busca não encontra o registro | Limpe os filtros ou amplie o período antes de buscar pelo protocolo, placa ou nome. |
+| Falha ao enviar | Leia a mensagem, corrija os campos indicados e confira a lista antes de reenviar se houver dúvida sobre a gravação. |
+| Problema persiste | Informe à equipe responsável a tela, o horário, o protocolo e a mensagem exibida. Remova dados pessoais e senhas de capturas. |
+
 ## Desenvolvimento
 
 Node.js ^22.13, ^24 ou >=26 e npm >=10 (CI usa Node 24). Na raiz:
@@ -151,6 +248,9 @@ disco local continua dependendo de hospedagem persistente própria, e não deve 
 considerado armazenamento durável na Vercel.
 
 ## Estado e limites
+
+Esta seção registra o recorte técnico da refatoração #22. O manual acima
+descreve as jornadas disponíveis na versão atual do sistema.
 
 Login consulta public.usuario com bcrypt; JWT HS256/sub/exp, sessão atual sem cache
 e listas de autorização preservadas. Somente token usa sessionStorage. Cinco eventos

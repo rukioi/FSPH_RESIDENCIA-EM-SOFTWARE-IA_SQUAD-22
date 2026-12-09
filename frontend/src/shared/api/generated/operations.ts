@@ -260,6 +260,10 @@ export const apiOperations = {
     "method": "GET",
     "path": "/api/svo/acompanhamento"
   },
+  "svo_get__api_svo_solicitacoes_adm": {
+    "method": "GET",
+    "path": "/api/svo/solicitacoes-adm"
+  },
   "svo_get__api_svo_solicitacoes_paginadas": {
     "method": "GET",
     "path": "/api/svo/solicitacoes/paginadas"

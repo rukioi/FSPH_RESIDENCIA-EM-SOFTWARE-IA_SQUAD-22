@@ -54,7 +54,8 @@ async function preparar(page:Page, conflito=false) {
   return state
 }
 async function abrir(page:Page,id='7'){
-  await page.locator('.svo-despacho__item').filter({hasText:'#OC-'+id}).getByRole('button',{name:'Preparar despacho'}).press('Enter')
+  const fila = page.getByRole('region', { name: 'Aguardando despacho', exact: true })
+  await fila.getByRole('listitem').filter({hasText:'#OC-'+id}).getByRole('button',{name:'Preparar despacho'}).press('Enter')
   const modal=page.getByRole('dialog',{name:'Preparar despacho'})
   await expect(modal).toBeVisible()
   return modal
@@ -86,7 +87,8 @@ for(const width of [390,768,1280])test(`despacho usa capacidade real e mantém S
   await modal.getByRole('button',{name:'Confirmar despacho',exact:true}).press('Enter')
   await expect(modal).toHaveCount(0)
   await expect.poll(()=>state.recursos).toBeGreaterThan(before)
-  await expect(page.locator('.svo-despacho__item').filter({hasText:'#OC-7'})).toHaveCount(0)
+  const fila = page.getByRole('region', { name: 'Aguardando despacho', exact: true })
+  await expect(fila.getByRole('listitem').filter({hasText:'#OC-7'})).toHaveCount(0)
   const reopened=await abrir(page,'8')
   await expect(reopened.locator('input[name="svo-veiculo"][value="2"]')).toBeEnabled()
   await expect(reopened.locator('label:has(input[name="svo-veiculo"][value="2"])')).toContainText('1/4')
@@ -94,7 +96,8 @@ for(const width of [390,768,1280])test(`despacho usa capacidade real e mantém S
   await expect(reopened.getByText('Ocupação atual: 1/4',{exact:false})).toBeVisible()
   await page.keyboard.press('Escape');await expect(reopened).toHaveCount(0)
   await page.reload()
-  await expect(page.locator('.svo-recentes__item').filter({hasText:'#OC-7'})).toContainText('Em deslocamento')
+  const recentes = page.getByRole('region', { name: 'Ordens de coleta recentes', exact: true })
+  await expect(recentes.getByRole('listitem').filter({hasText:'#OC-7'})).toContainText('Em deslocamento')
   expect(state.legadas).toBe(0);expect(state.envios).toBe(1)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   expect(errors).toEqual([])

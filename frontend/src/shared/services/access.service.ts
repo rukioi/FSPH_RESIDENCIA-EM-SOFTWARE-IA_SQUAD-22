@@ -20,6 +20,7 @@ const perfisPorRota: Record<string, string[]> = {
   [ROTAS.svoRelatorios]: ['ATENDENTE_SVO'],
   [ROTAS.notificacoes]: ['ADM','GESTOR_FROTA','SOLICITANTE_INTERNO','MOTORISTA','ATENDENTE_SVO'],
   [ROTAS.dashboard]: ['ADM'],
+  [ROTAS.svoAdmin]: ['ADM'],
   [ROTAS.configuracoes]: ['ADM'],
   [ROTAS.auditoria]: ['ADM'],
   [ROTAS.documentosAdm]: ['ADM'],

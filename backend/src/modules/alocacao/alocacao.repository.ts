@@ -9,9 +9,9 @@ export type ResultadoDisponibilidade = 'disponivel' | 'referencia_inexistente' |
 export async function verificarDisponibilidade(tx: postgres.TransactionSql, motoristaId: string, veiculoId: string,
   intervalo: IntervaloReserva | null, excluirSolicitacaoId: string | null = null): Promise<ResultadoDisponibilidade> {
   const motoristas = await tx`SELECT id, status FROM public.motorista WHERE id=${motoristaId} FOR UPDATE`;
-  const veiculos = await tx`SELECT id, status FROM public.veiculo WHERE id=${veiculoId} FOR UPDATE`;
+  const veiculos = await tx`SELECT id, status, ativo FROM public.veiculo WHERE id=${veiculoId} FOR UPDATE`;
   if (motoristas.length !== 1 || veiculos.length !== 1) return 'referencia_inexistente';
-  if (motoristas[0].status !== 'DISPONIVEL' || veiculos[0].status !== 'DISPONIVEL') return 'recurso_inelegivel';
+  if (motoristas[0].status !== 'DISPONIVEL' || veiculos[0].status !== 'DISPONIVEL' || veiculos[0].ativo === false) return 'recurso_inelegivel';
   // Os locks dos recursos serializam ambos os fluxos. Não bloquear linhas de outros
   // pedidos/ordens aqui: isso inverteria a ordem de locks e permitiria deadlock.
   const ordens = await tx`SELECT id FROM public.ordem_coleta
@@ -48,12 +48,13 @@ export interface RecursoDisponivel {tipo:'motorista'|'veiculo';id:string;nome:st
 /** Consulta informativa sem locks; usa os mesmos estados, impedimentos e intervalo da validação transacional. */
 export async function consultarRecursosDisponiveis(tx: postgres.TransactionSql, intervalo: IntervaloReserva, exigirContaMotorista = false): Promise<RecursoDisponivel[]> {
   const recursos = await tx<RecursoDisponivel[]>`WITH recursos AS (
-    SELECT 'motorista'::text AS tipo,m.id,m.nome,NULL::text AS placa,NULL::text AS modelo,m.status::text AS status
+    SELECT 'motorista'::text AS tipo,m.id,m.nome,NULL::text AS placa,NULL::text AS modelo,m.status::text AS status,NULL::boolean AS ativo
     FROM public.motorista m
     WHERE NOT ${exigirContaMotorista} OR EXISTS (
       SELECT 1 FROM public.usuario u WHERE u.id=m.usuario_id AND u.ativo IS TRUE AND u.perfil='MOTORISTA')
-    UNION ALL SELECT 'veiculo',id,NULL::text,placa,modelo,status::text FROM public.veiculo)
+    UNION ALL SELECT 'veiculo',id,NULL::text,placa,modelo,status::text,ativo FROM public.veiculo)
     SELECT r.tipo,r.id::text,r.nome,r.placa,r.modelo FROM recursos r WHERE r.status='DISPONIVEL'
+      AND (r.tipo <> 'veiculo' OR r.ativo IS DISTINCT FROM false)
       AND NOT EXISTS (SELECT 1 FROM public.ordem_coleta o
         WHERE o.status IN ('EM_DESLOCAMENTO','EM_TRANSPORTE')
           AND (CASE WHEN r.tipo='motorista' THEN o.motorista_id ELSE o.veiculo_id END)=r.id)

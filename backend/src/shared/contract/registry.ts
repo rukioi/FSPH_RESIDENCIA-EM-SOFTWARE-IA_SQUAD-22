@@ -188,6 +188,14 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
     op('svo','get','/api/svo/acompanhamento','ListaAcompanhamentoSvo',perfisAcompanhamentoSvo,{
       runtimeValidation:true, errors:[400,401,403,500], query:queryAcompanhamentoSvo,
       notes:'RF53: protocolo e estados distintos de triagem e ordem, paginados. Consulta gerencial sem dados pessoais ou clínicos.'}),
+    op('svo','get','/api/svo/solicitacoes-adm','ListaSolicitacoesSvoAdm',['ADM'],{
+      runtimeValidation:true, errors:[400,401,403,500], notes:'Consulta administrativa somente leitura, com dados mínimos de identificação; sem telefone, endereço detalhado ou dados clínicos.',
+      query:[{name:'page',required:false,schema:z.string().regex(/^[1-9]\d*$/)},
+        {name:'limit',required:false,schema:z.string().regex(/^[1-9]\d*$/)},
+        {name:'status',required:false,schema:schemas.StatusTriagem},
+        {name:'inicio',required:false,schema:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)},
+        {name:'fim',required:false,schema:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)},
+        {name:'busca',required:false,schema:z.string().max(120)}]}),
     op('svo','get','/api/svo/solicitacoes/paginadas','ListaSolicitacoesSvoPaginada',['ATENDENTE_SVO'],{
       errors:[400,401,403,500], notes:'SCRUM-146: lista paginada sem dados pessoais; datas civis inclusivas, filtro status e ordenação determinística.',
       query:[{name:'page',required:false,schema:z.string().regex(/^[1-9]\d*$/)},
@@ -212,7 +220,7 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
       errors:[400,401,403,404,500],notes:'SCRUM-146: eventos auditados de geração de ordem realmente persistidos.',
       query:[{name:'page',required:false,schema:z.string().regex(/^[1-9]\d*$/)},
         {name:'limit',required:false,schema:z.string().regex(/^[1-9]\d*$/)}]}),
-    op('svo','get','/api/svo/dashboard','DashboardOperacionalSvo',['ATENDENTE_SVO'],{
+    op('svo','get','/api/svo/dashboard','DashboardOperacionalSvo',['ADM','ATENDENTE_SVO'],{
       errors:[400,401,403,500],notes:'SCRUM-149: IND-10..14 com fila atual independente do período, decisões por triado_em e distribuição por criado_em.',
       query:[{name:'periodo',required:false,schema:z.enum(['hoje','7d','30d'])}]}),
     op('svo','get','/api/svo/dashboard/filas','FilasOperacionaisSvo',['ATENDENTE_SVO'],{

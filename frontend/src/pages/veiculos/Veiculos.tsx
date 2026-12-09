@@ -116,7 +116,8 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
       const combinaSvo =
         filtroSvo === "TODOS" ||
         (filtroSvo === "SVO" && veiculo.is_svo === true) ||
-        (filtroSvo === "ADMINISTRATIVO" && veiculo.is_svo !== true);
+        (filtroSvo === "ADMINISTRATIVO" && veiculo.is_svo === false) ||
+        (filtroSvo === "SEM_CATEGORIA" && veiculo.is_svo === null);
 
       const situacao = veiculo.ativo == null ? "SEM_SITUACAO" : veiculo.ativo ? "ATIVO" : "INATIVO";
       const combinaAtivo = filtroAtivo === "TODOS" || situacao === filtroAtivo;
@@ -255,13 +256,13 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
 
         <article className="veiculos-indicador">
           <div className="veiculos-indicador__topo">
-            <span>Disponíveis</span>
+            <span>Status disponível</span>
             <span className="veiculos-indicador__icone veiculos-indicador__icone--verde">
               <IconeGestor nome="confirmado" tamanho={18} />
             </span>
           </div>
           <strong>{carregando || erro ? "—" : totalDisponiveis}</strong>
-
+          <small>Status atual do cadastro; não desconta reservas ou categoria SVO.</small>
         </article>
 
         <article className="veiculos-indicador">
@@ -343,6 +344,7 @@ export function Veiculos({veiculoId,baseManutencoes = ROTAS.manutencoesGestor}: 
             <option value="TODOS">Todas as categorias</option>
             <option value="ADMINISTRATIVO">Administrativo</option>
             <option value="SVO">SVO</option>
+            <option value="SEM_CATEGORIA">Sem categoria</option>
           </Select>
         </label>
 

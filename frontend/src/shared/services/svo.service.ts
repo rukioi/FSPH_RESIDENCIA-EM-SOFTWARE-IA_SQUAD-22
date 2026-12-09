@@ -4,7 +4,7 @@ import { svoDashboardSchemas } from '../../../../backend/src/modules/svo/svo.das
 import { svoOperacionalSchemas } from '../../../../backend/src/modules/svo/svo.operacional.schemas';
 import { executeApi } from '../api/client';
 import { parseResponse } from '../api/validation';
-import type { CriarSolicitacaoSvoRequest, StatusTriagemSvo, SalvarTriagemSvoRequest, FinalizarTriagemSvoRequest, FiltrosSolicitacoesSvo, FiltrosOrdensSvo, PeriodoDashboardSvo } from '../types/svo';
+import type { CriarSolicitacaoSvoRequest, StatusTriagemSvo, SalvarTriagemSvoRequest, FinalizarTriagemSvoRequest, FiltrosSolicitacoesSvo, FiltrosSolicitacoesSvoAdm, FiltrosOrdensSvo, PeriodoDashboardSvo } from '../types/svo';
 import { ApiError } from '../api/errors';
 
 /** Valida a confirmação da solicitação sem reconstruir uma resposta local. */
@@ -25,6 +25,13 @@ export async function consultarSolicitacoesSvo(filtros: FiltrosSolicitacoesSvo, 
   for (const key of ['status','inicio','fim'] as const) if(filtros[key]) query.set(key,filtros[key]);
   return executeApi('svo_get__api_svo_solicitacoes_paginadas',{signal,query,
     parse:value=>parseResponse(svoConsultasSchemas.ListaSolicitacoesSvoPaginada,value)});
+}
+/** Consulta administrativa paginada e somente leitura, sem expor dados clínicos ou de contato. */
+export async function consultarSolicitacoesSvoAdm(filtros: FiltrosSolicitacoesSvoAdm, signal?: AbortSignal) {
+  const query = new URLSearchParams({page:String(filtros.page),limit:'20'});
+  for (const key of ['status','inicio','fim','busca'] as const) if (filtros[key]) query.set(key,filtros[key]!);
+  return executeApi('svo_get__api_svo_solicitacoes_adm',{signal,query,
+    parse:value=>parseResponse(svoConsultasSchemas.ListaSolicitacoesSvoAdm,value)});
 }
 /** Consulta estados reais das ordens, sem restringir a listagem ao despacho pendente. */
 export async function consultarOrdensSvo(filtros: FiltrosOrdensSvo, signal?: AbortSignal) {
