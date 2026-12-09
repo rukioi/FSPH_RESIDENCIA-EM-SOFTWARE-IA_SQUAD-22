@@ -12,6 +12,7 @@ export type AlteracaoManutencaoAuditada = {
 export type EventoAtividade =
   | { operacao: 'manutencao_mutacao'; recursoId: string; acao: 'CADASTRAR' | 'EDITAR' | 'INICIAR' | 'CONCLUIR' | 'CANCELAR' | 'REABRIR' | 'REATIVAR'; alteracoes: AlteracaoManutencaoAuditada[] }
   | { operacao: 'abastecimento_criado'; recursoId: string }
+  | { operacao: 'multa_criada'; recursoId: string }
   | { operacao: 'fornecedor_criado' | 'fornecedor_editado'; recursoId: string }
   | { operacao: 'usuario_criado' | 'usuario_editado'; recursoId: string }
   | { operacao: 'anotacao_criada'; recursoId: string }
@@ -58,6 +59,7 @@ function descrever(evento: EventoAtividade): string {
       return 'Manutenção ID ' + id + ' — ' + evento.acao + (mudancas.length ? ': ' + mudancas.join(', ') : '');
     }
     case 'abastecimento_criado': return `Registrou abastecimento ID ${id}`;
+    case 'multa_criada': return `Registrou multa recebida ID ${id}`;
     case 'fornecedor_criado': return `Cadastrou fornecedor ID ${id}`;
     case 'fornecedor_editado': return `Atualizou fornecedor ID ${id}`;
     case 'anotacao_criada': return `Registrou anotação ID ${id}`;

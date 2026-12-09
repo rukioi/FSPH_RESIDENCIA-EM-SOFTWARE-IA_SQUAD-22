@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { onDataChanged } from '../../shared/api/dataChanges'
 import { navegar } from '../../app/routes/router'
 import { ROTAS } from '../../app/routes/rotas'
 import { IconeGestor as Icone } from '../../shared/components/IconeGestor'
@@ -9,9 +10,13 @@ import {
   buscarDisponibilidade,
   listarSolicitacoes,
 } from '../../shared/services/solicitacoes.service'
-import { buscarMotoristas, type MotoristaDto } from '../../shared/services/motoristas.service'
+import {
+  buscarMotoristas,
+  type MotoristaDto,
+} from '../../shared/services/motoristas.service'
 import { buscarVeiculos, type VeiculoDto } from '../../shared/services/veiculos.service'
 import { formatarData } from '../../features/solicitacoes/regras'
+import { buscarStatusEscala, neutralizarStatusCadastro, type StatusEscala } from '../../features/motoristas/StatusMotorista'
 import '../../features/solicitacoes/solicitacoes.css'
 import './AprovarSolicitacao.css'
 
@@ -21,18 +26,21 @@ type SolicitacaoItem = Record<string, unknown>
 /** Fuso institucional usado pelo backend (America/Maceio). */
 const OFFSET = '-03:00'
 
-/** Quantidade máxima de solicitações/viagens atribuídas ao mesmo motorista. */
-const LIMITE_VIAGENS_MOTORISTA = 3
-
 /** Status que não ocupam vaga ativa de solicitação/corrida. */
 const STATUS_ENCERRADOS = new Set(['CONCLUIDA', 'CONCLUIDO', 'CANCELADA', 'CANCELADO', 'REPROVADA', 'REPROVADO'])
 
-const STATUS_MOTORISTA: Record<string, string> = {
+
+/** Os mesmos status e rótulos calculados pela tela de Motoristas. */
+const STATUS_MOTORISTA: Record<StatusEscala, string> = {
   DISPONIVEL: 'Disponível',
-  EM_VIAGEM: 'Em viagem',
   FOLGA: 'Folga',
   AFASTADO: 'Afastado',
+  INATIVO: 'Inativo',
+  FORA_DE_ESCALA: 'Fora de escala',
 }
+
+/** Intervalo da atualização automática enquanto a tela está visível (ms). */
+const INTERVALO_ATUALIZACAO = 30_000
 
 const STATUS_VEICULO: Record<string, string> = {
   DISPONIVEL: 'Disponível',
@@ -74,19 +82,6 @@ function extrairListaSolicitacoes(resposta: unknown): SolicitacaoItem[] {
   return []
 }
 
-/** Extrai o ID do motorista vinculado a uma solicitação, se houver. */
-function extrairMotoristaIdSolicitacao(sol: SolicitacaoItem): string | null {
-  const motoristaObj = sol.motorista as Record<string, unknown> | undefined
-  const bruto =
-    sol.motoristaId ??
-    sol.motorista_id ??
-    motoristaObj?.id ??
-    null
-
-  if (bruto === null || bruto === undefined || bruto === '') return null
-  return String(bruto)
-}
-
 /** Extrai o ID do veículo vinculado a uma solicitação, se houver. */
 function extrairVeiculoIdSolicitacao(sol: SolicitacaoItem): string | null {
   const veiculoObj = sol.veiculo as Record<string, unknown> | undefined
@@ -98,48 +93,6 @@ function extrairVeiculoIdSolicitacao(sol: SolicitacaoItem): string | null {
 
   if (bruto === null || bruto === undefined || bruto === '') return null
   return String(bruto)
-}
-
-/** Conta solicitações ativas atribuídas ao motorista a partir da lista de solicitações (ou fallback no DTO). */
-function contarSolicitacoesDoMotorista(
-  motorista: MotoristaDto,
-  solicitacoes: SolicitacaoItem[],
-  solicitacaoAtualId: string,
-  contagemPorSolicitacoesCarregou: boolean,
-): number {
-  const idMotorista = String(motorista.id)
-
-  if (contagemPorSolicitacoesCarregou) {
-    let total = 0
-    for (const sol of solicitacoes) {
-      const solId = String(sol.id ?? '')
-      if (solId && solId === String(solicitacaoAtualId)) continue
-
-      const status = String(sol.status ?? '').toUpperCase()
-      if (STATUS_ENCERRADOS.has(status)) continue
-
-      if (extrairMotoristaIdSolicitacao(sol) === idMotorista) {
-        total += 1
-      }
-    }
-    return total
-  }
-
-  const reg = motorista as unknown as Record<string, unknown>
-  const candidatos = [
-    reg.solicitacoesAtribuidas,
-    reg.solicitacoes_atribuidas,
-    reg.viagensAtribuidas,
-    reg.viagens_atribuidas,
-    reg.totalViagens,
-    reg.total_viagens,
-  ]
-  for (const valor of candidatos) {
-    if (typeof valor === 'number' && Number.isFinite(valor) && valor >= 0) {
-      return Math.floor(valor)
-    }
-  }
-  return 0
 }
 
 /** Verifica se o veículo está atrelado a alguma corrida/solicitação ativa. */
@@ -178,7 +131,9 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [veiculos, setVeiculos] = useState<VeiculoDto[]>([])
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoItem[]>([])
   const [solicitacoesCarregadas, setSolicitacoesCarregadas] = useState(false)
-  const [resultadoDisponibilidade, setDisponiveis] = useState<{ janela: string; motoristas: Set<string>; veiculos: Set<string> } | null>(null)
+  const [disponiveis, setDisponiveis] = useState<{ motoristas: Set<string>; veiculos: Set<string> } | null>(null)
+  /** Status atual, calculado pela mesma regra da tela de Motoristas. */
+  const [statusMotoristas, setStatusMotoristas] = useState<Map<string, StatusEscala | null>>(() => new Map())
   const [carregando, setCarregando] = useState(true)
   const [consultandoDisp, setConsultandoDisp] = useState(false)
   const [erro, setErro] = useState('')
@@ -190,6 +145,44 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [motoristaId, setMotoristaId] = useState('')
   const [retornoData, setRetornoData] = useState('')
   const [retornoHorario, setRetornoHorario] = useState('')
+  /** Muda sempre que for preciso reconsultar motoristas e disponibilidade no backend. */
+  const [versao, setVersao] = useState(0)
+
+  // Sincronia com a tela "Escalas e situação profissional": reconsulta quando há escrita
+  // confirmada na mesma aba, quando o usuário volta para esta aba e periodicamente.
+  useEffect(() => {
+    const atualizar = () => { if (document.visibilityState === 'visible') setVersao((v) => v + 1) }
+    const cancelar = onDataChanged(atualizar)
+    window.addEventListener('focus', atualizar)
+    document.addEventListener('visibilitychange', atualizar)
+    const intervalo = window.setInterval(atualizar, INTERVALO_ATUALIZACAO)
+    return () => {
+      cancelar()
+      window.removeEventListener('focus', atualizar)
+      document.removeEventListener('visibilitychange', atualizar)
+      window.clearInterval(intervalo)
+    }
+  }, [])
+
+  // O status do cadastro não decide nada: quem ainda tem Folga/Afastado/Em viagem salvo nele
+  // volta para o valor neutro (uma vez por motorista) e a disponibilidade é reconsultada.
+  const neutralizados = useRef(new Set<string>())
+  useEffect(() => {
+    const pendentes = motoristas.filter((m) => m.status != null && m.status !== 'DISPONIVEL' && !neutralizados.current.has(String(m.id)))
+    if (!pendentes.length) return
+    pendentes.forEach((m) => neutralizados.current.add(String(m.id)))
+    void neutralizarStatusCadastro(pendentes).then((ajustados) => { if (ajustados) setVersao((v) => v + 1) })
+  }, [motoristas])
+
+  // Recarrega o cadastro dos motoristas a cada sincronização, sem reiniciar a tela.
+  useEffect(() => {
+    if (versao === 0) return
+    let ativo = true
+    buscarMotoristas()
+      .then((lista) => { if (ativo) setMotoristas(lista) })
+      .catch(() => { /* mantém a última lista válida */ })
+    return () => { ativo = false }
+  }, [versao])
 
   // Carrega a solicitação, os cadastros de veículos/motoristas e as solicitações para contagem.
   useEffect(() => {
@@ -232,23 +225,40 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const retornoIso = retornoData && retornoHorario ? `${retornoData}T${retornoHorario}:00${OFFSET}` : ''
   const retornoValido = Boolean(detalhe && retornoIso && Date.parse(retornoIso) > Date.parse(detalhe.dataHoraSaida))
 
-  // Consulta quem está livre entre a saída e o retorno previsto.
-  const janelaAtual = detalhe && retornoValido ? JSON.stringify([id, detalhe.dataHoraSaida, retornoIso]) : null
-  const disponiveis = resultadoDisponibilidade?.janela === janelaAtual ? resultadoDisponibilidade : null
+  // Consulta quem está livre entre a saída e o retorno previsto e, para quem ficou de fora,
+  // descobre o motivo: ausência, escala, inativação ou conflito de agenda.
   useEffect(() => {
-    if (!detalhe || janelaAtual === null) {
+    if (!detalhe || !retornoValido) {
       setDisponiveis(null)
+      setStatusMotoristas(new Map())
       return
     }
     let ativo = true
+    const controle = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
         setConsultandoDisp(true)
         const r = await buscarDisponibilidade({ inicio: detalhe.dataHoraSaida, fim: retornoIso })
         if (!ativo) return
+        const livres = new Set(r.motoristas.map((m) => String(m.id)))
+
+        // Mostra o status atual com a mesma regra usada na tela de Motoristas.
+        const instante = new Date()
+        const resultadosStatus = await Promise.allSettled(
+          motoristas.map((m) => buscarStatusEscala(String(m.id), controle.signal, instante)),
+        )
+        if (!ativo) return
+
+        const mapa = new Map<string, StatusEscala | null>()
+        motoristas.forEach((m, i) => {
+          const resultado = resultadosStatus[i]
+          mapa.set(String(m.id), resultado?.status === 'fulfilled' ? resultado.value : null)
+        })
+
+        // Atualiza junto para nunca exibir status antigo com uma lista de disponibilidade nova.
+        setStatusMotoristas(mapa)
         setDisponiveis({
-          janela: janelaAtual,
-          motoristas: new Set(r.motoristas.map((m) => String(m.id))),
+          motoristas: livres,
           veiculos: new Set(r.veiculos.map((v) => String(v.id))),
         })
       } catch (e) {
@@ -257,8 +267,8 @@ export function AprovarSolicitacao({ id }: { id: string }) {
         if (ativo) setConsultandoDisp(false)
       }
     }, 300)
-    return () => { ativo = false; window.clearTimeout(timer) }
-  }, [detalhe, retornoIso, janelaAtual])
+    return () => { ativo = false; controle.abort(); window.clearTimeout(timer) }
+  }, [detalhe, retornoIso, retornoValido, motoristas, versao])
 
   const passageiros = detalhe?.qtdPassageiros ?? 1
 
@@ -266,8 +276,8 @@ export function AprovarSolicitacao({ id }: { id: string }) {
     .filter((v) => !v.is_svo)
     .map((v) => {
       const capacidadeOk = v.capacidade_passageiros == null || v.capacidade_passageiros >= passageiros
-      const livre = disponiveis?.veiculos.has(String(v.id)) ?? false
-      const emUso = !livre && veiculoEstaEmUso(v, solicitacoes, id, solicitacoesCarregadas)
+      const emUso = veiculoEstaEmUso(v, solicitacoes, id, solicitacoesCarregadas)
+      const livre = (disponiveis?.veiculos.has(String(v.id)) ?? false) && !emUso
       const selecionavel = livre && capacidadeOk
 
       let motivo = 'Disponível'
@@ -285,30 +295,25 @@ export function AprovarSolicitacao({ id }: { id: string }) {
 
   const listaMotoristas = useMemo(() => motoristas
     .map((m) => {
-      const viagensAtuais = contarSolicitacoesDoMotorista(m, solicitacoes, id, solicitacoesCarregadas)
-      const dentroDoLimite = viagensAtuais < LIMITE_VIAGENS_MOTORISTA
-      const bloqueadoPorStatus = m.status === 'FOLGA' || m.status === 'AFASTADO'
       const livreNaConsulta = disponiveis?.motoristas.has(String(m.id)) ?? false
-      const selecionavel = dentroDoLimite && !bloqueadoPorStatus && livreNaConsulta
-
-      let motivo = `Disponível (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA} viagens)`
-      if (!dentroDoLimite) {
-        motivo = `Limite (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA})`
-      } else if (bloqueadoPorStatus && m.status) {
-        motivo = STATUS_MOTORISTA[m.status] ?? 'Indisponível'
-      } else if (!selecionavel) {
-        motivo = `Indisponível (${viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA})`
-      }
+      const status = statusMotoristas.has(String(m.id))
+        ? statusMotoristas.get(String(m.id)) ?? null
+        : livreNaConsulta ? 'DISPONIVEL' : null
+      const emAusenciaAtual = status === 'FOLGA' || status === 'AFASTADO'
+      const selecionavel = livreNaConsulta && !emAusenciaAtual
+      const motivo = status
+        ? STATUS_MOTORISTA[status]
+        : statusMotoristas.has(String(m.id)) ? 'Status indisponível' : '—'
 
       return {
         ...m,
         id: String(m.id),
-        viagensAtuais,
+        status,
         selecionavel,
         motivo,
       }
     })
-    .sort((a, b) => Number(b.selecionavel) - Number(a.selecionavel) || a.viagensAtuais - b.viagensAtuais), [motoristas, solicitacoes, id, solicitacoesCarregadas, disponiveis])
+    .sort((a, b) => Number(b.selecionavel) - Number(a.selecionavel)), [motoristas, disponiveis, statusMotoristas])
 
   // Se a seleção deixar de estar disponível (ex.: mudou o retorno), limpa.
   useEffect(() => {
@@ -411,7 +416,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
       <div className="pagina__topo">
         <div>
           <h1 className="pagina__titulo">Aprovar solicitação {detalhe.codigoExibicao}</h1>
-          <p className="pagina__descricao">Selecione o veículo e o motorista disponíveis para o atendimento (até {LIMITE_VIAGENS_MOTORISTA} viagens por motorista).</p>
+          <p className="pagina__descricao">Selecione o veículo e o motorista disponíveis para o atendimento.</p>
         </div>
       </div>
 
@@ -443,7 +448,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div className="sol-cartao__topo">
               <div>
                 <h2>1. Selecionar veículo</h2>
-                <p>Reservas no período impedem a seleção.</p>
+                <p>Veículos já atrelados a uma corrida ficam marcados como Em uso.</p>
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Veículos">
@@ -486,7 +491,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div className="sol-cartao__topo">
               <div>
                 <h2>2. Selecionar motorista</h2>
-                <p>É possível atribuir até {LIMITE_VIAGENS_MOTORISTA} viagens ao mesmo motorista.</p>
+                <p>Motoristas com status atual Folga ou Afastado não podem ser selecionados.</p>
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Motoristas">
@@ -528,7 +533,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div><dt>Horário</dt><dd>{saida.horario}</dd></div>
             <div><dt>Retorno previsto</dt><dd>{retornoValido ? `${formatarData(retornoData)} · ${retornoHorario}` : '—'}</dd></div>
             <div><dt>Veículo selecionado</dt><dd>{veiculoSel ? `${veiculoSel.modelo} · ${veiculoSel.placa}` : 'Não selecionado'}</dd></div>
-            <div><dt>Motorista selecionado</dt><dd>{motoristaSel ? `${motoristaSel.nome} (${motoristaSel.viagensAtuais}/${LIMITE_VIAGENS_MOTORISTA})` : 'Não selecionado'}</dd></div>
+            <div><dt>Motorista selecionado</dt><dd>{motoristaSel ? motoristaSel.nome : 'Não selecionado'}</dd></div>
           </dl>
           <div className="aprovar__acoes">
             <button type="button" className="btn btn--primario" disabled={!podeConfirmar} onClick={abrirModal}>
@@ -558,7 +563,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <dl className="aprovar-modal__resumo">
               <div><dt>Chamado</dt><dd>{detalhe.codigoExibicao}</dd></div>
               <div><dt>Veículo</dt><dd>{veiculoSel.placa} · {veiculoSel.modelo}</dd></div>
-              <div><dt>Motorista</dt><dd>{motoristaSel.nome} ({motoristaSel.viagensAtuais + 1}/{LIMITE_VIAGENS_MOTORISTA})</dd></div>
+              <div><dt>Motorista</dt><dd>{motoristaSel.nome}</dd></div>
               <div><dt>Data</dt><dd>{formatarData(saida.data)}</dd></div>
               <div><dt>Horário</dt><dd>{saida.horario}</dd></div>
             </dl>
@@ -569,7 +574,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
               <button type="button" className="btn btn--secundario" disabled={enviando} onClick={fecharModal}>
                 Cancelar
               </button>
-              <button type="button" className="btn btn--primario" disabled={enviando} onClick={() => void confirmar()}>
+              <button type="button" className="btn btn--primario" disabled={enviando || !podeConfirmar} onClick={() => void confirmar()}>
                 {enviando ? 'Confirmando...' : 'Confirmar aprovação'}
               </button>
             </div>
@@ -579,3 +584,4 @@ export function AprovarSolicitacao({ id }: { id: string }) {
     </div>
   )
 }
+

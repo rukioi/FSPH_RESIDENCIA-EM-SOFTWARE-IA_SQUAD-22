@@ -1,6 +1,6 @@
 # Inventário da API atual — #32
 
-Gerado por api:generate; não editar manualmente. 124 operações.
+Gerado por api:generate; não editar manualmente. 126 operações.
 
 | Método | Caminho | Perfis | Entrada | Sucesso | Erros | Runtime | Observações |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -120,6 +120,9 @@ Gerado por api:generate; não editar manualmente. 124 operações.
 | GET | /api/documentos/alertas | ADM, GESTOR_FROTA | sem corpo | 200 AlertasDocumentais | 400, 401, 403, 500, 405 | validado | SCRUM-193 RF46: fases no fuso America/Maceio por mês-calendário, sete dias e dia da validade. Lista paginada com responsável mínimo e vencidos; leitura sem efeitos. |
 | GET | /api/documentos/pendencias | ADM, GESTOR_FROTA | sem corpo | 200 PendenciasDocumentos | 401, 403, 500, 405 | legado | Formato atual preservado; query params não declarados são ignorados. |
 | POST | /api/documentos | ADM, GESTOR_FROTA | CriarDocumento | 201 RespostaDocumento | 400, 413, 415, 401, 403, 500, 405 | legado | Formato atual preservado; query params não declarados são ignorados. |
+| GET | /api/multas | ADM, GESTOR_FROTA | sem corpo | 200 ListaMultasRecebidas | 400, 401, 403, 500, 405 | validado | Lista paginada de multas recebidas. Pesquisa por placa/auto de infração e intervalo inclusivo de data de recebimento. |
+| POST | /api/multas | ADM, GESTOR_FROTA | CriarMultaRecebida | 201 RespostaMultaRecebida | 400, 401, 403, 404, 413, 415, 500, 405 | validado | Cadastro com autoria pela sessão; upload opcional de PDF/JPEG/PNG até 5 MiB. Registro, anexo e auditoria atômicos. |
+| GET | /api/multas/{id}/arquivo | ADM, GESTOR_FROTA | sem corpo | 200 ArquivoMulta | 401, 403, 404, 500, 405 | validado | Download autenticado da notificação privada vinculada à multa; ID não concede acesso sem perfil autorizado. |
 | GET | /api/manutencoes | ADM, GESTOR_FROTA | sem corpo | 200 ListaManutencoes | 400, 401, 403, 500, 405 | validado | Lista paginada por entrada civil inclusiva em America/Maceio. Busca literal por placa, descrição e prestador. |
 | POST | /api/manutencoes | ADM, GESTOR_FROTA | CadastroManutencao | 201 RespostaManutencao | 400, 401, 403, 404, 409, 413, 415, 500, 405 | validado | Conflitos de disponibilidade retornam 409 e preservam compromissos existentes. |
 | GET | /api/manutencoes/indicadores | ADM, GESTOR_FROTA | sem corpo | 200 IndicadoresManutencao | 400, 401, 403, 404, 500, 405 | validado | Estoque atual e alertas independem do período. Concluídas por conclusão efetiva, custo de não canceladas por entrada planejada. Fuso America/Maceio. |

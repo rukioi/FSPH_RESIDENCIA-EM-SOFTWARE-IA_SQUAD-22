@@ -29,7 +29,7 @@ export function openapi() {
     if (['ComprovanteAbastecimento','EvidenciaArquivo'].includes(operation.response)) {
       (responses[operation.status] as {content: unknown}).content = { 'image/jpeg': {schema:{type:'string',format:'binary'}}, 'image/png': {schema:{type:'string',format:'binary'}} };
     }
-    if (['ArquivoAnexo','ComprovanteAbastecimento'].includes(operation.response)) {
+    if (['ArquivoAnexo','ComprovanteAbastecimento','ArquivoMulta'].includes(operation.response)) {
       (responses[operation.status] as {content: unknown}).content = Object.fromEntries(
         ['application/pdf','image/jpeg','image/png'].map(tipo=>[tipo,{schema:{type:'string',format:'binary'}}]));
     }
@@ -50,6 +50,9 @@ export function openapi() {
       content['application/json'] = {schema: ref(operation.body), example};
     }
     if (operation.modulo === 'documentos' && operation.body) content['multipart/form-data'] = {schema:{allOf:[ref(operation.body),{type:'object',properties:{arquivo:{type:'string',format:'binary'}},required:['arquivo']}]}};
+    if (operation.modulo === 'multas' && operation.body) {
+      content['multipart/form-data'] = {schema:{allOf:[ref(operation.body),{type:'object',properties:{arquivo:{type:'string',format:'binary'}}}]}};
+    }
     if (operation.multipart && operation.body) {
       delete content['application/json'];
       const schema = components[operation.body];

@@ -26,13 +26,14 @@ import { consultaFornecedores, fornecedoresSchemas } from '../../modules/fornece
   import { svoOperacionalSchemas } from '../../modules/svo/svo.operacional.schemas.js';
   import { solicitacoesSchemas, statusSolicitacao, idRecursoSchema, perfisCriacaoSolicitacao } from '../../modules/solicitacoes/solicitacoes.schemas.js';
   import { dataHoraInstitucionalSchema } from '../../modules/solicitacoes/solicitacoes.datas.js';
+  import { multasSchemas, parametrosMultas } from '../../modules/multas/multas.schemas.js';
 
   export const schemas = { ...fornecedoresSchemas, ...dashboardConsolidadoSchemas, ...anotacoesSchemas, ...anexosSchemas, ListaEvidenciasViagem:z.object({data:z.array(evidenciaMetadadosSchema),meta:schemasMeta}), EvidenciaArquivo:z.string(), ...viagensSchemas, ...relatoriosSchemas, ...notificacoesSchemas, Erro: erro, ErroString: erroString, ErroSvo: erroSvo,
     ErroUsuario: z.union([erro, erroString]), ErroOperacionalSvo: z.union([erro, erroSvo]), Exclusao: sucessoExclusao,
     ...veiculosSchemas, ...authSchemas, ...usuariosSchemas, ...auditoriaSchemas, ...motoristasSchemas, ...motoristasDisponibilidadeSchemas,
-    ...abastecimentosSchemas, ...documentosSchemas, ...gestaoDocumentalSchemas, AlertasDocumentais: alertasDocumentais, ...dashboardSchemas, ...svoSchemas, ...svoConsultasSchemas, ...svoDashboardSchemas, ...svoOperacionalSchemas, ...solicitacoesSchemas, ...manutencoesSchemas };
+    ...abastecimentosSchemas, ...documentosSchemas, ...gestaoDocumentalSchemas, ...multasSchemas, AlertasDocumentais: alertasDocumentais, ...dashboardSchemas, ...svoSchemas, ...svoConsultasSchemas, ...svoDashboardSchemas, ...svoOperacionalSchemas, ...solicitacoesSchemas, ...manutencoesSchemas };
   export type SchemaName = keyof typeof schemas;
-  export type Modulo = 'fornecedores' | 'manutencoes' | 'anotacoes'| 'anexos'| 'viagens'|'relatorios'|'notificacoes'|'auth'|'usuarios'|'auditoria'|'dashboard'|'svo'|'veiculos'|'motoristas'|'abastecimentos'|'documentos'|'solicitacoes';
+  export type Modulo = 'fornecedores' | 'manutencoes' | 'anotacoes'| 'anexos'| 'viagens'|'relatorios'|'notificacoes'|'auth'|'usuarios'|'auditoria'|'dashboard'|'svo'|'veiculos'|'motoristas'|'abastecimentos'|'documentos'|'multas'|'solicitacoes';
   export interface Operacao {
     id: string; modulo: Modulo; method: 'get'|'post'|'put'|'patch'|'delete'; path: string;
     perfis: string[]; response: SchemaName; status: number; body?: SchemaName;
@@ -300,6 +301,15 @@ const errosEscritaManutencao = [400, 401, 403, 404, 409, 413, 415, 500];
       notes:'SCRUM-193 RF46: fases no fuso America/Maceio por mês-calendário, sete dias e dia da validade. Lista paginada com responsável mínimo e vencidos; leitura sem efeitos.'}),
     op('documentos','get','/api/documentos/pendencias','PendenciasDocumentos',gestor),
     op('documentos','post','/api/documentos','RespostaDocumento',gestor,{body:'CriarDocumento'}),
+    op('multas','get','/api/multas','ListaMultasRecebidas',gestor,{
+      runtimeValidation:true,errors:[400,401,403,500],query:parametrosMultas,
+      notes:'Lista paginada de multas recebidas. Pesquisa por placa/auto de infração e intervalo inclusivo de data de recebimento.'}),
+    op('multas','post','/api/multas','RespostaMultaRecebida',gestor,{
+      body:'CriarMultaRecebida',runtimeValidation:true,errors:[400,401,403,404,413,415,500],
+      notes:'Cadastro com autoria pela sessão; upload opcional de PDF/JPEG/PNG até 5 MiB. Registro, anexo e auditoria atômicos.'}),
+    op('multas','get','/api/multas/{id}/arquivo','ArquivoMulta',gestor,{
+      runtimeValidation:true,errors:[401,403,404,500],
+      notes:'Download autenticado da notificação privada vinculada à multa; ID não concede acesso sem perfil autorizado.'}),
   op('manutencoes', 'get', '/api/manutencoes', 'ListaManutencoes', gestor,
     {runtimeValidation: true, query: parametrosManutencao(consultaManutencao), errors: [400,401,403,500], notes: 'Lista paginada por entrada civil inclusiva em America/Maceio. Busca literal por placa, descrição e prestador.'}),
   op('manutencoes', 'post', '/api/manutencoes', 'RespostaManutencao', gestor,

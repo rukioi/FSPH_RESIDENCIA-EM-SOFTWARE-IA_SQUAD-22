@@ -13970,6 +13970,371 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Erro"
+  /api/multas:
+    get:
+      operationId: multas_get__api_multas
+      tags:
+        - multas
+      description: Lista paginada de multas recebidas. Pesquisa por placa/auto de infração e intervalo inclusivo de data de recebimento.
+      security:
+        - bearerAuth: []
+      x-perfis: *a1
+      x-runtime-validation: true
+      parameters:
+        - name: placa
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            minLength: 1
+            maxLength: 10
+        - name: autoInfracao
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: inicio
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+        - name: fim
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+        - name: page
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            pattern: ^[1-9]\d*$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            $schema: https://json-schema.org/draft/2020-12/schema
+            type: string
+            pattern: ^[1-9]\d*$
+      responses:
+        "200":
+          description: Sucesso no formato atual
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListaMultasRecebidas"
+        "400":
+          description: Falha atual HTTP 400
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "401":
+          description: Falha atual HTTP 401
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "403":
+          description: Falha atual HTTP 403
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "405":
+          description: Método não permitido antes da autenticação
+          headers:
+            Allow:
+              schema:
+                type: string
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "500":
+          description: Falha atual HTTP 500
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+    post:
+      operationId: multas_post__api_multas
+      tags:
+        - multas
+      description: Cadastro com autoria pela sessão; upload opcional de PDF/JPEG/PNG até 5 MiB. Registro, anexo e auditoria atômicos.
+      security:
+        - bearerAuth: []
+      x-perfis: *a1
+      x-runtime-validation: true
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CriarMultaRecebida"
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CriarMultaRecebida"
+                - type: object
+                  properties:
+                    arquivo:
+                      type: string
+                      format: binary
+      responses:
+        "201":
+          description: Sucesso no formato atual
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespostaMultaRecebida"
+        "400":
+          description: Falha atual HTTP 400
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "401":
+          description: Falha atual HTTP 401
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "403":
+          description: Falha atual HTTP 403
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "404":
+          description: Falha atual HTTP 404
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "405":
+          description: Método não permitido antes da autenticação
+          headers:
+            Allow:
+              schema:
+                type: string
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "413":
+          description: Falha atual HTTP 413
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "415":
+          description: Falha atual HTTP 415
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "500":
+          description: Falha atual HTTP 500
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  /api/multas/{id}/arquivo:
+    get:
+      operationId: multas_get__api_multas_id_arquivo
+      tags:
+        - multas
+      description: Download autenticado da notificação privada vinculada à multa; ID não concede acesso sem perfil autorizado.
+      security:
+        - bearerAuth: []
+      x-perfis: *a1
+      x-runtime-validation: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+          description: Identificador no caminho atual; limites numéricos variam por módulo.
+      responses:
+        "200":
+          description: Sucesso no formato atual
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Falha atual HTTP 401
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "403":
+          description: Falha atual HTTP 403
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "404":
+          description: Falha atual HTTP 404
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "405":
+          description: Método não permitido antes da autenticação
+          headers:
+            Allow:
+              schema:
+                type: string
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "500":
+          description: Falha atual HTTP 500
+          headers:
+            X-Request-Id:
+              description: UUID gerado pelo servidor; IDs recebidos não são confiados.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
   /api/manutencoes:
     get:
       operationId: manutencoes_get__api_manutencoes
@@ -20857,6 +21222,215 @@ components:
         - versao
         - dataValidade
       additionalProperties: false
+    CriarMultaRecebida:
+      type: object
+      properties:
+        veiculoId:
+          type: string
+          pattern: ^[1-9]\d{0,18}$
+        autoInfracao:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dataRecebimento:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        dataInfracao:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        descricao:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        valor:
+          type: string
+          pattern: ^(0|[1-9]\d{0,9})(\.\d{1,2})?$
+        dataVencimento:
+          anyOf:
+            - type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+            - type: "null"
+      required:
+        - veiculoId
+        - autoInfracao
+        - dataRecebimento
+        - dataInfracao
+        - descricao
+        - valor
+      additionalProperties: false
+    MultaRecebida:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^-?\d+$
+          description: BIGINT serializado pelo postgres como string; não converter para Number.
+        veiculoId:
+          type: string
+          pattern: ^-?\d+$
+          description: BIGINT serializado pelo postgres como string; não converter para Number.
+        placa:
+          type: string
+        autoInfracao:
+          type: string
+        dataRecebimento:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        dataInfracao:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        descricao:
+          type: string
+        valor:
+          type: string
+          pattern: ^(0|[1-9]\d{0,9})(\.\d{1,2})?$
+        dataVencimento:
+          anyOf:
+            - type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+            - type: "null"
+        arquivoNome:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - veiculoId
+        - placa
+        - autoInfracao
+        - dataRecebimento
+        - dataInfracao
+        - descricao
+        - valor
+        - dataVencimento
+        - arquivoNome
+    ListaMultasRecebidas:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^-?\d+$
+                description: BIGINT serializado pelo postgres como string; não converter para Number.
+              veiculoId:
+                type: string
+                pattern: ^-?\d+$
+                description: BIGINT serializado pelo postgres como string; não converter para Number.
+              placa:
+                type: string
+              autoInfracao:
+                type: string
+              dataRecebimento:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              dataInfracao:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              descricao:
+                type: string
+              valor:
+                type: string
+                pattern: ^(0|[1-9]\d{0,9})(\.\d{1,2})?$
+              dataVencimento:
+                anyOf:
+                  - type: string
+                    pattern: ^\d{4}-\d{2}-\d{2}$
+                  - type: "null"
+              arquivoNome:
+                type:
+                  - string
+                  - "null"
+            required:
+              - id
+              - veiculoId
+              - placa
+              - autoInfracao
+              - dataRecebimento
+              - dataInfracao
+              - descricao
+              - valor
+              - dataVencimento
+              - arquivoNome
+        meta:
+          type: object
+          properties:
+            page:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+            limit:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+            total:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+          required:
+            - page
+            - limit
+            - total
+      required:
+        - data
+        - meta
+    RespostaMultaRecebida:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+              pattern: ^-?\d+$
+              description: BIGINT serializado pelo postgres como string; não converter para Number.
+            veiculoId:
+              type: string
+              pattern: ^-?\d+$
+              description: BIGINT serializado pelo postgres como string; não converter para Number.
+            placa:
+              type: string
+            autoInfracao:
+              type: string
+            dataRecebimento:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+            dataInfracao:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+            descricao:
+              type: string
+            valor:
+              type: string
+              pattern: ^(0|[1-9]\d{0,9})(\.\d{1,2})?$
+            dataVencimento:
+              anyOf:
+                - type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                - type: "null"
+            arquivoNome:
+              type:
+                - string
+                - "null"
+          required:
+            - id
+            - veiculoId
+            - placa
+            - autoInfracao
+            - dataRecebimento
+            - dataInfracao
+            - descricao
+            - valor
+            - dataVencimento
+            - arquivoNome
+      required:
+        - data
+    ArquivoMulta:
+      type: string
+      description: Bytes privados de uma notificação PDF/JPEG/PNG.
     AlertasDocumentais:
       type: object
       properties:
