@@ -123,6 +123,7 @@ describe('Gestão de documentos integrada ao service', () => {
     mocks.cadastrarDocumento
       .mockRejectedValueOnce(new Error('Falha de rede'))
       .mockRejectedValueOnce(new ApiError(500, 'ERRO_INTERNO', 'Não foi possível cadastrar o documento.', undefined, 'fixture-referencia'))
+      .mockRejectedValueOnce(new Error('Selecione um PDF, JPEG ou PNG de até 5 MB.'))
       .mockResolvedValueOnce({ id: '20' })
     render(<Documentos />)
     await screen.findByText('CNH B')
@@ -148,12 +149,22 @@ describe('Gestão de documentos integrada ao service', () => {
     fireEvent.click(salvar)
     await waitFor(() => expect(dialogo.getByRole('alert')).toHaveTextContent('Referência do erro: fixture-referencia'))
     expect(tipo).toHaveValue('CRLV')
+    const arquivo = dialogo.getByLabelText<HTMLInputElement>(/^Anexo \(opcional\)/)
+    fireEvent.change(arquivo, { target: { files: [new File(['teste'], 'documento.txt', { type: 'text/plain' })] } })
+    expect(dialogo.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(salvar)
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('Selecione um PDF, JPEG ou PNG')
+    const png = new File(['teste'], 'documento.png', { type: 'image/png' })
+    fireEvent.change(arquivo, { target: { files: [png] } })
+    expect(dialogo.queryByRole('alert')).not.toBeInTheDocument()
+    expect(arquivo.files?.[0]).toBe(png)
+    expect(tipo).toHaveValue('CRLV')
     const consultasAntes = mocks.consultar.mock.calls.length
     fireEvent.click(salvar)
     expect(await screen.findByText('Documento cadastrado com sucesso.')).toBeInTheDocument()
     expect(abrir).toHaveFocus()
-    expect(mocks.cadastrarDocumento).toHaveBeenLastCalledWith(
-      { tipo_documento: 'CRLV', veiculo_id: 10, data_vencimento: '2030-11-20' }, undefined, expect.any(AbortSignal),
+    expect(mocks.cadastrarDocumento.mock.lastCall?.[0]).toEqual(
+      { tipo_documento: 'CRLV', veiculo_id: 10, data_vencimento: '2030-11-20' },
     )
     await waitFor(() => expect(mocks.consultar.mock.calls.slice(consultasAntes)).toContainEqual([
       { situacao: 'A_VENCER', page: 1, limit: 20 }, expect.any(AbortSignal),

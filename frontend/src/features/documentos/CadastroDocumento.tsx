@@ -103,7 +103,7 @@ function NovoDocumentoDialog({ veiculo, aoSalvar, aoFechar }: Props & { aoFechar
 
       {erro && <p className="docs-modal__erro" role="alert">{erro}</p>}
 
-      <form className="docs-modal__form" onSubmit={enviar}>
+      <form className="docs-modal__form" onSubmit={enviar} onChange={() => setErro('')}>
         <label>
           Tipo de documento
           <input ref={tipo} name="tipo" required pattern={String.raw`.*\S.*`} maxLength={50} disabled={salvando} />

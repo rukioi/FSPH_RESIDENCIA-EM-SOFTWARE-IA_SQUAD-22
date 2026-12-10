@@ -257,11 +257,6 @@ export async function criarDocumento(
   } catch (erro) {
     registrarFalha(erro);
 
-    if (arquivoDocumento && typeof erro === 'object' && erro !== null && 'code' in erro && erro.code === '42501') {
-      enviarErro(res, 500, 'ERRO_INTERNO', 'O banco recusou a gravação por falta de permissão. O documento não foi salvo.');
-      return;
-    }
-
     enviarErro(
       res,
       500,
