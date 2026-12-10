@@ -99,9 +99,15 @@ test('logs descartam sentinelas de message/detail/cause/código e propriedades p
       body: sentinel, token: sentinel, DATABASE_URL: sentinel, observacoes_medicas: sentinel,
     }));
     registrarFalha({ code: '23505', message: sentinel, detail: sentinel });
+    registrarFalha({ code: '42501', message: sentinel, detail: sentinel });
+    registrarFalha({ code: '42501', message: 'permission denied for sequence anexo_id_seq', detail: sentinel });
+    registrarFalha({ code: '42501', message: 'new row violates row-level security policy for table "anexo"', detail: sentinel });
     expect(JSON.stringify(spy.mock.calls)).not.toContain(sentinel);
     expect(spy.mock.calls).toEqual([
       ['{"event":"request_failed"}'], ['{"event":"request_failed","code":"23505"}'],
+      ['{"event":"request_failed","code":"42501"}'],
+      ['{"event":"request_failed","code":"42501","permissao":{"objeto":"anexo_id_seq","regra":"ACL"}}'],
+      ['{"event":"request_failed","code":"42501","permissao":{"objeto":"anexo","regra":"RLS"}}'],
     ]);
   } finally { spy.mockRestore(); }
 });

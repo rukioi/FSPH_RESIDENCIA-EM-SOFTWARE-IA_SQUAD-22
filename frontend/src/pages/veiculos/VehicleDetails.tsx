@@ -12,6 +12,7 @@ import { salvarFotoVeiculo, type FotoVeiculo } from '../../shared/services/veicu
 import { VehicleStatusBadge, vehicleTitle, vehicleTypeLabel, formatarQuilometragem } from './VehiclePresentation';
 import { Anotacoes } from '../../shared/components/Anotacoes';
 import { ManutencoesVeiculo } from '../manutencoes/Manutencoes';
+import { CadastroDocumento } from '../../features/documentos/CadastroDocumento';
 import './VehicleDetails.css';
 
 function campo(valor: string | number | null | undefined) {
@@ -146,7 +147,10 @@ export function VehicleDetails({ veiculo, aoVoltar, aoAtualizar, fotoVersao, aoS
     </div>
 
     <article className="vehicle-details__panel">
-      <div className="vehicle-details__heading"><div><h2><IconeGestor nome="documentos" tamanho={18} /> Documentos do veículo</h2><p>Documentos associados ao cadastro</p></div></div>
+      <div className="vehicle-details__heading">
+        <div><h2><IconeGestor nome="documentos" tamanho={18} /> Documentos do veículo</h2><p>Documentos associados ao cadastro</p></div>
+        <div className="docs__topo-acoes"><CadastroDocumento veiculo={veiculo} aoSalvar={documentos.retry} /></div>
+      </div>
       {documentos.loading && <p role="status">Carregando documentos...</p>}
       {documentos.error && <p role="alert">{documentos.error} <button type="button" onClick={documentos.retry}>Tentar novamente</button></p>}
       {!documentos.loading && !documentos.error && (arquivos.length === 0 ? <p className="vehicle-details__empty">Nenhum documento encontrado para este veículo.</p> : <div className="vehicle-details__table"><table><thead><tr><th>Documento</th><th>Validade</th><th>Situação</th></tr></thead><tbody>{arquivos.map(item => <tr key={item.id}><td>{item.descricao}</td><td>{data(item.data_validade)}</td><td><span className={`vehicle-document-status vehicle-document-status--${item.status.toLowerCase()}`}>{statusDocumento[item.status]}</span></td></tr>)}</tbody></table></div>)}

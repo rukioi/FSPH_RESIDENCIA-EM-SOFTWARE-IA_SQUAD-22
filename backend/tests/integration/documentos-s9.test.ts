@@ -109,6 +109,26 @@ test('multipart liga a primeira versão ao anexo privado e conserva os bytes leg
   await verificarDownloadPrivado(await get(`/api/anexos/${anexoId}`,'GESTOR_FROTA'), pngAnexo, 'image/png', 'arquivo');
 });
 
+test.each(['licenciamento – órgão.png', 'á'.repeat(130) + '.png'])(
+  'multipart preserva o nome UTF-8 da primeira versão e do anexo privado (%s)',
+  async nome => {
+    const resposta = await enviarDocumentoComArquivo(nome);
+    expect(resposta.status).toBe(201);
+    const { data: documento } = schemas.RespostaDocumento.parse(await resposta.json());
+    expect(documento.arquivo_nome).toBe(nome);
+
+    const historico = await get(`/api/documentos/${documento.id}/historico`);
+    expect(historico.status).toBe(200);
+    const { data: [versao] } = gestaoDocumentalSchemas.HistoricoDocumental.parse(await historico.json());
+    expect(versao.anexoId).toMatch(/^[1-9]\d*$/);
+    const anexos = await get(`/api/anexos?tipoRegistro=DOCUMENTO_VEICULO&registroId=${documento.id}`);
+    expect(anexos.status).toBe(200);
+    expect((await anexos.json()).data).toMatchObject([{ id: versao.anexoId, nome }]);
+    expect(await (await get(`/api/anexos/${versao.anexoId}`, 'GESTOR_FROTA')).arrayBuffer())
+      .toEqual(new Uint8Array(pngAnexo).buffer);
+  },
+);
+
 test('nome aceito só pelo multipart legado preserva cadastro e bytes sem gerar anexo incompatível',async()=>{
   const nomeLegado = '   ';
   const response=await enviarDocumentoComArquivo(nomeLegado);expect(response.status).toBe(201);

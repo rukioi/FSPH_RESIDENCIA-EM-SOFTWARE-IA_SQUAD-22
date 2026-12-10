@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Documentos } from './Documentos'
 import { DocumentosAdm } from '../../pages/administrador/DocumentosAdm'
 import { DocumentosGestor } from '../../pages/gerente/DocumentosGestor'
+import { ApiError } from '../../shared/api/errors'
 import type {
   DocumentoGestao,
   FiltrosDocumentos,
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   detalhar: vi.fn(),
   historico: vi.fn(),
   editar: vi.fn(),
+  cadastrarDocumento: vi.fn(),
   consultarMultas: vi.fn(),
   cadastrarMulta: vi.fn(),
   buscarVeiculos: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock('../../shared/services/documentos.service', () => ({
   buscarDetalheDocumento: mocks.detalhar,
   buscarHistoricoDocumento: mocks.historico,
   editarDocumento: mocks.editar,
+  cadastrarDocumento: mocks.cadastrarDocumento,
 }))
 
 vi.mock('../../shared/services/multas.service', () => ({
@@ -79,6 +82,7 @@ beforeEach(() => {
   mocks.detalhar.mockReset()
   mocks.historico.mockReset()
   mocks.editar.mockReset()
+  mocks.cadastrarDocumento.mockReset()
   mocks.consultarMultas.mockReset()
   mocks.cadastrarMulta.mockReset()
   mocks.buscarVeiculos.mockReset()
@@ -112,6 +116,63 @@ describe('Gestão de documentos integrada ao service', () => {
     render(<Pagina />)
     expect(await screen.findByText('CNH B')).toBeInTheDocument()
     expect(mocks.consultar).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Cadastrar documento' })).toBeVisible()
+  })
+
+  it('mantém o rascunho após uma falha e recarrega a listagem com os mesmos filtros ao salvar', async () => {
+    mocks.cadastrarDocumento
+      .mockRejectedValueOnce(new Error('Falha de rede'))
+      .mockRejectedValueOnce(new ApiError(500, 'ERRO_INTERNO', 'Não foi possível cadastrar o documento.', undefined, 'fixture-referencia'))
+      .mockResolvedValueOnce({ id: '20' })
+    render(<Documentos />)
+    await screen.findByText('CNH B')
+    fireEvent.click(screen.getByRole('tab', { name: 'A vencer' }))
+    await waitFor(() => expect(mocks.consultar).toHaveBeenLastCalledWith(
+      { situacao: 'A_VENCER', page: 1, limit: 20 }, expect.any(AbortSignal),
+    ))
+
+    const abrir = screen.getByRole('button', { name: 'Cadastrar documento' })
+    fireEvent.click(abrir)
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cadastrar documento' }))
+    const tipo = dialogo.getByLabelText('Tipo de documento')
+    expect(tipo).toHaveFocus()
+    fireEvent.change(tipo, { target: { value: 'CRLV' } })
+    await dialogo.findByRole('option', { name: /ABC1234/ })
+    fireEvent.change(dialogo.getByLabelText('Veículo'), { target: { value: '10' } })
+    fireEvent.change(dialogo.getByLabelText('Data de vencimento'), { target: { value: '2030-11-20' } })
+    const salvar = dialogo.getByRole('button', { name: 'Salvar documento' })
+    fireEvent.click(salvar)
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('Falha de rede')
+    expect(tipo).toHaveValue('CRLV')
+    fireEvent.click(salvar)
+    await waitFor(() => expect(dialogo.getByRole('alert')).toHaveTextContent('Referência do erro: fixture-referencia'))
+    expect(tipo).toHaveValue('CRLV')
+    const consultasAntes = mocks.consultar.mock.calls.length
+    fireEvent.click(salvar)
+    expect(await screen.findByText('Documento cadastrado com sucesso.')).toBeInTheDocument()
+    expect(abrir).toHaveFocus()
+    expect(mocks.cadastrarDocumento).toHaveBeenLastCalledWith(
+      { tipo_documento: 'CRLV', veiculo_id: 10, data_vencimento: '2030-11-20' }, undefined, expect.any(AbortSignal),
+    )
+    await waitFor(() => expect(mocks.consultar.mock.calls.slice(consultasAntes)).toContainEqual([
+      { situacao: 'A_VENCER', page: 1, limit: 20 }, expect.any(AbortSignal),
+    ]))
+  })
+
+  it('explica quando não há veículo para vincular e permite cancelar sem enviar', async () => {
+    mocks.buscarVeiculos.mockResolvedValueOnce([])
+    render(<Documentos />)
+    const abrir = screen.getByRole('button', { name: 'Cadastrar documento' })
+    fireEvent.click(abrir)
+    const elemento = screen.getByRole('dialog', { name: 'Cadastrar documento' })
+    const dialogo = within(elemento)
+    expect(await dialogo.findByText('Nenhum veículo está disponível para vincular ao documento.')).toBeVisible()
+    expect(dialogo.getByRole('button', { name: 'Salvar documento' })).toBeDisabled()
+    fireEvent.click(dialogo.getByRole('button', { name: 'Cancelar' }))
+    expect(elemento).not.toBeInTheDocument()
+    expect(abrir).toHaveFocus()
+    expect(mocks.cadastrarDocumento).not.toHaveBeenCalled()
   })
 
   it('combina aba, relacionamento e período nos parâmetros da consulta', async () => {

@@ -1,6 +1,17 @@
 /* Documentos — variáveis e medidas alinhadas a tema.css/GestorLayout.css. */
 .docs { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .docs__topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.docs__topo-acoes { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.docs__cadastro-aviso {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 32px);
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--texto);
+}
 .docs__topo h1 { font-size: 28px; font-weight: 700; color: var(--texto); }
 .docs__topo p { margin-top: 6px; font-size: 17px; color: var(--texto-suave); }
 .docs__suave { color: var(--texto-suave); }
@@ -82,7 +93,7 @@
 .docs-modal__dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
 .docs-modal__form--multa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .docs-modal__form--multa textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; color: var(--texto); background: var(--branco); resize: vertical; }
-.docs-modal__form--multa input[type="file"] { height: auto; padding: 8px; }
+.docs-modal__form input[type="file"] { min-width: 0; height: auto; padding: 8px; }
 .docs-modal__campo-largo { grid-column: 1 / -1; }
 .docs-modal__dados dt { font-size: 13px; color: var(--texto-suave); }
 .docs-modal__dados dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -101,6 +112,7 @@
 @media (max-width: 680px) {
   .docs { gap: 20px; }
   .docs__topo { align-items: flex-start; flex-direction: column; }
+  .docs__cadastro-aviso { inset-inline: 0 auto; }
   .docs__topo h1 { font-size: 28px; }
   .docs__barra,
   .docs__filtros summary,
