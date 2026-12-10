@@ -199,3 +199,47 @@ test('rollback vazio e reaplicação preservam esquema/linhas anteriores; nenhum
     for (const tabela of tabelas) expect(await tx`SELECT id FROM ${tx('public.' + tabela)}`).toEqual([]);
   }, admin)).toBe(rollback);
 });
+
+
+const hotfixAnexo = readFileSync(resolve(root, 'backend/src/database/supabase/migrations',
+  '20261210101018_fix_anexo_foreign_key_lock.sql'), 'utf8')
+  .replace(/^BEGIN;\s*|\s*COMMIT;\s*$/gi, '');
+
+test('hotfix de anexos preserva o esquema do harness quando o proprietário já pode conferir a FK', async () => {
+  expect(await ensaio(async tx => {
+    const antes = await metadados(tx);
+    await tx.unsafe(hotfixAnexo);
+    expect(await metadados(tx)).toEqual(antes);
+  }, admin)).toBe(rollback);
+});
+
+test('hotfix restaura o vínculo do histórico sob o proprietário postgres sem permitir alteração do anexo', async () => {
+  expect(await ensaio(async tx => {
+    // Espelha a propriedade e a ACL observadas no Supabase dentro da fixture descartável.
+    await tx`GRANT CREATE ON SCHEMA public TO postgres`;
+    await tx`ALTER TABLE public.anexo OWNER TO postgres`;
+    await tx`REVOKE UPDATE, DELETE, TRUNCATE ON public.anexo FROM postgres`;
+    await tx`SET LOCAL ROLE postgres`;
+    await anexo(tx, 'documento_veiculo_id');
+    await expect(tx.savepoint(sp => historico(sp, { anexo_id: -919201 })))
+      .rejects.toMatchObject({ code: '42501', message: 'permission denied for table anexo' });
+
+    await tx.unsafe(hotfixAnexo);
+    await historico(tx, { anexo_id: -919201 });
+    await expect(tx.savepoint(sp => historico(sp, {
+      id: -919203, documento_veiculo_id: -27001, versao: 2, anexo_id: -919299,
+    }))).rejects.toMatchObject({ code: '23503', constraint_name: 'documento_historico_anexo_documento_fk' });
+
+    const [permissoes] = await tx`SELECT
+      has_column_privilege('postgres', 'public.anexo', 'id', 'UPDATE') AS bloqueio_fk,
+      has_table_privilege('postgres', 'public.anexo', 'UPDATE,DELETE,TRUNCATE') AS escrita_tabela,
+      has_any_column_privilege('anon', 'public.anexo', 'UPDATE') AS anon,
+      has_any_column_privilege('authenticated', 'public.anexo', 'UPDATE') AS autenticado,
+      has_any_column_privilege('service_role', 'public.anexo', 'UPDATE') AS servico`;
+    expect(permissoes).toEqual({
+      bloqueio_fk: true, escrita_tabela: false, anon: false, autenticado: false, servico: false,
+    });
+    await expect(tx.savepoint(sp => sp`UPDATE public.anexo SET id = -919204 WHERE id = -919201`))
+      .rejects.toMatchObject({ code: '42501', message: 'public.anexo aceita inclusão, mas não permite UPDATE' });
+  }, admin)).toBe(rollback);
+});
