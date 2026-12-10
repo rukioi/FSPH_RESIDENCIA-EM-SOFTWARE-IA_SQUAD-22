@@ -4,6 +4,13 @@ import { verifiedSql } from '../../backend/src/database/scripts/verify-test-db.j
 
 let token:string;
 let sql:Awaited<ReturnType<typeof verifiedSql>>;
+
+async function criarContaMotorista(cenario: string) {
+  const email = `t30-e2e-motorista-${cenario}@example.invalid`;
+  await sql`INSERT INTO public.usuario (nome, email, senha_hash, perfil, ativo)
+    VALUES ('Fixture T30 E2E conta motorista', ${email}, 'sem-login', 'MOTORISTA', true)`;
+  return email;
+}
 test.beforeAll(async({request})=>{
   await expect.poll(async()=>(await request.get('/api/auth/sessao')).status(),{timeout:20_000}).toBe(401);
   const login=await request.post('/api/auth/login',{data:{email:'t1-adm@example.invalid',senha:'T1-fixture-2026!'}});
@@ -18,6 +25,9 @@ test.afterAll(async()=>{
       await tx`DELETE FROM public.documento_historico
         WHERE motorista_id IN (SELECT id FROM public.motorista WHERE nome LIKE 'Fixture T30 E2E%')`;
       await tx`DELETE FROM public.motorista WHERE nome LIKE 'Fixture T30 E2E%'`;
+      await tx`DELETE FROM public.usuario WHERE nome='Fixture T30 E2E conta motorista'
+        AND email IN ('t30-e2e-motorista-390@example.invalid', 't30-e2e-motorista-768@example.invalid',
+          't30-e2e-motorista-1280@example.invalid', 't30-e2e-motorista-confirmacao@example.invalid')`;
     });
   } finally {
     await admin.end();
@@ -35,6 +45,8 @@ for(const width of [390,768,1280]) {
     const dialog=page.getByRole('dialog');
     const name=`Fixture T30 E2E ${width}`;
     await dialog.getByLabel('Nome completo').fill(name);
+    const email = await criarContaMotorista(String(width));
+    await dialog.getByLabel('E-mail de acesso').fill(email);
     await dialog.getByLabel('Número da CNH').fill(`3000000${String(width).padStart(4,'0')}`);
     await selecionarOpcao(dialog.getByLabel('Categoria da CNH'), 'B');
     await dialog.getByLabel('Validade da CNH').fill('2099-01-01');
@@ -50,7 +62,7 @@ for(const width of [390,768,1280]) {
       await expect(page.locator('.motorista-card').filter({hasText:name})).toHaveCount(0);
     } finally {release();}
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status').filter({hasText:'Motorista cadastrado com sucesso'})).toBeVisible();
+    await expect(page.getByRole('status').filter({hasText:`Motorista cadastrado e vinculado ao acesso ${email}.`})).toBeVisible();
     await page.unroute('**/api/motoristas');
     await page.getByRole('searchbox').fill(name);
     const card=page.locator('.motorista-card').filter({hasText:name});
@@ -75,6 +87,53 @@ for(const width of [390,768,1280]) {
     await page.screenshot({path:info.outputPath(`motorista-detalhes-${width}.png`),fullPage:true});
   });
 }
+test('grupo cadastral combina filtros, mantém a contagem e pode ser limpo separadamente', async ({ page, request }) => {
+  const prefixo = 'Fixture T30 E2E Grupo';
+  const grupos = ['SVO', 'ADMINISTRATIVO', 'AMBOS', undefined] as const;
+  for (const [indice, grupo] of grupos.entries()) {
+    const cadastro = await request.post('/api/motoristas', {
+      headers: { Authorization: 'Bearer ' + token },
+      data: { nome: `${prefixo} ${indice}`, cnh: `3000099100${indice}`, categoria_cnh: 'B',
+        validade_cnh: '2099-01-01', grupo_operacional: grupo },
+    });
+    expect(cadastro.status()).toBe(201);
+  }
+
+  await page.goto('/login');
+  await page.evaluate(t => sessionStorage.setItem('token', t), token);
+  await page.goto('/gestor/motoristas');
+  await expect(page.getByRole('heading', { name: 'Motoristas', exact: true })).toBeVisible();
+  const cards = page.locator('.motorista-card');
+  const resultados = page.locator('.motoristas-resultado');
+  const busca = page.getByRole('searchbox');
+  const grupo = page.getByLabel('Filtrar grupo operacional');
+  await busca.fill(prefixo);
+  await expect(cards).toHaveCount(4);
+  const total = await resultados.textContent();
+  const contagemGeral = Number(total?.match(/de (\d+) motoristas/)?.[1]);
+  expect(contagemGeral).toBeGreaterThanOrEqual(4);
+
+  await selecionarOpcao(page.getByLabel('Filtrar disponibilidade'), 'DISPONIVEL');
+  await selecionarOpcao(page.getByLabel('Filtrar categoria CNH'), 'B');
+  for (const [indice, categoria] of ['SVO', 'ADMINISTRATIVO', 'AMBOS', 'SEM_GRUPO'].entries()) {
+    await selecionarOpcao(grupo, categoria);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().getByRole('heading')).toHaveText(`${prefixo} ${indice}`);
+    await expect(resultados).toHaveText(`1 de ${contagemGeral} motoristas`);
+  }
+  await expect(cards.first()).toContainText('Não informado');
+  await selecionarOpcao(grupo, 'TODOS');
+  await expect(busca).toHaveValue(prefixo);
+  await expect(cards).toHaveCount(4);
+  await expect(resultados).toHaveText(`4 de ${contagemGeral} motoristas`);
+  await selecionarOpcao(page.getByLabel('Filtrar categoria CNH'), 'TODOS');
+  await selecionarOpcao(grupo, 'AMBOS');
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(busca).toHaveValue('');
+  await expect(cards).toHaveCount(contagemGeral);
+  await expect(resultados).toHaveText(`${contagemGeral} de ${contagemGeral} motoristas`);
+});
+
 test('motoristas mostra resposta inválida, 403, vazio e nova tentativa',async({page})=>{
   await page.goto('/login');await page.evaluate(t=>sessionStorage.setItem('token',t),token);
   let body:unknown={data:[{id:'1'}]};let status=200;
@@ -107,6 +166,7 @@ test('consulta anterior não apaga um cadastro já confirmado',async({page})=>{
   await page.getByRole('button',{name:'Cadastrar motorista',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Nome completo').fill('Fixture T30 E2E confirmação');
+  await dialog.getByLabel('E-mail de acesso').fill(await criarContaMotorista('confirmacao'));
   await dialog.getByLabel('Número da CNH').fill('30000009999');
   await selecionarOpcao(dialog.getByLabel('Categoria da CNH'), 'B');
   await dialog.getByLabel('Validade da CNH').fill('2099-01-01');

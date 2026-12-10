@@ -73,10 +73,57 @@ test('gestor aprova e agenda com recursos disponíveis e consulta o histórico',
     await page.getByLabel('Senha', { exact: true }).fill('T1-fixture-2026!');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).not.toHaveURL('/login');
-    await page.goto('/gestor/solicitacoes');
-    await page.getByRole('button', { name: 'Aprovar #E2E-227' }).click();
-    await expect(page).toHaveURL('/gestor/solicitacoes/' + pedido + '/aprovar');
+    await page.route('**/api/notificacoes/sincronizar', route => route.abort());
+    let liberarAuxiliar!: () => void;
+    const auxiliarPendente = new Promise<void>(resolve => { liberarAuxiliar = resolve; });
+    let consultas = 0;
+    await page.route('**/api/solicitacoes-viagem/disponibilidade?*', route => {
+      consultas++;
+      return route.continue();
+    });
+    await page.route('**/api/motoristas/*/transicoes?*', async route => {
+      await auxiliarPendente;
+      await route.continue().catch(() => {});
+    });
+    const respostaInicial = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/disponibilidade'));
+    await page.goto('/gestor/solicitacoes/' + pedido + '/aprovar');
+    expect((await respostaInicial).status()).toBe(200);
+    await expect(page.getByText('Consultando disponibilidade...')).toBeHidden();
+    await expect(page.getByRole('radio', { name: /Motorista SCRUM 227/ })).toBeEnabled();
+    await page.clock.install();
+    await page.clock.fastForward(31_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    expect(consultas).toBe(1);
+    await page.getByRole('radio', { name: /E2S2A27/ }).click();
+    await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
+    const confirmar = page.getByRole('button', { name: 'Confirmar aprovação', exact: true });
+    await expect(confirmar).toBeEnabled();
+    await page.locator('#ap-retorno-hora').fill('09:00');
+    await expect(confirmar).toBeDisabled();
+
+    let liberarAnterior!: () => void;
+    const anteriorPendente = new Promise<void>(resolve => { liberarAnterior = resolve; });
+    await page.route('**/api/solicitacoes-viagem/disponibilidade?*', async route => {
+      if (new URL(route.request().url()).searchParams.get('fim')?.includes('T13:00')) {
+        await anteriorPendente;
+      }
+      await route.continue().catch(() => {});
+    });
+    const cancelada = page.waitForEvent('requestfailed', {
+      predicate: r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T13:00') === true,
+    });
+    const anterior = page.waitForRequest(r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T13:00') === true);
+    await page.locator('#ap-retorno-hora').fill('13:00');
+    await anterior;
     await expect(page.getByRole('button', { name: 'Confirmar aprovação' })).toBeDisabled();
+    const nova = page.waitForResponse(r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T14:00') === true);
+    await page.locator('#ap-retorno-hora').fill('14:00');
+    await cancelada;
+    liberarAnterior();
+    liberarAuxiliar();
+    expect((await nova).status()).toBe(200);
+    await expect(page.getByText('Consultando disponibilidade...')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Confirmar aprovação' })).toBeEnabled();
     await page.getByRole('radio', { name: /E2S2A27/ }).click();
     await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
     await page.getByRole('button', { name: 'Confirmar aprovação' }).click();

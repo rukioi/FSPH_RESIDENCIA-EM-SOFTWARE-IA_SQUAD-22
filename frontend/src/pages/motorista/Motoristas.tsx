@@ -40,6 +40,17 @@ type Motorista = MotoristaDto & {
 
 const categoriasFormulario = ["A", "B", "C", "D", "E"] as const satisfies readonly CriarMotoristaDto['categoria_cnh'][];
 
+const gruposOperacionais = {
+  AMBOS: "Ambos",
+  SVO: "SVO",
+  ADMINISTRATIVO: "Administrativo",
+} satisfies Record<NonNullable<MotoristaDto['grupo_operacional']>, string>;
+type GrupoOperacional = keyof typeof gruposOperacionais;
+
+function grupoOperacionalLegivel(grupo: MotoristaDto['grupo_operacional']) {
+  return grupo == null ? "Não informado" : gruposOperacionais[grupo];
+}
+
 type NovoMotorista = {
   nome: string;
   cpf: string;
@@ -48,6 +59,7 @@ type NovoMotorista = {
   cnh: string;
   categoria_cnh: CriarMotoristaDto['categoria_cnh'] | '';
   validade_cnh: string;
+  grupo_operacional: GrupoOperacional | '';
 };
 
 const cadastroInicial: NovoMotorista = {
@@ -58,6 +70,7 @@ const cadastroInicial: NovoMotorista = {
   cnh: "",
   categoria_cnh: "A",
   validade_cnh: "",
+  grupo_operacional: '',
 };
 
 const statusLegiveis: Record<string, string> = {
@@ -112,6 +125,7 @@ function motoristaParaFormulario(motorista: Motorista): NovoMotorista {
     email: motorista.email ?? "",
     cnh: motorista.numero_cnh ?? motorista.cnh ?? "",
     categoria_cnh: categoriaParaFormulario(categoriaCnh(motorista)),
+    grupo_operacional: motorista.grupo_operacional ?? '',
     validade_cnh: formatarDataInput(motorista.validade_cnh),
   };
 }
@@ -215,6 +229,7 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
   const [busca, setBusca] = useState("");
   const [filtroDisponibilidade, setFiltroDisponibilidade] = useState("TODOS");
   const [filtroCnh, setFiltroCnh] = useState("TODOS");
+  const [filtroGrupo, setFiltroGrupo] = useState("TODOS");
   const motoristaSelecionado = motoristaId ? motoristas.find(item => item.id === motoristaId) : undefined;
   const [motoristaEmEdicao, setMotoristaEmEdicao] =
     useState<Motorista | null>(null);
@@ -340,6 +355,8 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
         cnh: novoMotorista.cnh.trim(),
         categoria_cnh: novoMotorista.categoria_cnh,
         validade_cnh: novoMotorista.validade_cnh,
+        ...(novoMotorista.grupo_operacional && novoMotorista.grupo_operacional !== motoristaEmEdicao?.grupo_operacional
+          ? { grupo_operacional: novoMotorista.grupo_operacional } : {}),
         cpf: cpfLimpo,
         telefone: telefoneLimpo,
       };
@@ -425,11 +442,10 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
       const combinaCnh =
         filtroCnh === "TODOS" || categoriaCnh(motorista) === filtroCnh;
 
-      return (
-        texto.includes(termo) && combinaDisponibilidade && combinaCnh
-      );
+      const combinaGrupo = filtroGrupo === 'TODOS' || (motorista.grupo_operacional ?? 'SEM_GRUPO') === filtroGrupo;
+      return texto.includes(termo) && combinaDisponibilidade && combinaCnh && combinaGrupo;
     });
-  }, [busca, filtroDisponibilidade, filtroCnh, motoristas, statusEscala]);
+  }, [busca, filtroDisponibilidade, filtroCnh, filtroGrupo, motoristas, statusEscala]);
 
   const disponiveis = motoristas.filter(
     (motorista) => statusEscala.get(String(motorista.id)) === "DISPONIVEL",
@@ -502,6 +518,10 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
             <div>
               <span>CATEGORIA</span>
               <strong>{categoriaCnh(motorista)}</strong>
+            </div>
+            <div>
+              <span>GRUPO OPERACIONAL</span>
+              <strong>{grupoOperacionalLegivel(motorista.grupo_operacional)}</strong>
             </div>
             <div>
               <span>VALIDADE</span>
@@ -798,6 +818,20 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                 </label>
 
                 <label>
+                  Grupo operacional
+                  <Select
+                    value={novoMotorista.grupo_operacional}
+                    onChange={(evento) => {
+                      const grupo = Object.keys(gruposOperacionais).find(valor => valor === evento.target.value) as GrupoOperacional | undefined;
+                      setNovoMotorista(atual => ({ ...atual, grupo_operacional: grupo ?? '' }));
+                    }}
+                  >
+                    <option value="" disabled={!!motoristaEmEdicao?.grupo_operacional}>Não informado</option>
+                    {Object.entries(gruposOperacionais).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+                  </Select>
+                </label>
+
+                <label>
                   Validade da CNH
                   <DatePicker
                     type="date"
@@ -962,8 +996,17 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
           </Select>
         </label>
 
-        {(busca || filtroDisponibilidade !== "TODOS" || filtroCnh !== "TODOS") && (
-          <button type="button" className="motoristas-limpar" onClick={() => { setBusca(""); setFiltroDisponibilidade("TODOS"); setFiltroCnh("TODOS"); }}>Limpar filtros</button>
+        <label>
+          <span className="motoristas-somente-leitor">Filtrar grupo operacional</span>
+          <Select value={filtroGrupo} onChange={(evento) => setFiltroGrupo(evento.target.value)}>
+            <option value="TODOS">Todos os grupos</option>
+            <option value="SEM_GRUPO">Não informado</option>
+            {Object.entries(gruposOperacionais).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+          </Select>
+        </label>
+
+        {(busca || filtroDisponibilidade !== "TODOS" || filtroCnh !== "TODOS" || filtroGrupo !== "TODOS") && (
+          <button type="button" className="motoristas-limpar" onClick={() => { setBusca(""); setFiltroDisponibilidade("TODOS"); setFiltroCnh("TODOS"); setFiltroGrupo("TODOS"); }}>Limpar filtros</button>
         )}
         <span className="motoristas-resultado">
           {motoristasFiltrados.length} de {motoristas.length} motoristas
@@ -1023,6 +1066,10 @@ function MotoristasConteudo({ motoristaId, perfil }: { motoristaId?: string; per
                   <div>
                     <span>Categoria CNH</span>
                     <strong>{categoriaCnh(motorista)}</strong>
+                  </div>
+                  <div>
+                    <span>Grupo operacional</span>
+                    <strong>{grupoOperacionalLegivel(motorista.grupo_operacional)}</strong>
                   </div>
                   <div>
                     <span>Validade CNH</span>

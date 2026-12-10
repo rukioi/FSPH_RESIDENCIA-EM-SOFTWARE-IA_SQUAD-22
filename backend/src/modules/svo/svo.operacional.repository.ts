@@ -1,4 +1,4 @@
-import { motoristasImpedidos } from '../alocacao/alocacao.elegibilidade.js';
+import { grupoPermiteAlocacao, motoristasImpedidos } from '../alocacao/alocacao.elegibilidade.js';
 import { sql } from '../../database/connection.js';
 import { existeManutencaoBloqueante } from '../alocacao/manutencao-disponibilidade.js';
 import { registrarAtividades } from '../auditoria/auditoria.service.js';
@@ -23,6 +23,7 @@ export async function recursosDisponiveisSvo() {
       SELECT m.id::text AS id, m.nome FROM public.motorista m
       JOIN public.usuario u ON u.id=m.usuario_id
       WHERE m.status='DISPONIVEL' AND u.ativo=TRUE AND u.perfil='MOTORISTA'
+        AND ${grupoPermiteAlocacao(tx, 'SVO')}
         AND m.validade_cnh >= timezone('America/Maceio',CURRENT_TIMESTAMP)::date
         AND NOT EXISTS (SELECT 1 FROM public.ordem_coleta oc
           WHERE oc.motorista_id=m.id AND oc.status IN ('EM_DESLOCAMENTO','EM_TRANSPORTE'))
@@ -100,7 +101,7 @@ export async function prepararDespacho(dados: {ordemId:number;motoristaId:number
 
     // Locks na mesma ordem que os demais fluxos de alocação: motorista, depois veículo.
     const [m] = await tx`
-      SELECT m.id, m.status,
+      SELECT m.id, m.status, ${grupoPermiteAlocacao(tx, 'SVO')} AS grupo_elegivel,
         m.validade_cnh >= timezone('America/Maceio',CURRENT_TIMESTAMP)::date AS cnh_valida,
         u.ativo AS usuario_ativo, u.perfil::text AS perfil
       FROM public.motorista m LEFT JOIN public.usuario u ON u.id=m.usuario_id
@@ -113,7 +114,7 @@ export async function prepararDespacho(dados: {ordemId:number;motoristaId:number
       FROM public.veiculo WHERE id=${dados.veiculoId} FOR UPDATE
     `;
     if (!m || !v) return {tipo:'referencia_inexistente' as const};
-    if (m.status!=='DISPONIVEL' || m.cnh_valida!==true || m.usuario_ativo!==true || m.perfil!=='MOTORISTA' ||
+    if (!m.grupo_elegivel || m.status!=='DISPONIVEL' || m.cnh_valida!==true || m.usuario_ativo!==true || m.perfil!=='MOTORISTA' ||
         v.s10_elegivel !== true || v.status!=='DISPONIVEL') return {tipo:'recurso_inelegivel' as const};
     // SCRUM-240: impedimento conhecido no instante do despacho; dado ausente não bloqueia.
     if ((await motoristasImpedidos(tx, [String(dados.motoristaId)], null)).size) return {tipo:'recurso_inelegivel' as const};

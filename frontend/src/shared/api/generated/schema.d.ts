@@ -1745,6 +1745,7 @@ export interface CriarMotorista {
   cpf?: string | null;
   telefone?: string | null;
   email?: string | null;
+  grupo_operacional?: ('SVO' | 'ADMINISTRATIVO' | 'AMBOS') | null;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -1759,6 +1760,7 @@ export interface EditarMotorista {
   cpf?: string | null;
   telefone?: string | null;
   email?: string | null;
+  grupo_operacional?: 'SVO' | 'ADMINISTRATIVO' | 'AMBOS';
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema

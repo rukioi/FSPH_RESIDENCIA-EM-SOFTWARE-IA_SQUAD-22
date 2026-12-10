@@ -175,6 +175,60 @@ test('inativação exige motivo, audita, não altera conta/status e alterna com 
   await limparTrilhas();
 });
 
+test.each([
+  ['SVO', false, true],
+  ['ADMINISTRATIVO', true, false],
+  ['AMBOS', true, true],
+  [null, true, true],
+] as const)('grupo %s tem a mesma elegibilidade na consulta e na alocação', async (grupo, institucional, svo) => {
+  const inicio = '2099-07-10T08:00:00-03:00';
+  const fim = '2099-07-10T17:00:00-03:00';
+  const filtros = new URLSearchParams({ inicio, fim });
+  const pedido = await pedidoAprovado(inicio);
+  const retorno = { motoristaId: M, veiculoId: V, dataHoraRetornoPrevisto: fim };
+  try {
+    await sql`UPDATE public.motorista SET grupo_operacional=${grupo} WHERE id IN (${M},${MSVO})`;
+    const lista = await call('/api/solicitacoes-viagem/disponibilidade?' + filtros);
+    expect(lista.status).toBe(200);
+    const candidatos = respostaDisponibilidade.parse(await lista.json()).data.motoristas;
+    expect(candidatos.some(m => m.id === M)).toBe(institucional);
+    const agenda = await call(`/api/solicitacoes-viagem/${pedido}/agendar`, 'POST', retorno);
+    expect(agenda.status).toBe(institucional ? 200 : 409);
+    const estadoReserva = () => sql`SELECT motorista_id::text, data_hora_saida, data_hora_retorno_previsto
+      FROM public.solicitacao_viagem WHERE id=${pedido}`;
+    const [reserva] = await estadoReserva();
+    expect(reserva.motorista_id).toBe(institucional ? M : null);
+
+    if (institucional) {
+      await sql`UPDATE public.motorista SET grupo_operacional='SVO' WHERE id=${M}`;
+      const reagenda = await call(`/api/solicitacoes-viagem/${pedido}/reagendar`, 'POST', {
+        ...retorno, dataHoraSaida: '2099-07-11T08:00:00-03:00', dataHoraRetornoPrevisto: '2099-07-11T17:00:00-03:00',
+      });
+      expect(reagenda.status).toBe(409);
+      expect(await estadoReserva()).toEqual([reserva]);
+    }
+
+    const listaSvo = await call('/api/svo/recursos-disponiveis', 'GET', undefined, 'svo');
+    expect(listaSvo.status).toBe(200);
+    const recursos = await listaSvo.json() as { motoristas: { id: string }[] };
+    expect(recursos.motoristas.some(m => m.id === MSVO)).toBe(svo);
+    const despacho = await call(`/api/svo/ordens-coleta/${ORDEM}/despachar`, 'PATCH',
+      { motoristaId: Number(MSVO), veiculoId: Number(VSVO) }, 'svo');
+    expect(despacho.status).toBe(svo ? 200 : 409);
+    const [ordem] = await sql`SELECT motorista_id::text FROM public.ordem_coleta WHERE id=${ORDEM}`;
+    expect(ordem.motorista_id).toBe(svo ? MSVO : null);
+  } finally {
+    await admin.begin(async tx => {
+      await tx`DELETE FROM public.log_atividade WHERE solicitacao_viagem_id=${pedido}`;
+      await tx`DELETE FROM public.notificacao WHERE viagem_id IN (SELECT id FROM public.viagem WHERE solicitacao_id=${pedido})`;
+      await tx`DELETE FROM public.viagem WHERE solicitacao_id=${pedido}`;
+      await tx`DELETE FROM public.solicitacao_viagem WHERE id=${pedido}`;
+      await tx`UPDATE public.ordem_coleta SET status='PENDENTE_ALOCACAO', motorista_id=NULL, veiculo_id=NULL WHERE id=${ORDEM}`;
+      await tx`UPDATE public.motorista SET grupo_operacional=NULL WHERE id IN (${M},${MSVO})`;
+    });
+  }
+});
+
 test('alocação bloqueia só impedimento conhecido; ausência de escala não bloqueia; reserva existente é preservada', async () => {
   const retorno = { motoristaId: M, veiculoId: V, dataHoraRetornoPrevisto: '2099-08-10T17:00:00-03:00' };
   const periodo = '?' + new URLSearchParams({ inicio: '2099-08-10T08:00:00-03:00', fim: '2099-08-10T17:00:00-03:00' });
@@ -199,7 +253,8 @@ test('alocação bloqueia só impedimento conhecido; ausência de escala não bl
   await limparTrilhas();
 });
 
-test('despacho SVO recusa motorista inativado com o erro SVO existente e lista só elegíveis', async () => {
+test('despacho SVO recusa motorista de grupo compatível inativado e lista só elegíveis', async () => {
+  await sql`UPDATE public.motorista SET grupo_operacional='AMBOS' WHERE id=${MSVO}`;
   expect((await call(rota('inativacao', MSVO), 'POST', { motivo: 'Bloqueio SVO sintético' })).status).toBe(201);
   const recursos = await (await call('/api/svo/recursos-disponiveis', 'GET', undefined, 'svo')).json() as { motoristas: { id: string }[] };
   expect(recursos.motoristas.map(m => m.id)).not.toContain(MSVO);
@@ -369,6 +424,55 @@ test.each(mutacoesDisponibilidade)('POST $recurso ($modo) preserva contrato, aut
     expect((await call(path,'POST',caso.body)).status).toBe(409);
     expect(await estado()).toEqual([depois]);
   }finally{await limparTrilhas();}
+});
+
+test.each([
+  ['SVO', 'ADMINISTRATIVO'],
+  ['ADMINISTRATIVO', 'AMBOS'],
+  ['AMBOS', 'SVO'],
+  [undefined, 'AMBOS'],
+] as const)('cadastro e edição preservam o grupo %s e aceitam %s', async (grupo, editado) => {
+  const cnh = `S12-${grupo ?? 'SEM-GRUPO'}`;
+  const path = '/api/motoristas';
+  const body = { nome: 'Fixture S12 grupo', cnh, categoria_cnh: 'D', validade_cnh: '2099-12-31' };
+  const estado = () => sql`SELECT grupo_operacional FROM public.motorista WHERE cnh=${cnh}`;
+  try {
+    expect((await call(path, 'POST', { ...body, grupo_operacional: 'TODOS' })).status).toBe(400);
+    expect(await estado()).toHaveLength(0);
+    const criado = await call(path, 'POST', { ...body, grupo_operacional: grupo }, 'adm');
+    expect(criado.status).toBe(201);
+    const { data } = contratos.RespostaMotorista.parse(await criado.json());
+    expect(data.grupo_operacional).toBe(grupo ?? null);
+    expect(await estado()).toEqual([{ grupo_operacional: grupo ?? null }]);
+
+    const detalhe = path + '/' + data.id;
+    expect((await call(detalhe, 'PATCH', { grupo_operacional: editado }, 'svo')).status).toBe(403);
+    expect((await call(detalhe, 'PATCH', { grupo_operacional: null })).status).toBe(400);
+    expect((await call(detalhe, 'PATCH', { grupo_operacional: 'svo' })).status).toBe(400);
+    expect(await estado()).toEqual([{ grupo_operacional: grupo ?? null }]);
+    const patch = await call(detalhe, 'PATCH', { grupo_operacional: editado });
+    expect(patch.status).toBe(200);
+    expect(contratos.RespostaMotorista.parse(await patch.json()).data.grupo_operacional).toBe(editado);
+    const omitido = await call(detalhe, 'PUT', { nome: 'Fixture S12 grupo atualizado' });
+    expect(omitido.status).toBe(200);
+    expect(contratos.RespostaMotorista.parse(await omitido.json()).data.grupo_operacional).toBe(editado);
+    expect(await estado()).toEqual([{ grupo_operacional: editado }]);
+
+    for (const perfil of ['adm', 'gestor', 'svo']) {
+      const lista = await call(path, 'GET', undefined, perfil);
+      expect(lista.status).toBe(200);
+      const motorista = contratos.Motoristas.parse(await lista.json()).data.find(m => m.id === data.id);
+      expect(motorista?.grupo_operacional).toBe(editado);
+      if (perfil === 'svo') expect(motorista).not.toHaveProperty('email');
+    }
+    expect((await call(path, 'GET', undefined, 'condutor')).status).toBe(403);
+  } finally {
+    await admin.begin(async tx => {
+      await tx`DELETE FROM public.documento_historico WHERE motorista_id IN
+        (SELECT id FROM public.motorista WHERE cnh=${cnh})`;
+      await tx`DELETE FROM public.motorista WHERE cnh=${cnh}`;
+    });
+  }
 });
 
 test('cadastro com conta de motorista inexistente retorna 404 legado e não altera os dados',async()=>{

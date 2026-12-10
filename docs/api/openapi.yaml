@@ -19335,6 +19335,14 @@ components:
               format: email
               pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
             - type: "null"
+        grupo_operacional:
+          anyOf:
+            - type: string
+              enum:
+                - SVO
+                - ADMINISTRATIVO
+                - AMBOS
+            - type: "null"
       required:
         - nome
         - cnh
@@ -19382,6 +19390,12 @@ components:
               format: email
               pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
             - type: "null"
+        grupo_operacional:
+          type: string
+          enum:
+            - SVO
+            - ADMINISTRATIVO
+            - AMBOS
     CriarEscalaMotorista:
       type: object
       properties:
