@@ -51,6 +51,8 @@ privado. Cadastro, bytes legados, anexo privado, referência composta da versão
 1 e auditoria confirmam na mesma transação. A resposta do cadastro conserva o
 envelope legado. O histórico disponibiliza o `anexoId` no campo existente e o
 download passa pela autorização por registro para ADM/GESTOR_FROTA.
+O cadastro interpreta o nome enviado pelo navegador em UTF-8, preservando
+acentos e outros caracteres válidos também no anexo privado.
 
 Cadastros sem arquivo e com nomes que só o parser documental legado aceita
 continuam com `anexoId: null`. A origem conserva o nome e os bytes nesses

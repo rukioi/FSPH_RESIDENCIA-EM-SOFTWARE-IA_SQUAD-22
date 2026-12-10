@@ -50,6 +50,45 @@ export type TipoDocumento = z.infer<typeof tipoDocumental>;
 
 export type DadosEdicaoDocumento = z.infer<typeof alterarDocumento>;
 
+type DadosCadastroDocumento = z.infer<typeof documentosSchemas.CriarDocumento>;
+
+/** Cadastra um documento e, se informado, vincula o arquivo pelo upload privado existente. */
+export async function cadastrarDocumento(
+  dados: DadosCadastroDocumento,
+  arquivo?: File,
+  signal?: AbortSignal,
+) {
+  const campos = documentosSchemas.CriarDocumento.safeParse(dados);
+  if (!campos.success) {
+    throw new Error('Confira o tipo do documento, o veículo e a data de vencimento.');
+  }
+  const init: RequestInit = { method: 'POST', signal };
+  if (arquivo) {
+    const tipos = ['application/pdf', 'image/jpeg', 'image/png'];
+    if (!tipos.includes(arquivo.type) || !arquivo.size || arquivo.size > 5 * 1024 * 1024) {
+      throw new Error('Selecione um PDF, JPEG ou PNG de até 5 MB.');
+    }
+    const nome = arquivo.name;
+    if (!nome.trim() || nome.length > 255 || nome === '.' || nome === '..' ||
+      /[/\\\p{Cc}]/u.test(nome)) {
+      throw new Error('Selecione um arquivo com um nome válido.');
+    }
+
+    const formulario = new FormData();
+    Object.entries(campos.data).forEach(([chave, valor]) => formulario.append(chave, String(valor)));
+    formulario.append('arquivo', arquivo);
+    init.body = formulario;
+  } else {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(campos.data);
+  }
+
+  const resposta = await requestApi(
+    '/api/documentos', init, value => parseResponse(documentosSchemas.RespostaDocumento, value),
+  );
+  return resposta.data;
+}
+
 /** Consulta a listagem antiga, mantendo compatibilidade com telas existentes. */
 export async function buscarDocumentos(signal?: AbortSignal) {
   return (

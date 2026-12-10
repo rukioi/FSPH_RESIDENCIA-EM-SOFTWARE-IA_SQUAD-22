@@ -97,7 +97,7 @@ export async function criarDocumento(
 
   if (ehMultipart) {
     try {
-      const upload = await receberUpload(req);
+      const upload = await receberUpload(req, { parametrosUtf8: true });
 
       arquivoDocumento = upload.arquivo;
 

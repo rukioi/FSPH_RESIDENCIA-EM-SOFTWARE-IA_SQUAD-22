@@ -8,6 +8,7 @@ import type {
   ListaDocumentos,
 } from '../../shared/services/documentos.service'
 import { DocumentoDetalhes } from './DocumentoDetalhes'
+import { CadastroDocumento } from './CadastroDocumento'
 import { DocumentosFiltros } from './DocumentosFiltros'
 import { DocumentosTabela } from './DocumentosTabela'
 import { MultasFiltros } from './MultasFiltros'
@@ -73,7 +74,9 @@ export function Documentos() {
       { ...filtros, page: pagina, limit: ITENS_POR_PAGINA },
       controller.signal,
     )
-      .then(setLista)
+      .then((resultado) => {
+        if (!controller.signal.aborted) setLista(resultado)
+      })
       .catch((falha: unknown) => {
         if (!foiCancelamento(falha)) {
           setErro(mensagemErroDocumentos(falha))
@@ -102,7 +105,9 @@ export function Documentos() {
       consultarTotal('VENCIDO'),
     ])
       .then(([aVencer, hoje, vencidos]) => {
-        setResumo({ A_VENCER: aVencer, HOJE: hoje, VENCIDO: vencidos })
+        if (!controller.signal.aborted) {
+          setResumo({ A_VENCER: aVencer, HOJE: hoje, VENCIDO: vencidos })
+        }
       })
       .catch((falha: unknown) => {
         if (!foiCancelamento(falha)) {
@@ -165,13 +170,16 @@ export function Documentos() {
           <h1>Documentos</h1>
           <p>Acompanhe a validade dos documentos da frota e dos motoristas.</p>
         </div>
-        <button
-          type="button"
-          className="docs__botao docs__botao--primario docs__novo"
-          onClick={() => setNovaMultaAberta(true)}
-        >
-          <span aria-hidden="true">+</span> Registrar Multa
-        </button>
+        <div className="docs__topo-acoes">
+          <CadastroDocumento aoSalvar={atualizarDados} />
+          <button
+            type="button"
+            className="docs__botao docs__botao--primario docs__novo"
+            onClick={() => setNovaMultaAberta(true)}
+          >
+            <span aria-hidden="true">+</span> Registrar Multa
+          </button>
+        </div>
       </header>
 
       <div className="docs__cards" aria-label="Resumo de vencimentos">

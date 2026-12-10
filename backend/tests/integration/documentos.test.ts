@@ -427,9 +427,7 @@ test('BE-S6-02 classifica os quatro status dos documentos', async () => {
   expect(consultaSimulada).toHaveBeenCalledTimes(2);
 });
 
-test('BE-S6-02 recebe PDF por multipart e prepara cadastro no banco', async () => {
-  const pdf = Buffer.from('%PDF-1.4\narquivo de teste');
-
+async function requisicaoMultipartDocumento(pdf: Uint8Array<ArrayBuffer>) {
   const formulario = new FormData();
   formulario.append('veiculo_id', '10');
   formulario.append('tipo_documento', 'CRLV');
@@ -452,6 +450,12 @@ test('BE-S6-02 recebe PDF por multipart e prepara cadastro no banco', async () =
     'content-type': requisicaoHttp.headers.get('content-type') ?? '',
   };
 
+  return req;
+}
+
+test('BE-S6-02 recebe PDF por multipart e prepara cadastro no banco', async () => {
+  const pdf = Buffer.from('%PDF-1.4\narquivo de teste');
+  const req = await requisicaoMultipartDocumento(pdf);
   consultaSimulada.mockResolvedValueOnce([
     {
       id: 25,
@@ -484,6 +488,28 @@ test('BE-S6-02 recebe PDF por multipart e prepara cadastro no banco', async () =
   expect(gravarAnexo).toHaveBeenCalledWith(sql, { tipoRegistro: 'DOCUMENTO_VEICULO', registroId: 25 },
     '-27002', { nome: 'documento.pdf', tipo: 'application/pdf', conteudo: pdf }, 5 * 1024 * 1024);
 });
+
+test('falha de permissão ao gravar o anexo mantém o diagnóstico no log técnico', async () => {
+  const req = await requisicaoMultipartDocumento(Buffer.from('%PDF-1.4\narquivo de teste'));
+  consultaSimulada.mockResolvedValueOnce([{ id: '25' }]);
+  vi.mocked(gravarAnexo).mockRejectedValueOnce(
+    Object.assign(new Error('permission denied for table anexo'), { code: '42501' }),
+  );
+  const { res, writeHead, end } = respostaSimulada();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    await criarDocumento(req, res, '-27002');
+    expect(writeHead).toHaveBeenCalledWith(500, expect.any(Object));
+    expect(JSON.parse(String(end.mock.calls[0][0]))).toEqual({
+      error: { code: 'ERRO_INTERNO', message: 'Não foi possível cadastrar o documento.' },
+    });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"code":"42501"'));
+  } finally {
+    log.mockRestore();
+  }
+});
+
 test('BE-S6-02 rejeita JSON maior que 1 MB', async () => {
   const req = Readable.from([
     JSON.stringify({

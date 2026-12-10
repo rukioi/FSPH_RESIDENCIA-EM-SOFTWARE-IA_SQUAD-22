@@ -10,7 +10,10 @@ export interface ArquivoDocumento { nome: string; tipo: string; conteudo: Buffer
 export interface DadosUpload { campos: Record<string, string>; arquivo: ArquivoDocumento }
 
 /** Limita stream total, arquivo (5 MiB), partes (11), campos (10 × 4 KiB) e aborto antes do parser. */
-export async function receberUpload(req: IncomingMessage, opcoes: { estrito?: boolean } = {}): Promise<DadosUpload> {
+export async function receberUpload(
+  req: IncomingMessage,
+  opcoes: { estrito?: boolean; parametrosUtf8?: boolean } = {},
+): Promise<DadosUpload> {
   const corpo = await lerStream(req, TAMANHO_MAXIMO + 64 * 1024);
   return new Promise((resolve, reject) => {
     const campos: Record<string, string> = Object.create(null);
@@ -24,10 +27,15 @@ export async function receberUpload(req: IncomingMessage, opcoes: { estrito?: bo
     let tamanhoArquivo = 0;
     let parser: ReturnType<typeof Busboy>;
     try {
-      parser = Busboy({ headers: req.headers, preservePath: opcoes.estrito === true, limits: {
-        fileSize: TAMANHO_MAXIMO + 1, files: 1, fields: 10, parts: 12,
-        fieldSize: 4097, fieldNameSize: 100,
-      } });
+      parser = Busboy({
+        headers: req.headers,
+        preservePath: opcoes.estrito === true,
+        ...(opcoes.parametrosUtf8 ? { defParamCharset: 'utf8' } : {}),
+        limits: {
+          fileSize: TAMANHO_MAXIMO + 1, files: 1, fields: 10, parts: 12,
+          fieldSize: 4097, fieldNameSize: 100,
+        },
+      });
     } catch { reject(new Error('UPLOAD_INVALIDO')); return; }
     parser.on('field', (chave, valor, info) => {
       if (opcoes.estrito && Object.hasOwn(campos, chave)) invalido = true;
