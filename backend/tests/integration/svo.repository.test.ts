@@ -215,6 +215,9 @@ test('SCRUM-130 cria ocorrência pendente sem gerar ordem, com atividade única'
       id: '10', codigo: '#SVO-10', status_triagem: 'AGUARDANDO_TRIAGEM',
       criado_em: '2026-11-04T09:00:00.000000',
     }])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([]) // Fragmento SQL do identificador, interpolado na consulta de destinatários.
+    .mockResolvedValueOnce([{ id: '1' }])
     .mockResolvedValueOnce([]);
   const iniciarTransacao = vi.fn(async (op: (tx: typeof sql) => Promise<unknown>) =>
     op(consultas as unknown as typeof sql));
@@ -232,8 +235,10 @@ test('SCRUM-130 cria ocorrência pendente sem gerar ordem, com atividade única'
     },
     atividades: ['Solicitação #SVO-10 registrada por telefone'],
   });
-  expect(consultas).toHaveBeenCalledTimes(3);
+  expect(consultas).toHaveBeenCalledTimes(6);
   const statements = consultas.mock.calls.map(call => (call[0] as TemplateStringsArray).join(' ')).join('\n');
+  expect(statements.match(/INSERT INTO public\.log_atividade/g)).toHaveLength(1);
+  expect(statements.match(/INSERT INTO public\.notificacao/g)).toHaveLength(1);
   expect(statements).toContain('INSERT INTO public.solicitacao_obito');
   expect(statements).toContain('AGUARDANDO_TRIAGEM');
   expect(statements).toContain("timezone('America/Maceio', CURRENT_TIMESTAMP)");

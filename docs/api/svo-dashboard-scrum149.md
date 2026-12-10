@@ -1,6 +1,6 @@
 # SCRUM-149 — indicadores operacionais SVO
 
-As três rotas abaixo exigem JWT de usuário ativo com perfil `ATENDENTE_SVO` (401 sem sessão, 403 para outros perfis), retornam JSON real ou 500 em falha SQL, nunca um zero fictício. Parâmetros desconhecidos, duplicados ou inválidos: 400.
+As três rotas abaixo exigem JWT de usuário ativo. O dashboard agregado permite `ATENDENTE_SVO` e `ADM`; filas e atividades continuam exclusivas de `ATENDENTE_SVO`. Sem sessão, retornam 401; para perfis não autorizados, 403. Uma falha SQL retorna 500. Parâmetros desconhecidos, duplicados ou inválidos: 400.
 
 | GET | Query | Uso FE |
 | --- | --- | --- |

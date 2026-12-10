@@ -23,6 +23,7 @@ function dashboard(candidatos: number, motivo: Gestao['disponibilidadeMotoristas
     abastecimentos: {
       estado: 'SEM_ABASTECIMENTOS', quantidade: 0, totalLitros: '0', totalCusto: '0', custoPorLitro: null,
       periodoObservado: { inicio: null, fim: null }, kmObservadosPorVeiculo: [],
+      litrosPorMes: [], litrosPorVeiculo: [],
       consumoPorDistancia: { estado: 'DADOS_INSUFICIENTES', valor: null, motivo: 'SEM_TRECHO_VALIDO', trechosValidos: 0, unidade: 'km/L', porVeiculo: [] },
     },
     disponibilidadeMotoristas: {

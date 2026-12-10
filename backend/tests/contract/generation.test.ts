@@ -12,6 +12,25 @@ import { z } from 'zod';
 const root = fileURLToPath(new URL('../../../',import.meta.url));
 const baseline = (ref: string): ReturnType<typeof openapi> =>
   parse(execFileSync('git', ['show', ref + ':docs/api/openapi.yaml'], { cwd: root, encoding: 'utf8' }));
+test('dashboard SVO admite somente a extensão publicada para ADM', () => {
+  const atual = openapi();
+  const anterior = structuredClone(atual);
+  const path = '/api/svo/dashboard';
+  const op = (doc: typeof atual) => doc.paths[path].get!;
+  const perfis = (doc: typeof atual) => op(doc) as { 'x-perfis': string[] };
+  perfis(anterior)['x-perfis'] = ['ATENDENTE_SVO'];
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+
+  for (const grupo of [['ADM'], ['GESTOR_FROTA', 'ATENDENTE_SVO'], ['ADM', 'ATENDENTE_SVO', 'MOTORISTA']]) {
+    const candidato = structuredClone(atual);
+    perfis(candidato)['x-perfis'] = grupo;
+    expect(() => checkCompatibility(anterior, candidato)).toThrow();
+  }
+  const respostaAlterada = structuredClone(atual);
+  delete (op(respostaAlterada) as { responses: Record<string, unknown> }).responses['403'];
+  expect(() => checkCompatibility(anterior, respostaAlterada)).toThrow();
+});
+
 test('gate histórico exige km não negativo sem remover limites nem alterar outros campos', () => {
   const previous = openapi();
   const current = structuredClone(previous);
@@ -79,15 +98,15 @@ test('migração #30 permite somente 404 comum de abastecimento e sua descriçã
   expect(independent("import {openapi} from './backend/src/shared/contract/openapi.ts'; import {checkCompatibility} from './scripts/generate-api.ts'; const current=openapi();const previous=structuredClone(current);delete previous.paths['/api/abastecimentos'].post.responses[404];previous.components.schemas.CriarAbastecimento.description='legado';checkCompatibility(previous,current);for(const mutation of [doc=>doc.paths['/api/abastecimentos'].post.responses[404].content['application/json'].schema.$ref='#/components/schemas/Usuario',doc=>doc.components.schemas.CriarAbastecimento.properties.veiculo_id={type:'boolean'},doc=>delete doc.paths['/api/abastecimentos'].post.responses[201]]){const doc=structuredClone(current);mutation(doc);try{checkCompatibility(previous,doc);throw Error('aceitou');}catch(e){if(e.message==='aceitou')throw e;}}console.log('ok');")).toContain('ok');
 });
 
-test('inventory preserves 123 operations and pathname limits',()=>{
-  expect(operations).toHaveLength(123);
+test('inventory preserves 127 operations and pathname limits',()=>{
+  expect(operations).toHaveLength(127);
   for (const method of ['patch','post'] as const) {
     expect(operations.filter(o => o.method === method && o.path === '/api/svo/solicitacoes/{id}/triagem')).toHaveLength(1);
   }
 });
 
-test('inventory preserves previous operations and includes document and attachment routes',()=>{
-  // Operações da base 1e5f2bb e as quatro rotas documentais da SCRUM-193.
+test('inventory preserves previous operations and includes the published SVO and Multas routes',()=>{
+  // Inventário fechado: preserva as rotas anteriores e inclui as adições publicadas em 3df6522 e 8c55ddd.
   const anterior = [
     "delete /api/motoristas/{id}",
     "delete /api/veiculos/{id}",
@@ -117,6 +136,8 @@ test('inventory preserves previous operations and includes document and attachme
     "get /api/motoristas/{id}/escalas",
     "get /api/motoristas/{id}/impedimentos",
     "get /api/motoristas/{id}/transicoes",
+    "get /api/multas",
+    "get /api/multas/{id}/arquivo",
     "get /api/notificacoes",
     "get /api/relatorios",
     "get /api/relatorios/recursos",
@@ -139,6 +160,7 @@ test('inventory preserves previous operations and includes document and attachme
     "get /api/svo/relatorios",
     "get /api/svo/relatorios/recursos",
     "get /api/svo/solicitacoes",
+    "get /api/svo/solicitacoes-adm",
     "get /api/svo/solicitacoes/paginadas",
     "get /api/svo/solicitacoes/{id}",
     "get /api/svo/solicitacoes/{id}/historico",
@@ -173,6 +195,7 @@ test('inventory preserves previous operations and includes document and attachme
     "post /api/motoristas/{id}/impedimentos/{registroId}/cancelamento",
     "post /api/motoristas/{id}/inativacao",
     "post /api/motoristas/{id}/reativacao",
+    "post /api/multas",
     "post /api/notificacoes/ler-todas",
     "post /api/notificacoes/sincronizar",
     "post /api/notificacoes/{id}/ler",
@@ -200,7 +223,7 @@ test('inventory preserves previous operations and includes document and attachme
     'patch /api/viagens/{id}/corrigir-quilometragem', 'patch /api/viagens/{id}/encerrar', 'patch /api/viagens/{id}/iniciar',
     'patch /api/viagens/{id}/validar', 'post /api/viagens',
   ].sort());
-  expect(operations.filter(o => o.modulo !== 'solicitacoes' && o.modulo !== 'manutencoes')).toHaveLength(104);
+  expect(operations.filter(o => o.modulo !== 'solicitacoes' && o.modulo !== 'manutencoes')).toHaveLength(108);
   expect(operations.filter(o => o.modulo === 'solicitacoes')).toHaveLength(11);
   const paths = operations.filter(o=>o.path.includes('{id}'));
   for (const operation of paths) {

@@ -26,6 +26,18 @@ afterAll(async()=>{
   await fixture?.limpar();
 });
 
+test('dashboard SVO agregado mantém a mesma visão para ADM e atendente', async () => {
+  const path = '/api/svo/dashboard?periodo=7d';
+  const [adm, svo] = await Promise.all([req(path, admin), req(path, atendente)]);
+  expect(adm.status).toBe(200);
+  expect(svo.status).toBe(200);
+  const dadosAdm = await adm.json();
+  expect(schemas.DashboardOperacionalSvo.parse(dadosAdm)).toEqual(dadosAdm);
+  expect(dadosAdm).toEqual(await svo.json());
+  expect((await fetch(base + path)).status).toBe(401);
+  expect((await req('/api/svo/dashboard/filas', admin)).status).toBe(403);
+});
+
 test('SCRUM-145 impede motorista de ver fila SVO e atendente de executar ordem',async()=>{
   expect((await req('/api/svo/dashboard',motorista1)).status).toBe(403);
   expect((await req('/api/svo/ordens-coleta/minhas',atendente)).status).toBe(403);

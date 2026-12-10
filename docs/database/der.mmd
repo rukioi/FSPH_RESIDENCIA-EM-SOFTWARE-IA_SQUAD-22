@@ -197,6 +197,21 @@ erDiagram
     bigint autor_id FK "NOT NULL"
     timestamp_with_time_zone criado_em "NOT NULL"
   }
+  multa_recebida {
+    bigint id PK "NOT NULL"
+    bigint veiculo_id FK "NOT NULL"
+    character_varying_100_ auto_infracao "NOT NULL"
+    date data_recebimento "NOT NULL"
+    date data_infracao "NOT NULL"
+    character_varying_1000_ descricao "NOT NULL"
+    numeric_12_2_ valor "NOT NULL"
+    date data_vencimento "nullable"
+    character_varying_255_ arquivo_nome "nullable"
+    character_varying_32_ arquivo_tipo "nullable"
+    bytea arquivo_dados "nullable"
+    bigint autor_id FK "NOT NULL"
+    timestamp_with_time_zone criado_em "NOT NULL"
+  }
   notificacao {
     bigint id PK "NOT NULL"
     bigint usuario_id UK,FK "NOT NULL"
@@ -372,6 +387,8 @@ erDiagram
   motorista_transicao_profissional |o--o{ motorista_transicao_profissional : "motorista_transicao_profissional_anterior_fk DELETE NO ACTION"
   usuario ||--o{ motorista_transicao_profissional : "motorista_transicao_profissional_autor_id_fkey DELETE NO ACTION"
   motorista ||--o{ motorista_transicao_profissional : "motorista_transicao_profissional_motorista_id_fkey DELETE NO ACTION"
+  usuario ||--o{ multa_recebida : "multa_recebida_autor_id_fkey DELETE NO ACTION"
+  veiculo ||--o{ multa_recebida : "multa_recebida_veiculo_id_fkey DELETE RESTRICT"
   usuario ||--o{ notificacao : "notificacao_usuario_id_fkey DELETE CASCADE"
   viagem |o--o{ notificacao : "notificacao_viagem_fk DELETE NO ACTION"
   motorista |o--o{ ordem_coleta : "ordem_coleta_motorista_id_fkey DELETE NO ACTION"

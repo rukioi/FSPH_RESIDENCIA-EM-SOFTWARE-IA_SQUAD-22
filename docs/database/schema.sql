@@ -50,6 +50,8 @@ CREATE SEQUENCE public."motorista_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MA
 ALTER SEQUENCE public."motorista_id_seq" OWNER TO "postgres";
 CREATE SEQUENCE public."motorista_transicao_profissional_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 ALTER SEQUENCE public."motorista_transicao_profissional_id_seq" OWNER TO "supabase_admin";
+CREATE SEQUENCE public."multa_recebida_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
+ALTER SEQUENCE public."multa_recebida_id_seq" OWNER TO "supabase_admin";
 CREATE SEQUENCE public."notificacao_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 ALTER SEQUENCE public."notificacao_id_seq" OWNER TO "supabase_admin";
 CREATE SEQUENCE public."ordem_coleta_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
@@ -281,6 +283,22 @@ CREATE TABLE public."motorista_transicao_profissional" (
   "criado_em" timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 ALTER TABLE public."motorista_transicao_profissional" OWNER TO "supabase_admin";
+CREATE TABLE public."multa_recebida" (
+  "id" bigint DEFAULT nextval('multa_recebida_id_seq'::regclass) NOT NULL,
+  "veiculo_id" bigint NOT NULL,
+  "auto_infracao" character varying(100) NOT NULL,
+  "data_recebimento" date NOT NULL,
+  "data_infracao" date NOT NULL,
+  "descricao" character varying(1000) NOT NULL,
+  "valor" numeric(12,2) NOT NULL,
+  "data_vencimento" date,
+  "arquivo_nome" character varying(255),
+  "arquivo_tipo" character varying(32),
+  "arquivo_dados" bytea,
+  "autor_id" bigint NOT NULL,
+  "criado_em" timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+ALTER TABLE public."multa_recebida" OWNER TO "supabase_admin";
 CREATE TABLE public."notificacao" (
   "id" bigint DEFAULT nextval('notificacao_id_seq'::regclass) NOT NULL,
   "usuario_id" bigint NOT NULL,
@@ -434,6 +452,7 @@ ALTER SEQUENCE public."manutencao_veiculo_historico_id_seq" OWNED BY public."man
 ALTER SEQUENCE public."manutencao_veiculo_id_seq" OWNED BY public."manutencao_veiculo"."id";
 ALTER SEQUENCE public."motorista_id_seq" OWNED BY public."motorista"."id";
 ALTER SEQUENCE public."motorista_transicao_profissional_id_seq" OWNED BY public."motorista_transicao_profissional"."id";
+ALTER SEQUENCE public."multa_recebida_id_seq" OWNED BY public."multa_recebida"."id";
 ALTER SEQUENCE public."notificacao_id_seq" OWNED BY public."notificacao"."id";
 ALTER SEQUENCE public."ordem_coleta_id_seq" OWNED BY public."ordem_coleta"."id";
 ALTER SEQUENCE public."solicitacao_obito_id_seq" OWNED BY public."solicitacao_obito"."id";
@@ -534,6 +553,12 @@ ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_sequencia_check" CHECK (versao = 1 AND versao_anterior IS NULL OR versao > 1 AND versao_anterior IS NOT NULL AND versao_anterior = (versao - 1));
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_versao_check" CHECK (versao >= 1);
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_versao_key" UNIQUE (motorista_id, versao);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_arquivo_check" CHECK (arquivo_nome IS NULL AND arquivo_tipo IS NULL AND arquivo_dados IS NULL OR arquivo_nome IS NOT NULL AND arquivo_tipo IS NOT NULL AND arquivo_dados IS NOT NULL AND char_length(btrim(arquivo_nome::text)) >= 1 AND char_length(btrim(arquivo_nome::text)) <= 255 AND arquivo_nome::text !~ '[[:cntrl:]/]'::text AND POSITION((chr(92)) IN (arquivo_nome)) = 0 AND (arquivo_tipo::text = ANY (ARRAY['application/pdf'::character varying, 'image/jpeg'::character varying, 'image/png'::character varying]::text[])) AND octet_length(arquivo_dados) >= 1 AND octet_length(arquivo_dados) <= 5242880 AND (arquivo_tipo::text = 'application/pdf'::text AND SUBSTRING(arquivo_dados FROM 1 FOR 5) = decode('255044462d'::text, 'hex'::text) OR arquivo_tipo::text = 'image/jpeg'::text AND SUBSTRING(arquivo_dados FROM 1 FOR 3) = decode('ffd8ff'::text, 'hex'::text) OR arquivo_tipo::text = 'image/png'::text AND SUBSTRING(arquivo_dados FROM 1 FOR 8) = decode('89504e470d0a1a0a'::text, 'hex'::text)));
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_auto_check" CHECK (btrim(auto_infracao::text) <> ''::text);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_datas_check" CHECK (data_infracao <= data_recebimento AND (data_vencimento IS NULL OR data_vencimento >= data_recebimento));
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_descricao_check" CHECK (btrim(descricao::text) <> ''::text);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_pkey" PRIMARY KEY (id);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_valor_check" CHECK (valor > 0::numeric);
 ALTER TABLE public."notificacao" ADD CONSTRAINT "notificacao_categoria_check" CHECK (categoria = ANY (ARRAY['informacao'::text, 'atencao'::text, 'urgente'::text, 'sucesso'::text]));
 ALTER TABLE public."notificacao" ADD CONSTRAINT "notificacao_demanda_check" CHECK (tipo IS NULL OR viagem_id IS NOT NULL AND chave ~~ (((('viagem:'::text || viagem_id::text) || ':'::text) || lower(tipo)) || ':%'::text));
 ALTER TABLE public."notificacao" ADD CONSTRAINT "notificacao_pkey" PRIMARY KEY (id);
@@ -621,6 +646,8 @@ ALTER TABLE public."motorista" ADD CONSTRAINT "motorista_usuario_id_fkey" FOREIG
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_anterior_fk" FOREIGN KEY (motorista_id, versao_anterior) REFERENCES motorista_transicao_profissional(motorista_id, versao);
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_autor_id_fkey" FOREIGN KEY (autor_id) REFERENCES usuario(id);
 ALTER TABLE public."motorista_transicao_profissional" ADD CONSTRAINT "motorista_transicao_profissional_motorista_id_fkey" FOREIGN KEY (motorista_id) REFERENCES motorista(id);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_autor_id_fkey" FOREIGN KEY (autor_id) REFERENCES usuario(id);
+ALTER TABLE public."multa_recebida" ADD CONSTRAINT "multa_recebida_veiculo_id_fkey" FOREIGN KEY (veiculo_id) REFERENCES veiculo(id) ON DELETE RESTRICT;
 ALTER TABLE public."notificacao" ADD CONSTRAINT "notificacao_usuario_id_fkey" FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE;
 ALTER TABLE public."notificacao" ADD CONSTRAINT "notificacao_viagem_fk" FOREIGN KEY (viagem_id) REFERENCES viagem(id);
 ALTER TABLE public."ordem_coleta" ADD CONSTRAINT "ordem_coleta_motorista_id_fkey" FOREIGN KEY (motorista_id) REFERENCES motorista(id);
@@ -666,6 +693,8 @@ CREATE INDEX manutencao_veiculo_por_veiculo_idx ON public.manutencao_veiculo USI
 CREATE INDEX manutencao_veiculo_status_previsao_idx ON public.manutencao_veiculo USING btree (status, conclusao_prevista_em, id);
 CREATE INDEX manutencao_veiculo_historico_ocorrencia_idx ON public.manutencao_veiculo_historico USING btree (manutencao_id, registrado_em DESC, id DESC);
 CREATE INDEX motorista_validade_cnh_idx ON public.motorista USING btree (validade_cnh, id);
+CREATE INDEX multa_recebida_recebimento_idx ON public.multa_recebida USING btree (data_recebimento DESC, id DESC);
+CREATE INDEX multa_recebida_veiculo_idx ON public.multa_recebida USING btree (veiculo_id, data_recebimento DESC, id DESC);
 CREATE INDEX notificacao_caixa_idx ON public.notificacao USING btree (usuario_id, criado_em DESC, id DESC);
 CREATE INDEX notificacao_nao_lida_idx ON public.notificacao USING btree (usuario_id) WHERE (lida_em IS NULL);
 CREATE INDEX notificacao_viagem_idx ON public.notificacao USING btree (viagem_id) WHERE (viagem_id IS NOT NULL);
@@ -1048,6 +1077,25 @@ GRANT TRUNCATE ON TABLE public."motorista_transicao_profissional" TO "supabase_a
 GRANT REFERENCES ON TABLE public."motorista_transicao_profissional" TO "supabase_admin";
 GRANT TRIGGER ON TABLE public."motorista_transicao_profissional" TO "supabase_admin";
 GRANT MAINTAIN ON TABLE public."motorista_transicao_profissional" TO "supabase_admin";
+ALTER TABLE public."multa_recebida" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."multa_recebida" NO FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."multa_recebida" FROM PUBLIC, postgres, anon, authenticated, service_role;
+GRANT INSERT ON TABLE public."multa_recebida" TO "postgres";
+GRANT SELECT ON TABLE public."multa_recebida" TO "postgres";
+GRANT UPDATE ON TABLE public."multa_recebida" TO "postgres";
+GRANT DELETE ON TABLE public."multa_recebida" TO "postgres";
+GRANT TRUNCATE ON TABLE public."multa_recebida" TO "postgres";
+GRANT REFERENCES ON TABLE public."multa_recebida" TO "postgres";
+GRANT TRIGGER ON TABLE public."multa_recebida" TO "postgres";
+GRANT MAINTAIN ON TABLE public."multa_recebida" TO "postgres";
+GRANT INSERT ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT SELECT ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT UPDATE ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT DELETE ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT TRUNCATE ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT REFERENCES ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT TRIGGER ON TABLE public."multa_recebida" TO "supabase_admin";
+GRANT MAINTAIN ON TABLE public."multa_recebida" TO "supabase_admin";
 ALTER TABLE public."notificacao" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."notificacao" NO FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public."notificacao" FROM PUBLIC, postgres, anon, authenticated, service_role;
@@ -1464,6 +1512,13 @@ GRANT USAGE ON SEQUENCE public."motorista_transicao_profissional_id_seq" TO "ser
 GRANT SELECT ON SEQUENCE public."motorista_transicao_profissional_id_seq" TO "supabase_admin";
 GRANT UPDATE ON SEQUENCE public."motorista_transicao_profissional_id_seq" TO "supabase_admin";
 GRANT USAGE ON SEQUENCE public."motorista_transicao_profissional_id_seq" TO "supabase_admin";
+REVOKE ALL ON SEQUENCE public."multa_recebida_id_seq" FROM PUBLIC, postgres, anon, authenticated, service_role;
+GRANT SELECT ON SEQUENCE public."multa_recebida_id_seq" TO "postgres";
+GRANT UPDATE ON SEQUENCE public."multa_recebida_id_seq" TO "postgres";
+GRANT USAGE ON SEQUENCE public."multa_recebida_id_seq" TO "postgres";
+GRANT SELECT ON SEQUENCE public."multa_recebida_id_seq" TO "supabase_admin";
+GRANT UPDATE ON SEQUENCE public."multa_recebida_id_seq" TO "supabase_admin";
+GRANT USAGE ON SEQUENCE public."multa_recebida_id_seq" TO "supabase_admin";
 REVOKE ALL ON SEQUENCE public."notificacao_id_seq" FROM PUBLIC, postgres, anon, authenticated, service_role;
 GRANT SELECT ON SEQUENCE public."notificacao_id_seq" TO "postgres";
 GRANT UPDATE ON SEQUENCE public."notificacao_id_seq" TO "postgres";
