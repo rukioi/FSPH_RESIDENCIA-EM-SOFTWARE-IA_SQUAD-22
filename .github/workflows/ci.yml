@@ -6,11 +6,19 @@ on:
   push:
     branches: [main, chore/reorganizacao-global-2026]
 
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Número do PR aberto contra main
+        required: true
+        type: string
+
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ inputs.pr_number && format('manual-pr-{0}', inputs.pr_number) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,9 +27,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Identificar o PR para execução manual
+        if: github.event_name == 'workflow_dispatch'
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Execute a partir de main e informe um número de PR válido."
+            exit 1
+          fi
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          head="$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.state == "open" and .base.ref == "main" and
+              .base.repo.full_name == $repo and .head.repo.full_name == $repo)
+            | .head.sha | select(test("^[0-9a-f]{40}$"))
+          ' <<< "$pr")" || {
+            echo "::error::Informe um PR aberto do próprio repositório com base main."
+            exit 1
+          }
+          base="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+          printf 'ref=refs/pull/%s/merge\nhead=%s\nbase=%s\n' "$PR_NUMBER" "$head" "$base" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ steps.pr.outputs.ref }}
+          persist-credentials: ${{ github.event_name != 'workflow_dispatch' }}
+      - name: Confirmar a revisão integrada do PR
+        if: github.event_name == 'workflow_dispatch'
+        id: revisao
+        shell: bash
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          PR_HEAD: ${{ steps.pr.outputs.head }}
+          MAIN_SHA: ${{ steps.pr.outputs.base }}
+        run: |
+          if [[ "$(git show -s --format=%P HEAD)" != "$MAIN_SHA $PR_HEAD" ]]; then
+            echo "::error::A referência de merge não corresponde à main e ao HEAD identificados. Aguarde a atualização da referência e tente novamente."
+            exit 1
+          fi
+          sha="$(git rev-parse HEAD)"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          printf 'PR #%s · HEAD `%s` · main `%s` · merge testado `%s`\n' \
+            "$PR_NUMBER" "$PR_HEAD" "$MAIN_SHA" "$sha" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -71,7 +122,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: evidencias-${{ github.sha }}
+          name: evidencias-${{ steps.revisao.outputs.sha || github.sha }}
           path: |
             test-results/
             playwright-report/
