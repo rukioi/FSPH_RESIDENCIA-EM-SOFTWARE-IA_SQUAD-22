@@ -330,3 +330,27 @@ existem. Preserve esse perfil e seus dados. Escolha um perfil S10 dedicado
 e livre na lista do harness, execute `db:test:s10:provision`, confirme
 com `db:test:start` e só então execute `db:test:prepare` no novo perfil.
 Não edite o ledger antigo. Essa recuperação é exclusiva do harness local.
+
+
+## Correção do vínculo de anexos no Supabase compartilhado
+
+A migration [20261210101018](../../backend/src/database/supabase/migrations/20261210101018_fix_anexo_foreign_key_lock.sql)
+registra a correção de `42501` na criação de `documento_historico` com anexo.
+Ao validar a FK, o PostgreSQL usa `FOR KEY SHARE` sob o proprietário da tabela
+referenciada. O projeto compartilhado usa `postgres` como proprietário de
+`public.anexo` e esse papel estava sem `UPDATE` em qualquer coluna da tabela.
+
+Para esse perfil, o DDL concede `UPDATE (id)` ao proprietário e instala um
+trigger que rejeita toda instrução `UPDATE`. RLS, vínculos, conteúdo dos
+anexos e permissões dos papéis da Data API são preservados. O histórico do
+Supabase já registra essa versão. O arquivo versionado também contempla o
+harness, no qual o proprietário `supabase_admin` já consegue adquirir o
+bloqueio da FK. Nesse caso a migration termina sem aplicar DDL, de modo que os
+artefatos gerados para o harness preservam o esquema existente.
+
+Uma reversão operacional, se necessária, deve primeiro confirmar que o
+privilégio de coluna e o trigger vieram desta correção. Em uma transação,
+revogue `UPDATE (id)` de `postgres`, remova o trigger
+`anexo_bloquear_edicao` e depois a função `public.anexo_bloquear_edicao()`.
+A reversão preserva documentos existentes e volta a bloquear novos vínculos
+nesse perfil. A reversão de um commit no Git não executa esse SQL.
