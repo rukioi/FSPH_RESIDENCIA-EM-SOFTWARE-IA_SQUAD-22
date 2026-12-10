@@ -131,12 +131,16 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const [veiculos, setVeiculos] = useState<VeiculoDto[]>([])
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoItem[]>([])
   const [solicitacoesCarregadas, setSolicitacoesCarregadas] = useState(false)
-  const [disponiveis, setDisponiveis] = useState<{ motoristas: Set<string>; veiculos: Set<string> } | null>(null)
+  const [resultadoDisp, setResultadoDisp] = useState<{ chave: string; motoristas: Set<string>; veiculos: Set<string> } | null>(null)
   /** Status atual, calculado pela mesma regra da tela de Motoristas. */
   const [statusMotoristas, setStatusMotoristas] = useState<Map<string, StatusEscala | null>>(() => new Map())
   const [carregando, setCarregando] = useState(true)
   const [consultandoDisp, setConsultandoDisp] = useState(false)
   const [erro, setErro] = useState('')
+  const [erroDisponibilidade, setErroDisponibilidade] = useState('')
+  const tentarDisponibilidade = useRef<() => void>(() => {})
+  const catalogo = useRef(motoristas)
+  useEffect(() => { catalogo.current = motoristas }, [motoristas])
   const [erroEnvio, setErroEnvio] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
@@ -225,50 +229,101 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const retornoIso = retornoData && retornoHorario ? `${retornoData}T${retornoHorario}:00${OFFSET}` : ''
   const retornoValido = Boolean(detalhe && retornoIso && Date.parse(retornoIso) > Date.parse(detalhe.dataHoraSaida))
 
-  // Consulta quem está livre entre a saída e o retorno previsto e, para quem ficou de fora,
-  // descobre o motivo: ausência, escala, inativação ou conflito de agenda.
+  const saidaIso = detalhe?.dataHoraSaida
+  const chave = saidaIso && retornoValido ? JSON.stringify([id, saidaIso, retornoIso]) : ''
+  const disponiveis = chave && resultadoDisp?.chave === chave ? resultadoDisp : null
+
   useEffect(() => {
-    if (!detalhe || !retornoValido) {
-      setDisponiveis(null)
-      setStatusMotoristas(new Map())
+    if (!chave || !saidaIso) {
+      setResultadoDisp(null)
+      setConsultandoDisp(false)
+      setErroDisponibilidade('')
+      setModalAberto(false)
       return
     }
-    let ativo = true
-    const controle = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        setConsultandoDisp(true)
-        const r = await buscarDisponibilidade({ inicio: detalhe.dataHoraSaida, fim: retornoIso })
-        if (!ativo) return
-        const livres = new Set(r.motoristas.map((m) => String(m.id)))
+    const inicio = saidaIso
+    let principal: AbortController | undefined
+    let auxiliar: AbortController | undefined
+    let timer: number | undefined
 
-        // Mostra o status atual com a mesma regra usada na tela de Motoristas.
-        const instante = new Date()
-        const resultadosStatus = await Promise.allSettled(
-          motoristas.map((m) => buscarStatusEscala(String(m.id), controle.signal, instante)),
-        )
-        if (!ativo) return
-
-        const mapa = new Map<string, StatusEscala | null>()
-        motoristas.forEach((m, i) => {
-          const resultado = resultadosStatus[i]
-          mapa.set(String(m.id), resultado?.status === 'fulfilled' ? resultado.value : null)
+    async function consultarStatus(signal: AbortSignal) {
+      const ids = catalogo.current.map(m => String(m.id))
+      const instante = new Date()
+      for (let i = 0; i < ids.length && !signal.aborted; i += 4) {
+        const lote = ids.slice(i, i + 4)
+        const resultados = await Promise.allSettled(lote.map(id => buscarStatusEscala(id, signal, instante)))
+        if (signal.aborted) return
+        const mapa = lote.map((id, j) => {
+          const resultado = resultados[j]
+          return [id, resultado.status === 'fulfilled' ? resultado.value : null] as const
         })
-
-        // Atualiza junto para nunca exibir status antigo com uma lista de disponibilidade nova.
-        setStatusMotoristas(mapa)
-        setDisponiveis({
-          motoristas: livres,
-          veiculos: new Set(r.veiculos.map((v) => String(v.id))),
-        })
-      } catch (e) {
-        if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível consultar a disponibilidade.')
-      } finally {
-        if (ativo) setConsultandoDisp(false)
+        setStatusMotoristas(anterior => new Map([...anterior, ...mapa]))
       }
-    }, 300)
-    return () => { ativo = false; controle.abort(); window.clearTimeout(timer) }
-  }, [detalhe, retornoIso, retornoValido, motoristas, versao])
+    }
+
+    async function consultar() {
+      if (principal) return
+      principal = new AbortController()
+      const { signal } = principal
+      auxiliar?.abort()
+      window.clearTimeout(timer)
+      setConsultandoDisp(true)
+      setErroDisponibilidade('')
+      try {
+        const r = await buscarDisponibilidade({ inicio, fim: retornoIso }, signal)
+        if (signal.aborted) return
+        setResultadoDisp({
+          chave,
+          motoristas: new Set(r.motoristas.map(m => String(m.id))),
+          veiculos: new Set(r.veiculos.map(v => String(v.id))),
+        })
+        auxiliar = new AbortController()
+        void consultarStatus(auxiliar.signal)
+      } catch (e) {
+        if (signal.aborted) return
+        setResultadoDisp(null)
+        setModalAberto(false)
+        setErroDisponibilidade(e instanceof Error ? e.message : 'Não foi possível consultar a disponibilidade.')
+      } finally {
+        if (!signal.aborted) {
+          principal = undefined
+          setConsultandoDisp(false)
+          timer = window.setTimeout(atualizar, INTERVALO_ATUALIZACAO)
+        }
+      }
+    }
+
+    function atualizar() {
+      if (document.visibilityState === 'visible') void consultar()
+    }
+
+    function invalidar() {
+      principal?.abort()
+      principal = undefined
+      auxiliar?.abort()
+      setResultadoDisp(null)
+      void consultar()
+    }
+
+    tentarDisponibilidade.current = () => { void consultar() }
+    setResultadoDisp(null)
+    setStatusMotoristas(new Map())
+    setErroDisponibilidade('')
+    setConsultandoDisp(true)
+    timer = window.setTimeout(() => { void consultar() }, 300)
+    const cancelar = onDataChanged(invalidar)
+    window.addEventListener('focus', atualizar)
+    document.addEventListener('visibilitychange', atualizar)
+    return () => {
+      principal?.abort()
+      auxiliar?.abort()
+      tentarDisponibilidade.current = () => {}
+      window.clearTimeout(timer)
+      cancelar()
+      window.removeEventListener('focus', atualizar)
+      document.removeEventListener('visibilitychange', atualizar)
+    }
+  }, [chave, saidaIso, retornoIso])
 
   const passageiros = detalhe?.qtdPassageiros ?? 1
 
@@ -296,14 +351,10 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   const listaMotoristas = useMemo(() => motoristas
     .map((m) => {
       const livreNaConsulta = disponiveis?.motoristas.has(String(m.id)) ?? false
-      const status = statusMotoristas.has(String(m.id))
-        ? statusMotoristas.get(String(m.id)) ?? null
-        : livreNaConsulta ? 'DISPONIVEL' : null
-      const emAusenciaAtual = status === 'FOLGA' || status === 'AFASTADO'
-      const selecionavel = livreNaConsulta && !emAusenciaAtual
-      const motivo = status
-        ? STATUS_MOTORISTA[status]
-        : statusMotoristas.has(String(m.id)) ? 'Status indisponível' : '—'
+      const status = statusMotoristas.get(String(m.id)) ?? null
+      const selecionavel = livreNaConsulta
+      const motivo = selecionavel ? 'Elegível para o período'
+        : disponiveis ? 'Indisponível para a viagem' : 'Elegibilidade não confirmada'
 
       return {
         ...m,
@@ -318,8 +369,11 @@ export function AprovarSolicitacao({ id }: { id: string }) {
   // Se a seleção deixar de estar disponível (ex.: mudou o retorno), limpa.
   useEffect(() => {
     if (!disponiveis) return
-    if (veiculoId && !listaVeiculos.some((v) => v.id === veiculoId && v.selecionavel)) setVeiculoId('')
-    if (motoristaId && !listaMotoristas.some((m) => m.id === motoristaId && m.selecionavel)) setMotoristaId('')
+    const veiculoInvalido = veiculoId && !listaVeiculos.some(v => v.id === veiculoId && v.selecionavel)
+    const motoristaInvalido = motoristaId && !listaMotoristas.some(m => m.id === motoristaId && m.selecionavel)
+    if (veiculoInvalido) setVeiculoId('')
+    if (motoristaInvalido) setMotoristaId('')
+    if (veiculoInvalido || motoristaInvalido) setModalAberto(false)
   }, [disponiveis, veiculoId, motoristaId, listaVeiculos, listaMotoristas])
 
   // Modal: fecha com Esc (exceto durante o envio) e trava a rolagem da página.
@@ -339,7 +393,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
 
   const veiculoSel = listaVeiculos.find((v) => v.id === veiculoId)
   const motoristaSel = listaMotoristas.find((m) => m.id === motoristaId)
-  const podeConfirmar = Boolean(veiculoSel?.selecionavel && motoristaSel?.selecionavel && retornoValido && !enviando)
+  const podeConfirmar = Boolean(veiculoSel?.selecionavel && motoristaSel?.selecionavel && retornoValido && !consultandoDisp && !enviando)
 
   function abrirModal() {
     if (!podeConfirmar) return
@@ -452,7 +506,15 @@ export function AprovarSolicitacao({ id }: { id: string }) {
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Veículos">
-              {consultandoDisp && <p className="campo__ajuda">Consultando disponibilidade...</p>}
+              {erroDisponibilidade && (
+                <div>
+                  <p role="alert">{erroDisponibilidade}</p>
+                  <button type="button" className="btn btn--secundario" disabled={consultandoDisp} onClick={() => tentarDisponibilidade.current()}>
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
+              {consultandoDisp && <p className="campo__ajuda" role="status">Consultando disponibilidade...</p>}
               {listaVeiculos.length === 0 && <p className="campo__ajuda">Nenhum veículo cadastrado.</p>}
               {listaVeiculos.map((v) => (
                 <button
@@ -491,7 +553,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
             <div className="sol-cartao__topo">
               <div>
                 <h2>2. Selecionar motorista</h2>
-                <p>Motoristas com status atual Folga ou Afastado não podem ser selecionados.</p>
+                <p>A disponibilidade considera o período da viagem.</p>
               </div>
             </div>
             <div className="sol-cartao__corpo aprovar__opcoes" role="radiogroup" aria-label="Motoristas">
@@ -513,6 +575,7 @@ export function AprovarSolicitacao({ id }: { id: string }) {
                       <em className={m.selecionavel ? 'aprovar__tag aprovar__tag--ok aprovar__tag--motorista' : 'aprovar__tag aprovar__tag--motorista'}>
                         {m.motivo}
                       </em>
+                      {m.status && <> · Status atual: {STATUS_MOTORISTA[m.status]}</>}
                       CNH {m.categoria_cnh}
                     </span>
                   </span>

@@ -37,7 +37,7 @@ export async function consultarIndicadores(query:ConsultaDashboard,comResumo:boo
       FROM public.solicitacao_viagem WHERE status IN ('AGENDADA','PRONTA_PARA_INICIAR')
       AND data_hora_saida>=${intervalo.inicio}::text::timestamp AND data_hora_saida<${intervalo.fim}::text::timestamp
       ORDER BY data_hora_saida,id LIMIT 5`;
-    const recursos=await consultarRecursosDisponiveis(tx,intervalo);
+    const recursos=await consultarRecursosDisponiveis(tx,intervalo,'DASHBOARD');
     let motoristasCandidatos: number | undefined;
     let coberturaMotoristas: CoberturaMotoristas | undefined;
     if (incluirMotoristasCandidatos) {

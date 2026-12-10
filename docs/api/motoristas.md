@@ -21,7 +21,13 @@ O POST também aceita e-mail opcional para vincular uma conta MOTORISTA ativa j�
 
 ## Respostas
 
-`grupo_operacional` pode trazer `ADMINISTRATIVO`, `SVO`, `AMBOS` ou `null`. É um atributo cadastral de leitura usado no filtro, independente do perfil de acesso. Respostas de versões anteriores podem omitir o campo.
+`grupo_operacional` pode trazer `ADMINISTRATIVO`, `SVO`, `AMBOS` ou `null`. É um atributo cadastral independente do perfil de acesso. Respostas de versões anteriores podem omitir o campo. A tela mostra valores ausentes como “Não informado”.
+
+No POST, `grupo_operacional` é opcional. Omissão ou `null` mantém o novo cadastro sem grupo. No PUT/PATCH o campo é opcional e, quando presente, aceita somente uma das três categorias. Omissão preserva o valor existente e `null` explícito retorna 400. Valores fora das três categorias retornam 400.
+
+O filtro de grupo é local, por igualdade exata. `AMBOS` seleciona somente a categoria Ambos. Limpar apenas o grupo mantém os demais filtros. A contagem acompanha o conjunto filtrado.
+
+Para novas alocações, `SVO` permite chamados SVO, `ADMINISTRATIVO` permite viagens administrativas e `AMBOS` permite os dois fluxos. Sem grupo, os dois fluxos mantêm as regras de elegibilidade anteriores. O grupo é verificado na seleção e na validação sob lock, junto aos bloqueios existentes. A edição cadastral não reclassifica nem altera reservas, viagens ou ordens já registradas.
 
 ### 200 — Consulta (exemplo vazio)
 

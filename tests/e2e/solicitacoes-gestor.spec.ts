@@ -66,6 +66,8 @@ test('gestor aprova e agenda com recursos disponíveis e consulta o histórico',
         VALUES (${veiculo},'E2S2A27','Fixture','Veículo SCRUM 227',2026,'PASSEIO','DISPONIVEL')`;
       await tx`INSERT INTO public.solicitacao_viagem(id,codigo,solicitante_id,origem,destino,finalidade,qtd_passageiros,data_hora_saida,status)
         VALUES (${pedido},'E2E-227',-27003,'Sede','Unidade','Fixture',2,'2099-03-02 10:00','PENDENTE')`;
+      await tx`INSERT INTO public.indisponibilidade_motorista (motorista_id,tipo,inicio,fim,autor_id)
+        VALUES (${motorista},'FOLGA',now()-interval '1 hour',now()+interval '1 day',-27002)`;
     });
     criou = true;
     await page.goto('/login');
@@ -73,10 +75,108 @@ test('gestor aprova e agenda com recursos disponíveis e consulta o histórico',
     await page.getByLabel('Senha', { exact: true }).fill('T1-fixture-2026!');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).not.toHaveURL('/login');
-    await page.goto('/gestor/solicitacoes');
-    await page.getByRole('button', { name: 'Aprovar #E2E-227' }).click();
-    await expect(page).toHaveURL('/gestor/solicitacoes/' + pedido + '/aprovar');
+    await page.route('**/api/notificacoes/sincronizar', route => route.abort());
+    let liberarAuxiliar!: () => void;
+    const auxiliarPendente = new Promise<void>(resolve => { liberarAuxiliar = resolve; });
+    let consultas = 0;
+    await page.route('**/api/solicitacoes-viagem/disponibilidade?*', route => {
+      consultas++;
+      return route.continue();
+    });
+    await page.route('**/api/motoristas/*/transicoes?*', async route => {
+      await auxiliarPendente;
+      await route.continue().catch(() => {});
+    });
+    const respostaInicial = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/disponibilidade'));
+    await page.goto('/gestor/solicitacoes/' + pedido + '/aprovar');
+    expect((await respostaInicial).status()).toBe(200);
+    await expect(page.getByText('Consultando disponibilidade...')).toBeHidden();
+    await expect(page.getByRole('radio', { name: /Motorista SCRUM 227/ })).toBeEnabled();
+    expect(consultas).toBe(1);
+    await page.getByRole('radio', { name: /E2S2A27/ }).click();
+    await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
+    const confirmar = page.getByRole('button', { name: 'Confirmar aprovação', exact: true });
+    await expect(confirmar).toBeEnabled();
+    const invalidar = () => page.evaluate(async () => {
+      const modulo = '/src/shared/api/dataChanges.ts';
+      const { notifyDataChanged } = await import(modulo);
+      notifyDataChanged();
+    });
+    const atualizada = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/disponibilidade'));
+    await invalidar();
+    expect((await atualizada).status()).toBe(200);
+    await expect(confirmar).toBeEnabled();
+    expect(consultas).toBe(2);
+
+    const rolagem = await page.locator('body').evaluate(body => body.style.overflow);
+    await confirmar.click();
+    const confirmacao = page.getByRole('dialog', { name: 'Confirmar aprovação?' });
+    await expect(confirmacao).toBeVisible();
+    await expect.poll(() => page.locator('body').evaluate(body => body.style.overflow)).toBe('hidden');
+    liberarAuxiliar();
+    await expect(page.getByRole('radio', { name: /Motorista SCRUM 227.*Folga/ })).toBeEnabled();
+    await expect(confirmacao).toBeVisible();
+
+    await db`INSERT INTO public.indisponibilidade_motorista (motorista_id,tipo,inicio,fim,autor_id)
+      VALUES (${motorista},'FOLGA','2099-03-02 09:00-03','2099-03-02 15:00-03',-27002)`;
+    await invalidar();
+    await expect(confirmacao).toBeHidden();
+    await expect.poll(() => page.locator('body').evaluate(body => body.style.overflow)).toBe(rolagem);
+    await expect(page.getByRole('radio', { name: /Motorista SCRUM 227/ })).toBeDisabled();
+    await db`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista} AND inicio='2099-03-02 09:00-03'`;
+
+    let tentativas = 0;
+    let liberarRetry!: () => void;
+    const retryPendente = new Promise<void>(resolve => { liberarRetry = resolve; });
+    const interceptarRetry = async (route: import('@playwright/test').Route) => {
+      if (++tentativas === 1) {
+        await route.fulfill({ status: 500, json: { error: { code: 'ERRO_INTERNO', message: 'Falha de disponibilidade E2E' } } });
+      } else {
+        await retryPendente;
+        await route.continue();
+      }
+    };
+    const rotaDisponibilidade = '**/api/solicitacoes-viagem/disponibilidade?*';
+    await page.route(rotaDisponibilidade, interceptarRetry);
+    await invalidar();
+    await expect(page.getByRole('alert')).toContainText('Falha de disponibilidade E2E');
+    const retry = page.getByRole('button', { name: 'Tentar novamente' });
+    await retry.click();
+    await expect(page.getByText('Consultando disponibilidade...')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const recuperada = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/disponibilidade') && r.ok());
+    liberarRetry();
+    await recuperada;
+    await expect(retry).toBeHidden();
+    await expect(page.getByRole('radio', { name: /Motorista SCRUM 227/ })).toBeEnabled();
+    expect(tentativas).toBe(2);
+    await page.unroute(rotaDisponibilidade, interceptarRetry);
+    await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
+    await page.locator('#ap-retorno-hora').fill('09:00');
+    await expect(confirmar).toBeDisabled();
+
+    let liberarAnterior!: () => void;
+    const anteriorPendente = new Promise<void>(resolve => { liberarAnterior = resolve; });
+    await page.route('**/api/solicitacoes-viagem/disponibilidade?*', async route => {
+      if (new URL(route.request().url()).searchParams.get('fim')?.includes('T13:00')) {
+        await anteriorPendente;
+      }
+      await route.continue().catch(() => {});
+    });
+    const cancelada = page.waitForEvent('requestfailed', {
+      predicate: r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T13:00') === true,
+    });
+    const anterior = page.waitForRequest(r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T13:00') === true);
+    await page.locator('#ap-retorno-hora').fill('13:00');
+    await anterior;
     await expect(page.getByRole('button', { name: 'Confirmar aprovação' })).toBeDisabled();
+    const nova = page.waitForResponse(r => r.url().includes('/disponibilidade?') && new URL(r.url()).searchParams.get('fim')?.includes('T14:00') === true);
+    await page.locator('#ap-retorno-hora').fill('14:00');
+    await cancelada;
+    liberarAnterior();
+    expect((await nova).status()).toBe(200);
+    await expect(page.getByText('Consultando disponibilidade...')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Confirmar aprovação' })).toBeEnabled();
     await page.getByRole('radio', { name: /E2S2A27/ }).click();
     await page.getByRole('radio', { name: /Motorista SCRUM 227/ }).click();
     await page.getByRole('button', { name: 'Confirmar aprovação' }).click();
@@ -108,6 +208,7 @@ test('gestor aprova e agenda com recursos disponíveis e consulta o histórico',
         await tx`DELETE FROM public.log_atividade WHERE solicitacao_viagem_id=${pedido}`;
         await tx`DELETE FROM public.viagem WHERE solicitacao_id=${pedido}`;
         await tx`DELETE FROM public.solicitacao_viagem WHERE id=${pedido}`;
+        await tx`DELETE FROM public.indisponibilidade_motorista WHERE motorista_id=${motorista}`;
         await tx`DELETE FROM public.motorista WHERE id=${motorista}`;
         await tx`DELETE FROM public.usuario WHERE id=${usuario}`;
         await tx`DELETE FROM public.veiculo WHERE id=${veiculo}`;

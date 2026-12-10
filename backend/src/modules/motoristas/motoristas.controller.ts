@@ -7,6 +7,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { sql } from '../../config/db.js';
 import { registrarVersaoDocumental } from '../documentos/documentos.historico.js';
 
+import { grupoCadastroMotorista, grupoEdicaoMotorista } from './motoristas.schemas.js';
+
 const CATEGORIAS_PERMITIDAS = ['A', 'B', 'C', 'D', 'E'];
 
 const STATUS_PERMITIDOS = [
@@ -176,6 +178,9 @@ export async function criarMotorista(
       telefone,
       email,
     } = body;
+
+    const grupo = grupoCadastroMotorista.safeParse(body.grupo_operacional);
+    if (!grupo.success) return enviarErro(res, 400, 'DADOS_INVALIDOS', 'Grupo operacional inválido.');
 
     if (
       !textoValido(nome) ||
@@ -362,7 +367,8 @@ export async function criarMotorista(
         status,
         cpf,
         telefone,
-        usuario_id
+        usuario_id,
+        grupo_operacional
       )
       VALUES (
         ${nome},
@@ -372,7 +378,8 @@ export async function criarMotorista(
         ${statusOp},
         ${cpfNormalizado},
         ${telefoneNormalizado},
-        ${usuarioId}
+        ${usuarioId},
+        ${grupo.data ?? null}
       )
       RETURNING *
     `;
@@ -414,6 +421,9 @@ export async function atualizarMotorista(
       cpf,
       telefone,
     } = body;
+
+    const grupo = grupoEdicaoMotorista.safeParse(body.grupo_operacional);
+    if (!grupo.success) return enviarErro(res, 400, 'DADOS_INVALIDOS', 'Grupo operacional inválido.');
 
     if (nome !== undefined && !textoValido(nome)) {
       return enviarErro(
@@ -556,6 +566,7 @@ export async function atualizarMotorista(
         categoria_cnh = COALESCE(${categoria_cnh ?? null}, categoria_cnh),
         validade_cnh = COALESCE(${validade_cnh ?? null}, validade_cnh),
         status = COALESCE(${status ?? null}, status),
+        grupo_operacional = COALESCE(${grupo.data ?? null}, grupo_operacional),
         cpf = CASE
           WHEN ${cpf !== undefined} THEN ${cpfNormalizado}
           ELSE cpf

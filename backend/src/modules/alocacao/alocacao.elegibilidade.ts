@@ -1,5 +1,10 @@
 import type postgres from 'postgres';
 
+/** Predicado compartilhado pela seleção e pela revalidação sob lock; NULL preserva o legado. */
+export function grupoPermiteAlocacao(tx: postgres.TransactionSql, fluxo: 'SVO' | 'ADMINISTRATIVO') {
+  return tx`(m.grupo_operacional IS NULL OR m.grupo_operacional IN ('AMBOS', ${fluxo}))`;
+}
+
 /**
  * SCRUM-240: impedimentos CONHECIDOS do motorista. Decisão do responsável (25/11):
  * só fatos registrados bloqueiam (inativação profissional vigente, ausência VIGENTE ou

@@ -25,7 +25,7 @@ beforeEach(() => {
     if (query.includes('SELECT status,')) return [{status:'APROVADA',...intervalo,retorno_valido:true}];
     if (query.includes('to_regclass')) return [{temTransicao:true,temIndisponibilidade:true,temEscala:true}];
     if (['motorista_transicao_profissional','indisponibilidade_motorista','escala_motorista'].some(tabela => query.includes('FROM public.' + tabela))) return [];
-    if (query.includes('FROM public.motorista') || query.includes('FROM public.veiculo')) return [{id:'12',status:'DISPONIVEL'}];
+    if (query.includes('FROM public.motorista') || query.includes('FROM public.veiculo')) return [{id:'12',status:'DISPONIVEL',grupo_elegivel:true}];
     if (query.includes('UPDATE public.solicitacao_viagem')) return [resultado];
     if (query.includes('INSERT INTO public.viagem')) return [{id:'1'}];
     return [];

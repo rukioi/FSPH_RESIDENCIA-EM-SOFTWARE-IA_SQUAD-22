@@ -355,8 +355,18 @@ export function checkCompatibility(previous: Document, current: Document) {
         !correspondeTransicaoAnotacoes(method + ' ' + path, definition, candidate) &&
         JSON.stringify(definition) !== JSON.stringify(candidate)) throw new Error(`Contrato existente alterado: ${method.toUpperCase()} ${path}. Planeje compatibilidade explicitamente.`);
   }
+  const grupoMotoristaS12 = z.enum(['SVO', 'ADMINISTRATIVO', 'AMBOS']);
   for (const [name,schema] of Object.entries(previous.components.schemas)) {
     let candidate = structuredClone(current.components.schemas[name as keyof typeof current.components.schemas]);
+    // SCRUM-299: somente o acréscimo opcional e com a semântica de cada entrada.
+    const grupoEntrada = name === 'CriarMotorista' ? grupoMotoristaS12.nullish()
+      : name === 'EditarMotorista' ? grupoMotoristaS12.optional() : undefined;
+    if (grupoEntrada && candidate?.properties?.grupo_operacional && schema.properties &&
+        !Object.hasOwn(schema.properties, 'grupo_operacional') &&
+        !candidate.required?.includes('grupo_operacional') &&
+        fingerprint(candidate.properties.grupo_operacional) === fingerprint(semDialect(grupoEntrada))) {
+      delete candidate.properties.grupo_operacional;
+    }
     // SCRUM-280: campos de leitura opcionais para os filtros cadastrais.
     const filtro = ['Motorista', 'Motoristas', 'RespostaMotorista'].includes(name)
       ? { campo: 'grupo_operacional', validator: z.enum(['SVO', 'ADMINISTRATIVO', 'AMBOS']).nullable() }

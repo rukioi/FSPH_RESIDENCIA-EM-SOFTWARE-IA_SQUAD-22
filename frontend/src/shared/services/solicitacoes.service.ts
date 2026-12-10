@@ -192,12 +192,13 @@ export async function buscarAgenda(filtros: FiltrosAgenda, signal?: AbortSignal)
 /** Consulta motoristas e veículos disponíveis no intervalo informado. */
 export async function buscarDisponibilidade(
   filtros: FiltrosDisponibilidade,
+  signal?: AbortSignal,
 ) {
   const query = criarQuery(filtros);
 
   const resposta = await requestApi(
     `/api/solicitacoes-viagem/disponibilidade${query}`,
-    { method: 'GET' },
+    { method: 'GET', signal },
     valor => parseResponse(
       solicitacoesSchemas.RespostaDisponibilidadeViagem,
       valor,

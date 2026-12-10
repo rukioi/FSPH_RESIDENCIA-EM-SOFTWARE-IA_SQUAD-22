@@ -31,6 +31,27 @@ test('dashboard SVO admite somente a extensão publicada para ADM', () => {
   expect(() => checkCompatibility(anterior, respostaAlterada)).toThrow();
 });
 
+test('grupo de motorista permite somente a adição opcional prevista no contrato', () => {
+  const anterior = baseline('HEAD');
+  const atual = openapi();
+  for (const nome of ['CriarMotorista', 'EditarMotorista'] as const) {
+    delete anterior.components.schemas[nome].properties!.grupo_operacional;
+  }
+  expect(() => checkCompatibility(anterior, atual)).not.toThrow();
+  for (const nome of ['CriarMotorista', 'EditarMotorista'] as const) {
+    const obrigatorio = structuredClone(atual);
+    const schema = obrigatorio.components.schemas[nome];
+    schema.required = [...(schema.required ?? []), 'grupo_operacional'];
+    expect(() => checkCompatibility(anterior, obrigatorio)).toThrow();
+    const valorIndevido = structuredClone(atual);
+    valorIndevido.components.schemas[nome].properties!.grupo_operacional = { type: 'string' };
+    expect(() => checkCompatibility(anterior, valorIndevido)).toThrow();
+  }
+  const outroCampo = structuredClone(atual);
+  delete outroCampo.components.schemas.CriarMotorista.properties!.cnh;
+  expect(() => checkCompatibility(anterior, outroCampo)).toThrow();
+});
+
 test('gate histórico exige km não negativo sem remover limites nem alterar outros campos', () => {
   const previous = openapi();
   const current = structuredClone(previous);
