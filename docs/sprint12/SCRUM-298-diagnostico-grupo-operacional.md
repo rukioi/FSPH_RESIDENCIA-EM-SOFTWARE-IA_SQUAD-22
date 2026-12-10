@@ -86,17 +86,45 @@ A linha de base foi medida em `b918f441b9b77fdd0f6c6722b15b8cae4796abad`. A base
 
 A candidata `feat/s12-scrum-299-grupo-operacional-motoristas` implementa cadastro, edição, exibição e filtro local e aplica a matriz aprovada na seleção e na validação transacional. Omissão em edição preserva o valor existente; null explícito em edição retorna 400 enquanto a remoção de classificação aguarda decisão. Os bloqueios existentes e o recorte geral do dashboard foram preservados.
 
-A homologação usou uma terceira worktree, `FSPH-sprint12-homologacao299`, com o diff da candidata e um perfil do harness exclusivo, ligado ao banco `fsph_s12_homologacao299` em `127.0.0.1:55536`. Só nessa cópia foi acrescentado um parêntese no CHECK de arquivo de `20261207100000_db_s12_multas_recebidas.sql`. Além disso, a cópia difere em três scripts de harness para o perfil local. A preparação oficial aplicou 23 migrations, confirmou os checksums no bootstrap e manteve as guardas. A correção SQL não integra nenhuma das duas entregas.
+A homologação histórica da SCRUM-299 usou a worktree `FSPH-sprint12-homologacao299`, com HEAD destacado em `b918f441b9b77fdd0f6c6722b15b8cae4796abad` e o diff local da candidata. Esse SHA identifica a base do ensaio. O diff da candidata e a adaptação local do harness não formavam um commit próprio. A worktree usou o perfil `s12-homologacao299`, vinculado ao PostgreSQL isolado na porta 55536. Na cópia histórica, acrescentou-se somente o parêntese de fechamento no CHECK de arquivo da migration de Multas, além dos três ajustes locais de harness.
+
+As 23 migrations abaixo constam no ledger do perfil histórico. Os checksums conferem com os arquivos da worktree, incluindo a versão local da migration de Multas. A migration `20261210101018_fix_anexo_foreign_key_lock.sql`, presente na base documental `9ea127c` após o PR #131, está ausente desse ledger.
+
+```text
+20261030000000_baseline.sql
+20261103000000_db_s7_01_svo_triagem.sql
+20261104000000_add_finalidade_solicitacao_viagem.sql
+20261104000001_add_status_aprovada.sql
+20261104000002_add_retorno_previsto.sql
+20261104000003_add_solicitacao_viagem_id_log_atividade.sql
+20261105000000_add_solicitacoes_query_indexes.sql
+20261109000000_add_abastecimento_comprovante.sql
+20261109100000_add_notificacoes.sql
+20261109200000_db_s8_01_viagem_execucao.sql
+20261111000000_add_tipo_evento_log_atividade.sql
+20261112000000_db_s9_02_documentos_evidencias.sql
+20261113000000_db_s9_01_abastecimentos_rf40.sql
+20261114000000_db_s9_01_abastecimentos_rf40_validate.sql
+20261123000000_db_s10_02_manutencao_veiculo.sql
+20261123000100_be_s10_02_a_historico_cancelamento_reativacao.sql
+20261124000000_be_s10_02_c_manutencao_alerta_revisao.sql
+20261124000100_db_s10_03_escalas_aptidao_motoristas.sql
+20261126000000_db_s10_02_datas_civis_manutencao.sql
+20261202172414_db_s11_01_a_roster_fields.sql
+20261202172625_db_s11_01_a_vehicle_tank_capacity.sql
+20261203170004_db_s11_02_a_fornecedores_locacao.sql
+20261207100000_db_s12_multas_recebidas.sql
+```
 
 | Critério | Resultado final |
 | --- | --- |
 | Diagnóstico, grupos existentes e preservação do legado | Concluído. Totais agregados acima e regra aprovada de elegibilidade para NULL. |
-| Cadastro, edição, RBAC, seleção institucional e SVO, agendamento e reagendamento | Comprovados no schema completo da homologação condicionada. 164/164 testes dirigidos em nove arquivos de Motoristas, Solicitações, SVO, Dashboard e concorrência. |
+| Cadastro, edição, RBAC, seleção institucional e SVO, agendamento e reagendamento | Comprovados no ambiente isolado da homologação histórica, com as 23 migrations acima. 164/164 testes dirigidos em nove arquivos de Motoristas, Solicitações, SVO, Dashboard e concorrência. |
 | Filtro local, contagem, limpeza, formulário e detalhe | Seis cenários Playwright aprovados na homologação condicionada, incluindo 390, 768 e 1280 px. Os cenários legados usavam fixtures sem a conta obrigatória de motorista e uma mensagem de cadastro sem vínculo. Foram atualizados para testar a conta sintética real e confirmar o vínculo, mantendo as asserções de comportamento. |
 | Contratos gerados e verificações estáticas | api:check, client:check, lint, typecheck, build e diff check aprovados na candidata. |
 | CI da main | A preparação oficial ainda depende da correção de Multas. Após a correção local, db:docs:check detectou somente adições de Multas ausentes no snapshot. A suíte geral da CI inclui quatro falhas contratuais reproduzidas na base: dois inventários de rotas desatualizados e duas divergências históricas em GET /api/svo/dashboard. |
 
-Os resultados com 23 migrations são condicionados à correção local de Multas. Eles não validam a main original nem substituem a CI do SHA que será publicado.
+Os 164/164 testes e os seis cenários Playwright dessa rodada correspondem à cadeia de 23 migrations, com a correção local de Multas. As verificações posteriores com 24 migrations ocorreram em outro PostgreSQL descartável, na integração do PR #130 com a main que já continha o #131 e, depois, na candidata final da SCRUM-299 sobre o merge `dda8ce55d6eecc3cdc928e80b6ee780feaa68efd`. Essas rodadas têm resultados próprios. Os testes históricos também não substituem a CI do SHA publicado.
 
 **Escopo da SCRUM-298.** A entrega é este documento. Os três ajustes locais de harness são necessários para isolar testes simultâneos neste computador e permanecem preservados fora do escopo de publicação da subtarefa. A CI já possui um perfil próprio. Os arquivos de produto e testes da SCRUM-299 continuam na branch separada.
 
