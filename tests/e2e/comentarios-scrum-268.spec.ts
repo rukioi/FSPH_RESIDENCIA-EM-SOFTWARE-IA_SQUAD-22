@@ -65,7 +65,7 @@ test('SCRUM-268 compartilha comentários entre gestor e solicitante após recarg
     await page.getByRole('button', { name: 'Adicionar comentário' }).click();
     await expect(page.getByRole('alert')).toContainText('Não foi possível salvar');
     await expect(page.getByLabel('Novo comentário')).toHaveValue(prefixo + ' gravação recusada');
-    await expect(page.getByText(prefixo + ' gravação recusada', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Comentários' }).getByRole('listitem').getByText(prefixo + ' gravação recusada', { exact: true })).toHaveCount(0);
 
     await page.getByLabel('Novo comentário').fill(comentarioSolicitante);
     const gravacaoSolicitante = page.waitForResponse(resposta =>

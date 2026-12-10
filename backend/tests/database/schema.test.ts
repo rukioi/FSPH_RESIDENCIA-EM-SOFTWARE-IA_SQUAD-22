@@ -25,13 +25,34 @@ test('reconstrói o snapshot completo auditado, incluindo ACL/RLS e tipos exatos
     'anexo', 'documento_historico', 'anotacao',
     // SCRUM-219: escala, indisponibilidade, matriz e transição profissional.
     'escala_motorista', 'indisponibilidade_motorista', 'habilitacao_categoria_veiculo', 'motorista_transicao_profissional', 'manutencao_veiculo', 'manutencao_veiculo_historico', 'manutencao_alerta_revisao',
-    'fornecedor_locacao'];
+    'fornecedor_locacao', 'multa_recebida'];
   expect(metadata.tables.filter(t=>!protegidas.includes(t.name)).every(t => !t.rls && !t.forceRls)).toBe(true);
   for (const nome of protegidas) expect(metadata.tables.find(t=>t.name===nome)).toMatchObject({rls:true,forceRls:false});
   expect(metadata.constraints.find(c => c.name === 'veiculo_vinculo_check')?.validated).toBe(true);
   expect(metadata.constraints.filter(c => c.table === 'log_atividade' && c.type === 'f').map(c => c.onDelete).sort())
     .toEqual(expected.constraints.filter(c => c.table === 'log_atividade' && c.type === 'f').map(c => c.onDelete).sort());
   expect(metadata.columns.find(c => c.name === 'litragem')?.type).toBe('numeric(10,2)');
+});
+
+test('CHECK de anexo de multa aceita ausência ou assinatura válida e recusa conteúdo incompatível', async () => {
+  const reverter = new Error('Reverter fixture local de Multas');
+  await expect(sql.begin(async tx => {
+    await tx`INSERT INTO public.multa_recebida
+      (id, veiculo_id, autor_id, auto_infracao, data_infracao, data_recebimento, descricao, valor,
+       arquivo_nome, arquivo_tipo, arquivo_dados)
+      VALUES (-12601, -27001, -27001, 'FIXTURE-S12-S/ANEXO', '2026-12-01', '2026-12-02', 'Sintética', 100, NULL, NULL, NULL),
+             (-12602, -27001, -27001, 'FIXTURE-S12-PDF', '2026-12-01', '2026-12-02', 'Sintética', 100,
+              'fixture.pdf', 'application/pdf', decode('255044462d', 'hex'))`;
+    await expect(tx.savepoint(async sp => {
+      await sp`INSERT INTO public.multa_recebida
+        (id, veiculo_id, autor_id, auto_infracao, data_infracao, data_recebimento, descricao, valor,
+         arquivo_nome, arquivo_tipo, arquivo_dados)
+        VALUES (-12603, -27001, -27001, 'FIXTURE-S12-INV', '2026-12-01', '2026-12-02', 'Sintética', 100,
+                'fixture.png', 'image/png', decode('255044462d', 'hex'))`;
+    })).rejects.toMatchObject({ code: '23514', constraint_name: 'multa_recebida_arquivo_check' });
+    throw reverter;
+  })).rejects.toBe(reverter);
+  expect(await sql`SELECT id FROM public.multa_recebida WHERE id IN (-12601, -12602, -12603)`).toEqual([]);
 });
 
 test('as quatro migrations incrementais estão presentes no catálogo, com tipos, CHECK, FK e índice corretos', async () => {

@@ -183,6 +183,15 @@ export function checkCompatibility(previous: Document, current: Document) {
           &&Object.entries(expected.responses).every(([key,value])=>JSON.stringify(candidate!.responses?.[key])===JSON.stringify(value)))candidate=structuredClone(old);
       }
     }
+    // 3df6522: a leitura dos indicadores agregados também é usada pelo dashboard ADM.
+    if (path === '/api/svo/dashboard' && method === 'get' && candidate) {
+      const anterior = definition as { 'x-perfis'?: string[] };
+      const atual = candidate as typeof anterior;
+      if (JSON.stringify(anterior['x-perfis']) === '["ATENDENTE_SVO"]' &&
+          JSON.stringify(atual['x-perfis']) === '["ADM","ATENDENTE_SVO"]') {
+        atual['x-perfis'] = anterior['x-perfis'];
+      }
+    }
     // SCRUM-195: reconhece as descrições anteriores da operação raiz do dashboard.
     if (path === '/api/dashboard' && method === 'get' && candidate) {
       const anterior = definition as { description?: string };

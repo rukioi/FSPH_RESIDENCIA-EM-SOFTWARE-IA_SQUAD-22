@@ -14,7 +14,7 @@ afterAll(async () => { await sql?.end(); });
 const semFixtures = ['abastecimento_comprovante', 'notificacao', 'viagem_correcao', 'viagem_evidencia',
   'anexo', 'documento_historico', 'anotacao', 'escala_motorista', 'indisponibilidade_motorista',
   'habilitacao_categoria_veiculo', 'motorista_transicao_profissional'];
-const tabelasSemSeed = ['manutencao_veiculo', 'manutencao_veiculo_historico', 'manutencao_alerta_revisao', 'fornecedor_locacao'];
+const tabelasSemSeed = ['manutencao_veiculo', 'manutencao_veiculo_historico', 'manutencao_alerta_revisao', 'fornecedor_locacao', 'multa_recebida'];
 
 test('duas preparações não duplicam nem modificam fixtures, sequências ou migrations', async () => {
   async function snapshot() {

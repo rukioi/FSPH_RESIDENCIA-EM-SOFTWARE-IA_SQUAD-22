@@ -34,7 +34,7 @@ CREATE TABLE public.multa_recebida (
       AND ((arquivo_tipo = 'application/pdf' AND substring(arquivo_dados FROM 1 FOR 5) = decode('255044462d', 'hex'))
         OR (arquivo_tipo = 'image/jpeg' AND substring(arquivo_dados FROM 1 FOR 3) = decode('ffd8ff', 'hex'))
         OR (arquivo_tipo = 'image/png' AND substring(arquivo_dados FROM 1 FOR 8) = decode('89504e470d0a1a0a', 'hex')))
-  )
+  ))
 );
 
 CREATE INDEX multa_recebida_recebimento_idx

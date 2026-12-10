@@ -59,7 +59,11 @@ test('dashboard reaproveita os indicadores de abastecimento do dia civil',async(
   const direto = await get('/api/abastecimentos/indicadores?inicio=2098-01-01&fim=2098-01-01');
   expect(direto.status).toBe(200);
   const data = await gestao();
-  expect(data.abastecimentos).toEqual((await direto.json()).data);
+  expect(data.abastecimentos).toEqual({
+    ...(await direto.json()).data,
+    litrosPorMes: [{ mes: '2098-01', litros: '10.00' }],
+    litrosPorVeiculo: [{ veiculoId: '92194', placa: 'ANX92194', modelo: 'S10 TESTE', litros: '10.00' }],
+  });
   expect(data.abastecimentos).toMatchObject({ quantidade:1, totalLitros:'10.00', totalCusto:'60.00',
     consumoPorDistancia:{estado:'DADOS_INSUFICIENTES',valor:null} });
 });

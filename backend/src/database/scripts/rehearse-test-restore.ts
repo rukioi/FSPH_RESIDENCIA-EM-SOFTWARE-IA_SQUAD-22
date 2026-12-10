@@ -56,6 +56,15 @@ function schemaDefinition(db: string) {
   if (vinculo?.[3] === "CHECK (vinculo::text = ANY (ARRAY['PROPRIO'::character varying, 'LOCADO'::character varying]::text[]))") {
     vinculo[3] = "CHECK (vinculo::text = ANY (ARRAY['PROPRIO'::character varying::text, 'LOCADO'::character varying::text]))";
   }
+  // O PostgreSQL também distribui o cast text[] pelos três MIME types de Multas.
+  const arquivoMulta = checks.find(([schema, table, name]) =>
+    schema === 'public' && table === 'multa_recebida' && name === 'multa_recebida_arquivo_check');
+  if (arquivoMulta) {
+    arquivoMulta[3] = arquivoMulta[3].replace(
+      "ARRAY['application/pdf'::character varying, 'image/jpeg'::character varying, 'image/png'::character varying]::text[]",
+      "ARRAY['application/pdf'::character varying::text, 'image/jpeg'::character varying::text, 'image/png'::character varying::text]",
+    );
+  }
   const dump = docker('pg_dump', [...connection, ...schemas, '--schema-only', '--dbname=' + db])
     .split(/\r?\n/)
     .filter(line => !/^\\(?:un)?restrict /.test(line))

@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const usuario = { id: '42', nome: 'Gestora', email: 'gestora@example.invalid', perfil: 'GESTOR_FROTA' };
 
@@ -10,7 +10,7 @@ test('aguarda sessao e rota antes de consultar notificacoes, inclusive ao navega
   await page.route('**/api/auth/sessao', async route => { sessoes++; await espera; await route.fulfill({ json: { data: usuario } }); });
   await page.route('**/api/notificacoes/sincronizar', route => { sincronizacoes++; return route.fulfill({ json: { data: { atualizadas: 0 } } }); });
   await page.route(url => url.pathname === '/api/notificacoes', route => { consultas++; return route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0, naoLidas: 0 } } }); });
-  await page.route('**/api/dashboard/**', route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
+  await page.route(url => url.pathname === '/api/dashboard' || url.pathname.startsWith('/api/dashboard/'), route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
   await page.route('**/api/solicitacoes-viagem/agenda?*', route => route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0 } } }));
   await page.goto('/gestor/dashboard');
   await expect.poll(() => sessoes).toBeGreaterThan(0);
@@ -44,7 +44,7 @@ test('401 de notificacoes depois da sessao confirmada encerra a sessao', async (
   let chamadas = 0;
   await page.route('**/api/auth/sessao', route => route.fulfill({ json: { data: usuario } }));
   await page.route('**/api/notificacoes/sincronizar', route => { chamadas++; return route.fulfill({ status: 401, json: { error: { code: 'NAO_AUTENTICADO', message: 'Sessao expirada' } } }); });
-  await page.route('**/api/dashboard/**', route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
+  await page.route(url => url.pathname === '/api/dashboard' || url.pathname.startsWith('/api/dashboard/'), route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
   await page.goto('/gestor/dashboard');
   await expect(page).toHaveURL(/\/login$/);
   expect(chamadas).toBeGreaterThan(0);
@@ -63,7 +63,7 @@ test('logout cancela sincronizacao pendente e nao carrega caixa da sessao anteri
     try { await route.fulfill({ json: { data: { atualizadas: 0 } } }); } catch { /* requisicao cancelada ao sair */ }
   });
   await page.route(url => url.pathname === '/api/notificacoes', route => { consultas++; return route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0, naoLidas: 0 } } }); });
-  await page.route('**/api/dashboard/**', route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
+  await page.route(url => url.pathname === '/api/dashboard' || url.pathname.startsWith('/api/dashboard/'), route => route.fulfill({ status: 503, json: { error: { message: 'Fixture indisponivel' } } }));
   await page.goto('/gestor/dashboard');
   await expect.poll(() => sincronizacoes).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Sair' }).click();

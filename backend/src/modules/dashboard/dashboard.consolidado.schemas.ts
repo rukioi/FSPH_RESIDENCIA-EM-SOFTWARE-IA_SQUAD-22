@@ -9,7 +9,7 @@ const alertaAnterior=z.object({estado:z.literal('INDISPONIVEL'),valor:z.null(),m
 const gestao=z.object({visao:z.literal('GESTAO'),gestao:dashboardSchemas.DashboardGestorIndicadores.shape.data,
   viagens:z.object({criterio:z.literal('dataInicio'),quantidade,porStatus:z.array(z.object({status:z.string().nullable(),total:quantidade})),
     proximas:z.array(z.object({id,solicitacaoId:id,saida:z.string(),status:z.string(),veiculoId:id.nullable(),motoristaId:id.nullable()}))}),
-  abastecimentos:indicadoresAbastecimentosDashboard.shape.data,
+  abastecimentos:indicadoresAbastecimentos.shape.data,
   documentos:z.object({criterio:z.literal('ESTADO_ATUAL'),vencidos:quantidade,vencemHoje:quantidade,alertas:z.object({estado:z.literal('DISPONIVEL'),valor:quantidade})})});
 const svo=z.object({visao:z.literal('SVO'),operacional:svoDashboardSchemas.DashboardOperacionalSvo,
   filas:svoDashboardSchemas.FilasOperacionaisSvo,atividades:svoDashboardSchemas.AtividadesRecentesSvo.shape.data});
@@ -44,14 +44,12 @@ export const dashboardConsolidadoAntesDeCadastroAusente = dados(z.discriminatedU
 const disponibilidadeMotoristas = gestaoComCobertura.shape.disponibilidadeMotoristas.extend({
   cadastroAusente: z.literal(true).optional().describe('Presente quando a consulta confirma que não há cadastro de motoristas. O contador zero acompanha o formato legado e não representa avaliação de elegibilidade.'),
 }).describe('Contagem provisória de gestão. Sem cadastroAusente, zero com cobertura sem lacunas representa ausência de candidatos pelos critérios conhecidos. A aptidão por veículo não é avaliada.');
-const gestaoAtual = gestaoComCobertura.extend({ disponibilidadeMotoristas });
+const gestaoAntesDeSeriesAbastecimentos = gestaoComCobertura.extend({ disponibilidadeMotoristas });
+const gestaoAtual = gestaoAntesDeSeriesAbastecimentos.extend({ abastecimentos: indicadoresAbastecimentosDashboard.shape.data });
 export const dashboardConsolidadoSchemas = {
   DashboardConsolidado: dados(z.discriminatedUnion('visao', [gestaoAtual, svoComPeriodoPersonalizado])),
 };
 
-const gestaoAntesDeSeriesAbastecimentos = gestaoAtual.extend({
-  abastecimentos: indicadoresAbastecimentos.shape.data,
-});
 export const dashboardConsolidadoAntesDeSeriesAbastecimentos = dados(z.discriminatedUnion('visao', [
   gestaoAntesDeSeriesAbastecimentos,
   svoComPeriodoPersonalizado,

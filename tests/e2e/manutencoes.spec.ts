@@ -79,7 +79,8 @@ for (const perfil of ['ADM','GESTOR'] as const) test('menu, shell e rota de '+pe
   await expect(page).toHaveURL(rota);
   await expect(page.getByRole('heading',{name:'Manutenções',exact:true})).toBeVisible();
   await expect(menu).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('banner').getByText(perfil==='ADM'?'Administrador':'Gestor de Frota',{exact:true})).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button',{name:'Meu perfil',exact:true})
+    .getByText(perfil==='ADM'?'Administrador':'Gestor de Frota',{exact:true})).toBeVisible();
 });
 
 test('sessão encerrada e solicitante não acessam manutenção pela URL direta',async ({page})=>{
